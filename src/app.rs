@@ -1,0 +1,225 @@
+//! The window and the touch handling: every finger is tracked by its touch sequence, so modifiers, the gamepad and
+//! the trackpad all work with several fingers at once.
+use crate::input::Devices;
+use crate::keys::KeyState;
+use crate::layout::{all_codes, ROWS};
+use crate::scene::{Bar, Hit, PadCtl, Scene};
+use crate::{draw, Options};
+use gtk::prelude::*;
+use gtk::{gdk, glib};
+use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+use std::time::Instant;
+
+const POINTER_SPEED: f64 = 1.8;
+const TAP_MS: u128 = 220;
+const MOVE_PX: f64 = 10.0;
+
+struct Touch {
+    hit: Hit,
+    start: (f64, f64),
+    last: (f64, f64),
+    t0: Instant,
+    moved: bool,
+}
+
+struct State {
+    dev: Devices,
+    keys: KeyState,
+    pad_mode: bool,
+    touches: HashMap<usize, Touch>,
+    repeat: Option<glib::SourceId>,
+    scroll_acc: (f64, f64),
+    started: Instant,
+}
+
+impl State {
+    fn pressed_keys(&self) -> Vec<(usize, usize)> {
+        self.touches.values().filter_map(|t| match t.hit { Hit::Key(r, c) => Some((r, c)), _ => None }).collect()
+    }
+    fn held_pad(&self) -> Vec<PadCtl> {
+        self.touches.values().filter_map(|t| match t.hit { Hit::Pad(p) => Some(p), _ => None }).collect()
+    }
+    fn trackpad_fingers(&self) -> usize {
+        self.touches.values().filter(|t| t.hit == Hit::Trackpad).count()
+    }
+    fn stop_repeat(&mut self) {
+        if let Some(id) = self.repeat.take() {
+            id.remove();
+        }
+    }
+}
+
+fn place(win: &gtk::ApplicationWindow, opts: &Options) {
+    if opts.windowed || !gtk4_layer_shell::is_supported() {
+        win.set_default_size(1100, 780);
+        return;
+    }
+    win.init_layer_shell();
+    win.set_layer(Layer::Overlay);
+    win.set_namespace(Some("hingeboard"));
+    win.set_keyboard_mode(KeyboardMode::None);                 // never steal focus: keys go to the app in front
+    for e in [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right] {
+        win.set_anchor(e, true);
+    }
+    if let Some(display) = gdk::Display::default() {
+        let monitors = display.monitors();
+        for i in 0..monitors.n_items() {
+            let m = monitors.item(i).and_downcast::<gdk::Monitor>();
+            if let Some(m) = m.filter(|m| m.connector().as_deref() == Some(opts.output.as_str())) {
+                win.set_monitor(Some(&m));
+            }
+        }
+    }
+}
+
+pub fn build(app: &gtk::Application, opts: Rc<Options>) {
+    let dev = match Devices::new(all_codes()) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("hingeboard: cannot create input devices (/dev/uinput: is the udev rule installed?): {e}");
+            app.quit();
+            return;
+        }
+    };
+    let st = Rc::new(RefCell::new(State { dev, keys: KeyState::default(), pad_mode: false, touches: HashMap::new(),
+                                          repeat: None, scroll_acc: (0.0, 0.0), started: Instant::now() }));
+    let win = gtk::ApplicationWindow::new(app);
+    win.set_title(Some("Hingeboard"));
+    place(&win, &opts);
+    let area = gtk::DrawingArea::new();
+    area.set_hexpand(true);
+    area.set_vexpand(true);
+    let s = st.clone();
+    area.set_draw_func(move |_, cr, w, h| paint(&s.borrow(), cr, w as f64, h as f64));
+    let legacy = gtk::EventControllerLegacy::new();
+    let (s, a, w) = (st.clone(), area.clone(), win.clone());
+    legacy.connect_event(move |_, ev| on_event(&s, &a, &w, ev));
+    area.add_controller(legacy);
+    win.set_child(Some(&area));
+    let (s, a) = (st.clone(), area.clone());
+    glib::timeout_add_local(std::time::Duration::from_millis(50), move || {
+        a.queue_draw();
+        glib::ControlFlow::from(s.borrow().started.elapsed().as_secs_f64() < 3.3)
+    });
+    win.present();
+}
+
+fn paint(st: &State, cr: &gtk::cairo::Context, w: f64, h: f64) {
+    cr.set_source_rgb(0.0, 0.0, 0.0);
+    let _ = cr.paint();
+    let sc = Scene::new(w, h, st.pad_mode);
+    draw::bar(cr, &sc, st.pad_mode);
+    if st.pad_mode {
+        draw::gamepad(cr, &sc, &st.held_pad());
+    } else {
+        draw::keyboard(cr, &sc, &st.keys, &st.pressed_keys());
+    }
+    let t = st.started.elapsed().as_secs_f64();
+    if t < 3.0 {
+        draw::splash(cr, w, h, if t < 2.0 { 1.0 } else { 3.0 - t });
+    }
+}
+
+/// One id per finger (0 for a mouse, which has no touch sequence).
+fn seq_id(ev: &gdk::Event) -> usize {
+    let s = ev.event_sequence();
+    glib::translate::ToGlibPtr::<*mut gdk::ffi::GdkEventSequence>::to_glib_none(&s).0 as usize
+}
+
+fn on_event(st: &Rc<RefCell<State>>, area: &gtk::DrawingArea, win: &gtk::ApplicationWindow,
+            ev: &gdk::Event) -> glib::Propagation {
+    let Some((x, y)) = ev.position() else { return glib::Propagation::Proceed };
+    let id = seq_id(ev);
+    use gdk::EventType as T;
+    match ev.event_type() {
+        T::TouchBegin | T::ButtonPress => begin(st, area, win, id, x, y),
+        T::TouchUpdate | T::MotionNotify => update(st, id, x, y),
+        T::TouchEnd | T::TouchCancel | T::ButtonRelease => end(st, id),
+        _ => return glib::Propagation::Proceed,
+    }
+    area.queue_draw();
+    glib::Propagation::Stop
+}
+
+fn begin(st: &Rc<RefCell<State>>, area: &gtk::DrawingArea, win: &gtk::ApplicationWindow, id: usize, x: f64, y: f64) {
+    let (w, h) = (area.width() as f64, area.height() as f64);
+    let mut s = st.borrow_mut();
+    let hit = Scene::new(w, h, s.pad_mode).hit(x, y, s.pad_mode);
+    match hit {
+        Hit::Bar(Bar::LeftClick) => s.dev.button(evdev::Key::BTN_LEFT, true),
+        Hit::Bar(Bar::RightClick) => s.dev.button(evdev::Key::BTN_RIGHT, true),
+        Hit::Bar(Bar::Mode) => s.pad_mode = !s.pad_mode,
+        Hit::Bar(Bar::Exit) => win.close(),
+        Hit::Key(r, c) => {
+            let code = ROWS[r][c].code;
+            s.stop_repeat();
+            let State { keys, dev, .. } = &mut *s;
+            if keys.press(dev, code) {
+                s.repeat = Some(start_repeat(st.clone(), code));
+            }
+        }
+        Hit::Pad(PadCtl::Arrow(k)) => s.dev.key(k, true),
+        Hit::Pad(PadCtl::Button(b)) => s.dev.pad_button(b, true),
+        Hit::Trackpad | Hit::Nothing => {}
+    }
+    s.touches.insert(id, Touch { hit, start: (x, y), last: (x, y), t0: Instant::now(), moved: false });
+}
+
+/// Hold a key: after 450 ms it repeats every 45 ms until the finger lifts.
+fn start_repeat(st: Rc<RefCell<State>>, code: evdev::Key) -> glib::SourceId {
+    glib::timeout_add_local_once(std::time::Duration::from_millis(450), move || {
+        let s2 = st.clone();
+        let id = glib::timeout_add_local(std::time::Duration::from_millis(45), move || {
+            s2.borrow_mut().dev.tap(&[], code);
+            glib::ControlFlow::Continue
+        });
+        st.borrow_mut().repeat = Some(id);
+    })
+}
+
+fn update(st: &Rc<RefCell<State>>, id: usize, x: f64, y: f64) {
+    let mut s = st.borrow_mut();
+    let fingers = s.trackpad_fingers();
+    let Some(t) = s.touches.get_mut(&id) else { return };
+    let (dx, dy) = (x - t.last.0, y - t.last.1);
+    t.last = (x, y);
+    if ((x - t.start.0).powi(2) + (y - t.start.1).powi(2)).sqrt() > MOVE_PX {
+        t.moved = true;
+    }
+    if t.hit != Hit::Trackpad {
+        return;
+    }
+    if fingers >= 2 {
+        s.scroll_acc.0 += dx;
+        s.scroll_acc.1 += dy;
+        let (sx, sy) = ((s.scroll_acc.0 / 40.0) as i32, (s.scroll_acc.1 / 40.0) as i32);
+        if sx != 0 || sy != 0 {
+            s.scroll_acc = (s.scroll_acc.0 - sx as f64 * 40.0, s.scroll_acc.1 - sy as f64 * 40.0);
+            s.dev.scroll(-sx, sy);
+        }
+    } else {
+        s.dev.motion((dx * POINTER_SPEED).round() as i32, (dy * POINTER_SPEED).round() as i32);
+    }
+}
+
+fn end(st: &Rc<RefCell<State>>, id: usize) {
+    let mut s = st.borrow_mut();
+    let fingers = s.trackpad_fingers();
+    let Some(t) = s.touches.remove(&id) else { return };
+    match t.hit {
+        Hit::Bar(Bar::LeftClick) => s.dev.button(evdev::Key::BTN_LEFT, false),
+        Hit::Bar(Bar::RightClick) => s.dev.button(evdev::Key::BTN_RIGHT, false),
+        Hit::Key(..) => s.stop_repeat(),
+        Hit::Pad(PadCtl::Arrow(k)) => s.dev.key(k, false),
+        Hit::Pad(PadCtl::Button(b)) => s.dev.pad_button(b, false),
+        Hit::Trackpad if !t.moved && t.t0.elapsed().as_millis() < TAP_MS => {
+            let b = if fingers >= 2 { evdev::Key::BTN_RIGHT } else { evdev::Key::BTN_LEFT };
+            s.dev.button(b, true);
+            s.dev.button(b, false);
+        }
+        _ => {}
+    }
+}

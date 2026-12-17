@@ -1,0 +1,18 @@
+[package]
+name = "hingeboard"
+version = "0.2.0"
+edition = "2021"
+description = "Laptop mode for two-screen Linux phones: an on-screen keyboard, trackpad and gamepad on one panel"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/brysonwf/hingeboard"
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.9", features = ["v4_12"] }
+gtk4-layer-shell = "0.5"
+evdev = "0.12"
+cairo-rs = { version = "0.20", features = ["png"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true

@@ -1,0 +1,2 @@
+# Hingeboard creates its keyboard, trackpad and gamepad through /dev/uinput: let the logged-in user open it.
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"
