@@ -11,4 +11,7 @@ Built natively on the Surface Duo 2 (OpenDuo, Debian 13, rustc 1.85: `cargo buil
   window. Test start: `sudo duoctl exec-trusted --wayland -- hingeboard --output DSI-1`. Real fix: the session starts it
   trusted (like squeekboard) - a small change to OpenDuo's session / duo-shell (to propose upstream).
 - Gtk4-layer-shell must load before libwayland-client: main() re-runs itself with LD_PRELOAD (HINGEBOARD_PRELOADED).
-- Not yet: live touch test (panels were asleep), thumbsticks, dictation, swap/flip, desktop session switching.
+- Redraw confirmed on the Duo (panel woken with `duoctl set_power DSI-1 on`): splash fades, keyboard + trackpad drawn.
+  duo-shell's DOCK draws over the keyboard's bottom edge: on OpenDuo, laptop mode hides the dock on the keyboard panel;
+  Hingeboard must tell the shell (or use duo-wc set_laptop / set_keyboard). To work out with OpenDuo.
+- Not yet: live touch test, thumbsticks, dictation, swap/flip, desktop session switching.
