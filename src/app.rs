@@ -19,6 +19,8 @@ const MOVE_PX: f64 = 10.0;
 
 struct Touch {
     hit: Hit,
+    /// The thumbstick's travel for this touch (pixels), fixed when it lands.
+    radius: f64,
     start: (f64, f64),
     last: (f64, f64),
     t0: Instant,
@@ -42,6 +44,9 @@ impl State {
     }
     fn held_pad(&self) -> Vec<PadCtl> {
         self.touches.values().filter_map(|t| match t.hit { Hit::Pad(p) => Some(p), _ => None }).collect()
+    }
+    fn sticks(&self) -> Vec<((f64, f64), (f64, f64))> {
+        self.touches.values().filter(|t| matches!(t.hit, Hit::Stick(_))).map(|t| (t.start, t.last)).collect()
     }
     fn trackpad_fingers(&self) -> usize {
         self.touches.values().filter(|t| t.hit == Hit::Trackpad).count()
@@ -138,7 +143,7 @@ fn paint(st: &State, cr: &gtk::cairo::Context, w: f64, h: f64) {
     let sc = Scene::new(w, h, st.pad_mode);
     draw::bar(cr, &sc, st.pad_mode);
     if st.pad_mode {
-        draw::gamepad(cr, &sc, &st.held_pad());
+        draw::gamepad(cr, &sc, &st.held_pad(), &st.sticks());
     } else {
         draw::keyboard(cr, &sc, &st.keys, &st.pressed_keys());
     }
@@ -191,9 +196,10 @@ fn begin(st: &Rc<RefCell<State>>, area: &gtk::DrawingArea, win: &gtk::Applicatio
         }
         Hit::Pad(PadCtl::Arrow(k)) => s.dev.key(k, true),
         Hit::Pad(PadCtl::Button(b)) => s.dev.pad_button(b, true),
-        Hit::Trackpad | Hit::Nothing => {}
+        Hit::Stick(_) | Hit::Trackpad | Hit::Nothing => {}
     }
-    s.touches.insert(id, Touch { hit, start: (x, y), last: (x, y), t0: Instant::now(), moved: false });
+    let radius = Scene::new(w, h, s.pad_mode).stick_radius();
+    s.touches.insert(id, Touch { hit, radius, start: (x, y), last: (x, y), t0: Instant::now(), moved: false });
 }
 
 /// Hold a key: after 450 ms it repeats every 45 ms until the finger lifts.
@@ -217,6 +223,12 @@ fn update(st: &Rc<RefCell<State>>, id: usize, x: f64, y: f64) {
     if ((x - t.start.0).powi(2) + (y - t.start.1).powi(2)).sqrt() > MOVE_PX {
         t.moved = true;
     }
+    if let Hit::Stick(side) = t.hit {
+        let r = s_radius(t);
+        let (vx, vy) = ((x - t.start.0) / r, (y - t.start.1) / r);
+        s.dev.stick(side, vx, vy);
+        return;
+    }
     if t.hit != Hit::Trackpad {
         return;
     }
@@ -233,6 +245,10 @@ fn update(st: &Rc<RefCell<State>>, id: usize, x: f64, y: f64) {
     }
 }
 
+fn s_radius(t: &Touch) -> f64 {
+    t.radius.max(1.0)
+}
+
 fn end(st: &Rc<RefCell<State>>, id: usize) {
     let mut s = st.borrow_mut();
     let fingers = s.trackpad_fingers();
@@ -243,6 +259,7 @@ fn end(st: &Rc<RefCell<State>>, id: usize) {
         Hit::Key(..) => s.stop_repeat(),
         Hit::Pad(PadCtl::Arrow(k)) => s.dev.key(k, false),
         Hit::Pad(PadCtl::Button(b)) => s.dev.pad_button(b, false),
+        Hit::Stick(side) => s.dev.stick(side, 0.0, 0.0),
         Hit::Trackpad if !t.moved && t.t0.elapsed().as_millis() < TAP_MS => {
             let b = if fingers >= 2 { evdev::Key::BTN_RIGHT } else { evdev::Key::BTN_LEFT };
             s.dev.button(b, true);

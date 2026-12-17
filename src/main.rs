@@ -32,7 +32,7 @@ fn render(out: &str, pad_mode: bool) -> Result<(), Box<dyn std::error::Error>> {
     let sc = scene::Scene::new(w, h, pad_mode);
     draw::bar(&cr, &sc, pad_mode);
     if pad_mode {
-        draw::gamepad(&cr, &sc, &[]);
+        draw::gamepad(&cr, &sc, &[], &[((700.0, 1150.0), (780.0, 1090.0))]);
     } else {
         draw::keyboard(&cr, &sc, &keys::KeyState::default(), &[]);
     }

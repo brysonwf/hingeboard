@@ -79,6 +79,15 @@ impl Devices {
                                   InputEvent::new(EventType::RELATIVE, RelativeAxisType::REL_HWHEEL.0, dx)]);
     }
 
+    /// A thumbstick position, each axis -1.0..1.0 (side 0 = left stick ABS_X/Y, 1 = right stick ABS_RX/RY).
+    pub fn stick(&mut self, side: u8, x: f64, y: f64) {
+        let (ax, ay) = if side == 0 { (AbsoluteAxisType::ABS_X, AbsoluteAxisType::ABS_Y) }
+                       else { (AbsoluteAxisType::ABS_RX, AbsoluteAxisType::ABS_RY) };
+        let v = |f: f64| (f.clamp(-1.0, 1.0) * 32767.0) as i32;
+        let _ = self.pad.emit(&[InputEvent::new(EventType::ABSOLUTE, ax.0, v(x)),
+                                InputEvent::new(EventType::ABSOLUTE, ay.0, v(y))]);
+    }
+
     pub fn pad_button(&mut self, code: Key, down: bool) {
         let _ = self.pad.emit(&[InputEvent::new(EventType::KEY, code.code(), down as i32)]);
     }

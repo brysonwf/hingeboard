@@ -14,4 +14,6 @@ Built natively on the Surface Duo 2 (OpenDuo, Debian 13, rustc 1.85: `cargo buil
 - Redraw confirmed on the Duo (panel woken with `duoctl set_power DSI-1 on`): splash fades, keyboard + trackpad drawn.
   duo-shell's DOCK draws over the keyboard's bottom edge: on OpenDuo, laptop mode hides the dock on the keyboard panel;
   Hingeboard must tell the shell (or use duo-wc set_laptop / set_keyboard). To work out with OpenDuo.
-- Not yet: live touch test, thumbsticks, dictation, swap/flip, desktop session switching.
+- Thumbsticks (2026-12-17): touch the gamepad off its buttons and a stick appears under the thumb (left half = left stick
+  ABS_X/Y, right half = right stick ABS_RX/RY), recentred on lift.
+- Not yet: live touch test, dictation, swap/flip, desktop session switching.

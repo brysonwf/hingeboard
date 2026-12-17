@@ -40,6 +40,8 @@ pub enum Hit {
     Bar(Bar),
     Key(usize, usize),
     Pad(PadCtl),
+    /// A floating thumbstick: 0 = left, 1 = right (wherever the thumb lands off the buttons).
+    Stick(u8),
     Trackpad,
     Nothing,
 }
@@ -59,7 +61,14 @@ pub const PAD: [(PadCtl, &str, f64, f64); 12] = [
     (PadCtl::Button(Key::BTN_SELECT), "Select", 0.42, 0.15), (PadCtl::Button(Key::BTN_START), "Start", 0.58, 0.15),
 ];
 
+/// A thumbstick's travel, as a fraction of the gamepad area's height.
+pub const STICK_R: f64 = 0.17;
+
 impl Scene {
+    pub fn stick_radius(&self) -> f64 {
+        self.keys.h * STICK_R
+    }
+
     /// `pad_mode`: the gamepad takes the keys' place and the trackpad's too (both hands on the controls).
     pub fn new(w: f64, h: f64, pad_mode: bool) -> Self {
         let bar_h = (h * 0.09).max(40.0);
@@ -123,6 +132,7 @@ impl Scene {
             .filter(|(_, d)| *d <= 1.35)          // a little forgiving around each circle
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|(i, _)| Hit::Pad(PAD[i].0))
-            .unwrap_or(Hit::Nothing)
+            .unwrap_or(if self.keys.contains(x, y) { Hit::Stick((x >= self.keys.x + self.keys.w / 2.0) as u8) }
+                       else { Hit::Nothing })
     }
 }

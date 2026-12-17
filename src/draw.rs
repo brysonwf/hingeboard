@@ -77,7 +77,8 @@ pub fn keyboard(cr: &Context, sc: &Scene, st: &KeyState, pressed: &[(usize, usiz
     }
 }
 
-pub fn gamepad(cr: &Context, sc: &Scene, held: &[PadCtl]) {
+/// sticks: each active thumbstick as (where the thumb landed, where it is now).
+pub fn gamepad(cr: &Context, sc: &Scene, held: &[PadCtl], sticks: &[((f64, f64), (f64, f64))]) {
     for (i, (ctl, name, _, _)) in PAD.iter().enumerate() {
         let (cx, cy, r) = sc.pad_circle(i);
         cr.new_sub_path();
@@ -89,6 +90,18 @@ pub fn gamepad(cr: &Context, sc: &Scene, held: &[PadCtl]) {
         let k = if held.contains(ctl) { 1.35 } else { 1.0 };
         fill(cr, (base.0 * k, base.1 * k, base.2 * k));
         text(cr, name, cx, cy, r * if name.len() > 1 { 0.42 } else { 0.8 }, (0.97, 0.97, 0.98));
+    }
+    let r = sc.stick_radius();
+    for &((sx, sy), (x, y)) in sticks {
+        cr.new_sub_path();
+        cr.arc(sx, sy, r, 0.0, 2.0 * std::f64::consts::PI);
+        cr.set_source_rgba(1.0, 1.0, 1.0, 0.10);
+        let _ = cr.fill();
+        let (dx, dy) = (x - sx, y - sy);
+        let k = (dx.hypot(dy) / r).max(1.0);
+        cr.new_sub_path();
+        cr.arc(sx + dx / k, sy + dy / k, r * 0.42, 0.0, 2.0 * std::f64::consts::PI);
+        fill(cr, (0.55, 0.55, 0.60));
     }
 }
 
