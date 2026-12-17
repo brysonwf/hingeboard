@@ -1,0 +1,14 @@
+# Hingeboard 0.2 (Rust) - status 2026-12-17
+
+Built natively on the Surface Duo 2 (OpenDuo, Debian 13, rustc 1.85: `cargo build --release`, ~2 min) and in WSL
+(`--render OUT.png [--pad]` draws the panel without a screen). Install: the binary to /usr/local/bin, the udev rule
+`70-hingeboard-uinput.rules` (uinput for the "input" group; add the user to it), a .desktop entry.
+
+- Works on the Duo: the three input devices (Hingeboard, Hingeboard trackpad, Hingeboard gamepad), the layer surface on
+  DSI-1, rotated for laptop posture (`--rotate 90`), over the whole panel (exclusive zone -1).
+- **OpenDuo gives the layer shell only to trusted clients** (duo-wc's trust factory: the session's shell, lock and
+  on-screen keyboard; or root / duo2admin through the admin socket). Started from the app grid it falls back to a normal
+  window. Test start: `sudo duoctl exec-trusted --wayland -- hingeboard --output DSI-1`. Real fix: the session starts it
+  trusted (like squeekboard) - a small change to OpenDuo's session / duo-shell (to propose upstream).
+- Gtk4-layer-shell must load before libwayland-client: main() re-runs itself with LD_PRELOAD (HINGEBOARD_PRELOADED).
+- Not yet: live touch test (panels were asleep), thumbsticks, dictation, swap/flip, desktop session switching.

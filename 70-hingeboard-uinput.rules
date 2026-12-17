@@ -1,2 +1,3 @@
-# Hingeboard creates its keyboard, trackpad and gamepad through /dev/uinput: let the logged-in user open it.
-KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"
+# Hingeboard creates its keyboard, trackpad and gamepad through /dev/uinput: let the "input" group (and the
+# logged-in seat user, where logind tags it) open it. Add the phone's user to "input" (install does).
+KERNEL=="uinput", SUBSYSTEM=="misc", GROUP="input", MODE="0660", TAG+="uaccess", OPTIONS+="static_node=uinput"

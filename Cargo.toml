@@ -2,6 +2,7 @@
 name = "hingeboard"
 version = "0.2.0"
 edition = "2021"
+rust-version = "1.85"
 description = "Laptop mode for two-screen Linux phones: an on-screen keyboard, trackpad and gamepad on one panel"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/brysonwf/hingeboard"

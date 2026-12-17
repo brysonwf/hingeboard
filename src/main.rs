@@ -1,6 +1,6 @@
 //! Hingeboard: laptop mode for two-screen Linux phones. One panel becomes a keyboard with a trackpad below it (or a
 //! gamepad); keys, pointer and pad go out as kernel input devices, so every app and compositor sees them.
-//! Usage: hingeboard [--output DSI-1] [--windowed] [--render OUT.png [--pad]]
+//! Usage: hingeboard [--output DSI-1] [--rotate 0|90|270] [--windowed] [--render OUT.png [--pad]]
 mod app;
 mod draw;
 mod input;
@@ -14,6 +14,8 @@ use gtk::prelude::*;
 pub struct Options {
     pub output: String,
     pub windowed: bool,
+    /// 0, 90 or 270: 90 = laptop posture with the hinge at the top (the default).
+    pub rotate: i32,
 }
 
 fn arg(args: &[String], name: &str) -> Option<String> {
@@ -39,8 +41,29 @@ fn render(out: &str, pad_mode: bool) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// gtk4-layer-shell must load before libwayland-client, or the compositor's layer shell is not seen (the window falls
+/// back to a normal one). Re-run once with the library preloaded.
+fn preload_layer_shell() {
+    use std::os::unix::process::CommandExt;
+    if std::env::var_os("HINGEBOARD_PRELOADED").is_some() {
+        return;
+    }
+    let libs = ["/usr/lib/aarch64-linux-gnu", "/usr/lib/x86_64-linux-gnu", "/usr/lib64", "/usr/lib"];
+    let Some(lib) = libs.iter().map(|d| format!("{d}/libgtk4-layer-shell.so.0"))
+        .find(|p| std::path::Path::new(p).exists()) else { return };
+    let pre = match std::env::var("LD_PRELOAD") { Ok(p) if !p.is_empty() => format!("{lib}:{p}"), _ => lib };
+    if let Ok(exe) = std::env::current_exe() {
+        let err = std::process::Command::new(exe).args(std::env::args().skip(1))
+            .env("LD_PRELOAD", pre).env("HINGEBOARD_PRELOADED", "1").exec();
+        eprintln!("hingeboard: re-run with the layer shell preloaded failed: {err}");
+    }
+}
+
 fn main() -> glib::ExitCode {
     let args: Vec<String> = std::env::args().collect();
+    if !args.iter().any(|a| a == "--render") {
+        preload_layer_shell();
+    }
     if let Some(out) = arg(&args, "--render") {
         return match render(&out, args.iter().any(|a| a == "--pad")) {
             Ok(()) => glib::ExitCode::SUCCESS,
@@ -51,6 +74,8 @@ fn main() -> glib::ExitCode {
         output: arg(&args, "--output").or_else(|| std::env::var("HINGEBOARD_OUTPUT").ok())
             .unwrap_or_else(|| "DSI-1".into()),
         windowed: args.iter().any(|a| a == "--windowed"),
+        rotate: arg(&args, "--rotate").or_else(|| std::env::var("HINGEBOARD_ROTATE").ok())
+            .and_then(|r| r.parse().ok()).unwrap_or(90),
     };
     let app = gtk::Application::builder().application_id("io.github.brysonwf.Hingeboard").build();
     let opts = std::rc::Rc::new(opts);

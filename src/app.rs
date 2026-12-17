@@ -32,7 +32,8 @@ struct State {
     touches: HashMap<usize, Touch>,
     repeat: Option<glib::SourceId>,
     scroll_acc: (f64, f64),
-    started: Instant,
+    started: Option<Instant>,
+    rotate: i32,
 }
 
 impl State {
@@ -61,6 +62,7 @@ fn place(win: &gtk::ApplicationWindow, opts: &Options) {
     win.set_layer(Layer::Overlay);
     win.set_namespace(Some("hingeboard"));
     win.set_keyboard_mode(KeyboardMode::None);                 // never steal focus: keys go to the app in front
+    win.set_exclusive_zone(-1);                                // the whole panel, over the status bar too
     for e in [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right] {
         win.set_anchor(e, true);
     }
@@ -85,7 +87,8 @@ pub fn build(app: &gtk::Application, opts: Rc<Options>) {
         }
     };
     let st = Rc::new(RefCell::new(State { dev, keys: KeyState::default(), pad_mode: false, touches: HashMap::new(),
-                                          repeat: None, scroll_acc: (0.0, 0.0), started: Instant::now() }));
+                                          repeat: None, scroll_acc: (0.0, 0.0), started: None,
+                                          rotate: opts.rotate }));
     let win = gtk::ApplicationWindow::new(app);
     win.set_title(Some("Hingeboard"));
     place(&win, &opts);
@@ -93,7 +96,10 @@ pub fn build(app: &gtk::Application, opts: Rc<Options>) {
     area.set_hexpand(true);
     area.set_vexpand(true);
     let s = st.clone();
-    area.set_draw_func(move |_, cr, w, h| paint(&s.borrow(), cr, w as f64, h as f64));
+    area.set_draw_func(move |_, cr, w, h| {
+        s.borrow_mut().started.get_or_insert_with(Instant::now);
+        paint(&s.borrow(), cr, w as f64, h as f64)
+    });
     let legacy = gtk::EventControllerLegacy::new();
     let (s, a, w) = (st.clone(), area.clone(), win.clone());
     legacy.connect_event(move |_, ev| on_event(&s, &a, &w, ev));
@@ -102,14 +108,33 @@ pub fn build(app: &gtk::Application, opts: Rc<Options>) {
     let (s, a) = (st.clone(), area.clone());
     glib::timeout_add_local(std::time::Duration::from_millis(50), move || {
         a.queue_draw();
-        glib::ControlFlow::from(s.borrow().started.elapsed().as_secs_f64() < 3.3)
+        glib::ControlFlow::from(s.borrow().started.is_none_or(|t| t.elapsed().as_secs_f64() < 3.3))
     });
     win.present();
+}
+
+/// The panel as drawn: rotated for laptop posture (the hinge at the top). Returns the drawing size.
+fn rotate(cr: &gtk::cairo::Context, deg: i32, w: f64, h: f64) -> (f64, f64) {
+    match deg {
+        90 => { cr.translate(w, 0.0); cr.rotate(std::f64::consts::FRAC_PI_2); (h, w) }
+        270 => { cr.translate(0.0, h); cr.rotate(-std::f64::consts::FRAC_PI_2); (h, w) }
+        _ => (w, h),
+    }
+}
+
+/// A touch on the panel, in drawing coordinates.
+fn unrotate(deg: i32, w: f64, h: f64, x: f64, y: f64) -> (f64, f64) {
+    match deg {
+        90 => (y, w - x),
+        270 => (h - y, x),
+        _ => (x, y),
+    }
 }
 
 fn paint(st: &State, cr: &gtk::cairo::Context, w: f64, h: f64) {
     cr.set_source_rgb(0.0, 0.0, 0.0);
     let _ = cr.paint();
+    let (w, h) = rotate(cr, st.rotate, w, h);
     let sc = Scene::new(w, h, st.pad_mode);
     draw::bar(cr, &sc, st.pad_mode);
     if st.pad_mode {
@@ -117,7 +142,7 @@ fn paint(st: &State, cr: &gtk::cairo::Context, w: f64, h: f64) {
     } else {
         draw::keyboard(cr, &sc, &st.keys, &st.pressed_keys());
     }
-    let t = st.started.elapsed().as_secs_f64();
+    let t = st.started.map_or(0.0, |s| s.elapsed().as_secs_f64());
     if t < 3.0 {
         draw::splash(cr, w, h, if t < 2.0 { 1.0 } else { 3.0 - t });
     }
@@ -131,7 +156,9 @@ fn seq_id(ev: &gdk::Event) -> usize {
 
 fn on_event(st: &Rc<RefCell<State>>, area: &gtk::DrawingArea, win: &gtk::ApplicationWindow,
             ev: &gdk::Event) -> glib::Propagation {
-    let Some((x, y)) = ev.position() else { return glib::Propagation::Proceed };
+    let Some((px, py)) = ev.position() else { return glib::Propagation::Proceed };
+    let rot = st.borrow().rotate;
+    let (x, y) = unrotate(rot, area.width() as f64, area.height() as f64, px, py);
     let id = seq_id(ev);
     use gdk::EventType as T;
     match ev.event_type() {
@@ -145,8 +172,9 @@ fn on_event(st: &Rc<RefCell<State>>, area: &gtk::DrawingArea, win: &gtk::Applica
 }
 
 fn begin(st: &Rc<RefCell<State>>, area: &gtk::DrawingArea, win: &gtk::ApplicationWindow, id: usize, x: f64, y: f64) {
-    let (w, h) = (area.width() as f64, area.height() as f64);
     let mut s = st.borrow_mut();
+    let (aw, ah) = (area.width() as f64, area.height() as f64);
+    let (w, h) = if s.rotate == 90 || s.rotate == 270 { (ah, aw) } else { (aw, ah) };
     let hit = Scene::new(w, h, s.pad_mode).hit(x, y, s.pad_mode);
     match hit {
         Hit::Bar(Bar::LeftClick) => s.dev.button(evdev::Key::BTN_LEFT, true),
