@@ -28,6 +28,13 @@ export XDG_CURRENT_DESKTOP=LXQt:wlroots QT_QPA_PLATFORM=wayland QT_QPA_PLATFORMT
 # Swap and flip are for a monitor only (Bryson 2026-12-18): unplugged, the phone is a small laptop with the keyboard
 # below the desktop ("left 0"); the saved choice comes back when a monitor is connected.
 monitor_on() { cat /sys/class/drm/card*-DP-*/status /sys/class/drm/card*-HDMI-*/status 2>/dev/null | grep -qx connected; }
+# the connected monitor's output name (DP-1), for labwc's pointer shortcut: every config rewrite must keep it there
+monitor_name() {
+	for s in /sys/class/drm/card*-DP-*/status /sys/class/drm/card*-HDMI-*/status; do
+		[ "$(cat "$s" 2>/dev/null)" = connected ] && { basename "$(dirname "$s")" | sed 's/^card[0-9]*-//'; return 0; }
+	done
+	return 1
+}
 layout() {
 	SIDE=; FLIP=; [ -f "$LAYOUT" ] && monitor_on && read -r SIDE FLIP < "$LAYOUT"
 	[ "$SIDE" = right ] || SIDE=left; [ "$FLIP" = 1 ] || FLIP=0
@@ -49,7 +56,7 @@ dev_of() {
 labwc_conf() {
 	mkdir -p $RUN/hingeboard-labwc
 	sed -e "s|@KB_TOUCH@|$KB_TOUCH|" -e "s|@KB_OUT@|$KB|" \
-		-e "s|@DESK_TOUCH@|$DESK_TOUCH|" -e "s|@DESK_OUT@|$DESK|" -e "s|@WARP_OUT@|${WARP_OUT:-$DESK}|" \
+		-e "s|@DESK_TOUCH@|$DESK_TOUCH|" -e "s|@DESK_OUT@|$DESK|" -e "s|@WARP_OUT@|${WARP_OUT:-$(monitor_name || echo "$DESK")}|" \
 		/usr/local/share/hingeboard/labwc/rc.xml > $RUN/hingeboard-labwc/rc.xml
 }
 
