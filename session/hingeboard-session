@@ -44,6 +44,18 @@ labwc_conf() {
 	sed -e "s|@KB_TOUCH@|$KB_TOUCH|" -e "s|@KB_OUT@|$KB|" /usr/local/share/hingeboard/labwc/rc.xml > $RUN/hingeboard-labwc/rc.xml
 }
 
+# the taskbar on output $1. LXQt 2 picks the screen by NUMBER (panel.conf desktop=N, Qt's screen order), and that
+# order changes as screens go on and off: one start of the panel with Wayland debug output shows the order it bound
+# the outputs in (xdg_output name events, in bind order); then N is set and the panel started for real.
+panel_on() {
+	P=$HOME/.config/lxqt/panel.conf; L=$RUN/hingeboard-panel-probe.log
+	pkill -x lxqt-panel; sleep 0.3
+	WAYLAND_DEBUG=1 timeout 4 lxqt-panel > "$L" 2>&1 < /dev/null
+	n=$(grep -oE 'zxdg_output_v1#[0-9]+\.name\("[^"]+"\)' "$L" | awk -F'"' '!seen[$2]++ {print $2}' | grep -n -x "$1" | cut -d: -f1)
+	[ -n "$n" ] && [ -f "$P" ] && sed -i "s/^desktop=.*/desktop=$((n - 1))/" "$P"
+	setsid lxqt-panel > /dev/null 2>&1 < /dev/null &
+}
+
 case "$1" in
 desktop|phone)
 	if [ -n "$DUO2" ]; then                                    # Surface Duo 2, OpenDuo: two system services
@@ -158,8 +170,11 @@ screens)
 			wlr-randr --output $DESK --on --transform $DESK_T --scale 2 --pos 0,0
 		elif [ "$mode" = tv ]; then
 			# 2560x1440@60 when offered: over USB-C with USB 3 beside it (2 DP lanes) 4K only runs at 30 Hz
-			wlr-randr --output $E --on --mode "${HB_EXT_MODE:-2560x1440@59.951}" --pos 0,0 --scale 1 2>/dev/null ||
-				wlr-randr --output $E --on --pos 0,0
+			# only when it differs: every mode set retrains the DP link, and a retrain can fail (monitor: no input)
+			M=${HB_EXT_MODE:-2560x1440@59.951}
+			if ! wlr-randr | sed -n "/^$E /,/^[A-Za-z]/p" | grep -q "${M%@*} px, ${M#*@}[0-9]* Hz (.*current"; then
+				wlr-randr --output $E --on --mode "$M" --pos 0,0 --scale 1 2>/dev/null || wlr-randr --output $E --on --pos 0,0
+			fi
 			# the other panel stays on as Hingeboard's trackpad (an outlined area + buttons along the hinge), far
 			# away so the pointer can't wander onto it; the same orientation as the keyboard (the panels are mounted
 			# turned 180 degrees to each other), its button row at the hinge too
@@ -173,11 +188,11 @@ screens)
 			setsid wl-mirror --fullscreen-output $E $DESK > /dev/null 2>&1 < /dev/null &
 		fi
 		# the taskbar on the screen that is the desktop now: the monitor in tv mode (LXQt numbers the screens that are on)
-		P=$HOME/.config/lxqt/panel.conf
-		if [ -n "$E" ] && [ "$mode" = tv ]; then n=0; else n=$( [ "$DESK" = "$SCREEN_A" ] && echo 0 || echo 1); fi
-		[ -f "$P" ] && sed -i "s/^desktop=.*/desktop=$n/" "$P"
-		pkill -x lxqt-panel; sleep 0.5; setsid lxqt-panel > /dev/null 2>&1 < /dev/null &
-		echo "$(date +%T) external=${E:-none} mode=$mode desktop=$DESK panel=screen $n"
+		if [ -n "$E" ] && [ "$mode" = tv ]; then want=$E; else want=$DESK; fi
+		# the desktop icons (pcmanfm-qt) can quit when screens go off and on: start them again if so
+		pgrep -f "pcmanfm-qt --desktop" > /dev/null || setsid pcmanfm-qt --desktop --profile=lxqt > /dev/null 2>&1 < /dev/null &
+		panel_on "$want"
+		echo "$(date +%T) external=${E:-none} mode=$mode desktop=$DESK panel=$want"
 	}
 	case "$2" in
 	toggle) [ "$(cat "$M" 2>/dev/null)" = tv ] && echo mirror > "$M" || echo tv > "$M"; apply ;;

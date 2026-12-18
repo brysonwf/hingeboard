@@ -33,6 +33,11 @@ udevadm monitor --udev --subsystem-match=drm 2>/dev/null | while read -r line; d
 	sleep 2                                  # let the connector settle (link training, EDID)
 	now=$(state)
 	[ "$now" = "$last" ] && continue
+	# a monitor that sleeps or wakes drops the connection for a moment: only an unplug that lasts counts
+	if [ "$now" = undocked ]; then
+		sleep 8; now=$(state)
+		[ "$now" = "$last" ] && { log "short disconnect ignored"; continue; }
+	fi
 	log "edge: $last -> $now"; last=$now
 	act "$now"
 done
