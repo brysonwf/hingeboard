@@ -37,6 +37,9 @@ pub enum Bar {
 /// The icon row, as 0.1 had it: in the laptop desktop session also swap (keyboard <-> desktop screen) and flip (both
 /// upside down), and screens (mirror <-> TV only) while an external display is connected; Exit always last.
 pub fn bar_items() -> Vec<Bar> {
+    if trackpad_role() {
+        return vec![Bar::LeftClick, Bar::RightClick];      // room for more buttons along the hinge
+    }
     let mut v = vec![Bar::LeftClick, Bar::RightClick, Bar::Mic, Bar::Toggle];
     if crate::openduo::in_desktop_session() {
         v.extend([Bar::Swap, Bar::Flip]);
@@ -74,6 +77,12 @@ pub struct PadItem {
     pub square: bool,
 }
 
+/// This window is the trackpad panel (HINGEBOARD_ROLE=trackpad from hingeboard-session, monitor mode): an outlined
+/// tracking area plus a row of buttons along the hinge, instead of the keyboard.
+pub fn trackpad_role() -> bool {
+    std::env::var("HINGEBOARD_ROLE").map(|v| v == "trackpad").unwrap_or(false)
+}
+
 /// The layout is flipped (HINGEBOARD_FLIP=1 from hingeboard-session): the hinge is at the bottom of the drawing.
 fn flipped() -> bool {
     std::env::var("HINGEBOARD_FLIP").map(|v| v == "1").unwrap_or(false)
@@ -92,6 +101,8 @@ pub struct Scene {
     bar_y: f64,
     px_per_mm: f64,
     pub bar: Vec<Bar>,
+    /// the trackpad role's tracking area (outlined); None for the keyboard
+    pub pad_area: Option<Rect>,
 }
 
 impl Scene {
@@ -102,13 +113,19 @@ impl Scene {
         let bar = bar_items();
         // Flipped (hingeboard-session layout flip): the hinge is at the bottom of what we draw, so the icon row and the
         // dead strip move there, next to the hinge (Bryson 2026-12-18: "the button should be near the hinge").
-        if flipped() && !pad_mode {
+        let mut sc = if flipped() && !pad_mode {
             let gap = inner * 0.02;
-            return Scene { w, h, pad_mode, top, bar_h, keys_y: gap, keys_end: h - top - bar_h - gap,
-                           bar_y: h - top * 0.5 - bar_h + 3.0, px_per_mm, bar };
+            Scene { w, h, pad_mode, top, bar_h, keys_y: gap, keys_end: h - top - bar_h - gap,
+                    bar_y: h - top * 0.5 - bar_h + 3.0, px_per_mm, bar, pad_area: None }
+        } else {
+            Scene { w, h, pad_mode, top, bar_h, keys_y: top + bar_h + inner * 0.02, keys_end: h, bar_y: top * 0.5 + 3.0,
+                    px_per_mm, bar, pad_area: None }
+        };
+        if trackpad_role() && !pad_mode {
+            let m = w.min(h) * 0.04;                                  // a margin all round the outline
+            sc.pad_area = Some(Rect { x: m, y: sc.keys_y + m, w: w - 2.0 * m, h: sc.keys_end - sc.keys_y - 2.0 * m });
         }
-        Scene { w, h, pad_mode, top, bar_h, keys_y: top + bar_h + inner * 0.02, keys_end: h, bar_y: top * 0.5 + 3.0,
-                px_per_mm, bar }
+        sc
     }
 
     fn mm(&self, mm: f64) -> f64 {
@@ -181,6 +198,9 @@ impl Scene {
             if self.bar_button(i).contains(x, y) {
                 return Hit::Bar(*b);
             }
+        }
+        if let Some(r) = &self.pad_area {
+            return if r.contains(x, y) { Hit::Trackpad } else { Hit::Nothing };
         }
         if y >= self.keys_y && y < self.keys_end {
             let row = (((y - self.keys_y) / (self.keys_end - self.keys_y)) * ROWS.len() as f64) as usize;

@@ -160,3 +160,11 @@ pub fn splash(cr: &Context, w: f64, h: f64, alpha: f64) {
     text(cr, "Hingeboard", w / 2.0, h * 0.45, h * 0.09, w, (1.0, 1.0, 1.0), a);
     text(cr, "altbryson.com", w / 2.0, h * 0.58, h * 0.045, w, (1.0, 1.0, 1.0), a * 0.7);
 }
+
+/// The trackpad role's tracking area: a thin rounded outline, nothing inside.
+pub fn trackpad_area(cr: &Context, r: &crate::scene::Rect) {
+    rrect(cr, r.x, r.y, r.w, r.h, r.w.min(r.h) * 0.04);
+    cr.set_source_rgb(0.35, 0.37, 0.40);
+    cr.set_line_width(2.0);
+    let _ = cr.stroke();
+}

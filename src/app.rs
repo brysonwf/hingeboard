@@ -169,7 +169,10 @@ fn paint(st: &State, cr: &gtk::cairo::Context, w: f64, h: f64) {
     if st.dictate.recording() {
         pressed.push(Hit::Bar(Bar::Mic));       // lit while it listens
     }
-    if st.pad_mode {
+    if let Some(r) = &sc.pad_area {
+        draw::bar(cr, &sc, &pressed);
+        draw::trackpad_area(cr, r);
+    } else if st.pad_mode {
         draw::gamepad(cr, &sc, &pressed, &st.sticks());
     } else {
         draw::bar(cr, &sc, &pressed);

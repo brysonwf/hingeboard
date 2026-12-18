@@ -80,7 +80,9 @@ fn main() -> glib::ExitCode {
         rotate: arg(&args, "--rotate").or_else(|| std::env::var("HINGEBOARD_ROTATE").ok())
             .and_then(|r| r.parse().ok()).unwrap_or(90),
     };
-    let app = gtk::Application::builder().application_id("io.github.brysonwf.Hingeboard").build();
+    // NON_UNIQUE: the keyboard and the trackpad window are two processes of the same app
+    let app = gtk::Application::builder().application_id("io.github.brysonwf.Hingeboard")
+        .flags(gtk::gio::ApplicationFlags::NON_UNIQUE).build();
     let opts = std::rc::Rc::new(opts);
     app.connect_activate(move |app| app::build(app, opts.clone()));
     app.run_with_args::<&str>(&[])

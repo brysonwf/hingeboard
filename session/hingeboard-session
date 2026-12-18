@@ -100,6 +100,8 @@ autostart)
 	pcmanfm-qt --desktop --profile=lxqt > /dev/null 2>&1 &
 	command -v lxqt-notificationd > /dev/null && lxqt-notificationd > /dev/null 2>&1 &
 	lxqt-powermanagement > /dev/null 2>&1 &
+	# one watcher only (a restarted session must not leave the old one running)
+	pkill -f "hingeboard-session screens watch" 2>/dev/null
 	"$0" screens watch > /tmp/hingeboard-screens.log 2>&1 & ;;
 layout)
 	layout
@@ -117,7 +119,7 @@ layout)
 	mkdir -p "$(dirname "$LAYOUT")"; echo "$SIDE $FLIP" > "$LAYOUT"; layout
 	echo "$(date +%T) layout: keyboard $KB (draws at $KB_ROT), desktop $DESK (transform $DESK_T)"
 	# stop the keyboard, touchpad and panel of the old layout
-	pkill -f "hingeboard-session touchpad-loop"; pkill -f "hingeboard-touchpad.py"; pkill -f 'bin/hingeboard$'
+	pkill -f "hingeboard-session touchpad-loop"; pkill -f "hingeboard-touchpad.py"; pkill -f '(^|/)hingeboard$'
 	pkill -x lxqt-panel; sleep 0.5
 	# screens: the desktop screen turned to its side, the keyboard screen far away so the pointer cannot wander under
 	# the keyboard (wlroots clamps the pointer to the nearest output across the gap); then the external display
@@ -129,11 +131,14 @@ layout)
 	# LXQt 2 picks the panel's screen by number (desktop=N; screen-name is ignored on Wayland): A = 0, B = 1
 	[ -f $P ] && sed -i "s/^desktop=.*/desktop=$( [ "$DESK" = "$SCREEN_A" ] && echo 0 || echo 1)/" $P
 	# the keyboard FIRST: pcmanfm-qt puts desktop icons on every screen until the keyboard covers its screen
-	pkill -x hingeboard 2>/dev/null; sleep 0.3
+	pkill -f '(^|/)hingeboard$' 2>/dev/null; sleep 0.3   # the keyboard only (the trackpad window has --trackpad)
 	HINGEBOARD_SESSION=desktop HINGEBOARD_OUTPUT=$KB HINGEBOARD_OTHER=$DESK HINGEBOARD_ROTATE=$KB_ROT HINGEBOARD_FLIP=$FLIP HINGEBOARD_OTHER_TOUCH=$(dev_of "$DESK_TOUCH") HINGEBOARD_RAW_TOUCH="$KB_TOUCH" \
 		setsid hingeboard > /tmp/hingeboard.log 2>&1 < /dev/null &
 	sleep 1                                  # (the taskbar: started by "screens apply", on the desktop's screen)
-	setsid "$0" touchpad-loop "$(dev_of "$DESK_TOUCH")" $DESK_T > /dev/null 2>&1 < /dev/null & ;;
+	# the touchpad of the desktop screen; with a monitor in tv mode Hingeboard's own trackpad window has that panel
+	if [ "$(cat "$RUN/hingeboard-screens" 2>/dev/null || echo mirror)" != tv ] || [ -z "$(wlr-randr 2>/dev/null | sed -n 's/^\([A-Za-z0-9-]*\) ".*/\1/p' | grep -v -x -e "$SCREEN_A" -e "$SCREEN_B" | head -1)" ]; then
+		setsid "$0" touchpad-loop "$(dev_of "$DESK_TOUCH")" $DESK_T > /dev/null 2>&1 < /dev/null &
+	fi ;;
 touchpad-loop)
 	# the desktop screen's touch = the touchpad; restarted if it ever dies (a crash would leave no pointer)
 	D=${2#*:}
@@ -148,13 +153,21 @@ screens)
 	apply() {
 		layout; E=$(ext); mode=$(cat "$M" 2>/dev/null || echo mirror)
 		pkill -f "wl-mirror .*--fullscreen-output" 2>/dev/null
+		[ -n "$E" ] && [ "$mode" = tv ] || pkill -f "hingeboard --trackpad"
 		if [ -z "$E" ]; then
 			wlr-randr --output $DESK --on --transform $DESK_T --scale 2 --pos 0,0
 		elif [ "$mode" = tv ]; then
 			# 2560x1440@60 when offered: over USB-C with USB 3 beside it (2 DP lanes) 4K only runs at 30 Hz
 			wlr-randr --output $E --on --mode "${HB_EXT_MODE:-2560x1440@59.951}" --pos 0,0 --scale 1 2>/dev/null ||
 				wlr-randr --output $E --on --pos 0,0
-			wlr-randr --output $DESK --off
+			# the other panel stays on as Hingeboard's trackpad (an outlined area + buttons along the hinge), far
+			# away so the pointer can't wander onto it; the same orientation as the keyboard (the panels are mounted
+			# turned 180 degrees to each other), its button row at the hinge too
+			wlr-randr --output $DESK --on --transform normal --scale 3 --pos 8000,8000
+			pkill -f "hingeboard-session touchpad-loop"; pkill -f hingeboard-touchpad.py; pkill -f "hingeboard --trackpad"
+			HINGEBOARD_SESSION=desktop HINGEBOARD_ROLE=trackpad HINGEBOARD_OUTPUT=$DESK \
+				HINGEBOARD_ROTATE=$(( (KB_ROT + 180) % 360 )) HINGEBOARD_FLIP=$(( 1 - FLIP )) \
+				setsid hingeboard --trackpad > /tmp/hingeboard-trackpad.log 2>&1 < /dev/null &
 		else
 			wlr-randr --output $DESK --on --transform $DESK_T --scale 2 --pos 0,0 --output $E --on --pos 8000,0
 			setsid wl-mirror --fullscreen-output $E $DESK > /dev/null 2>&1 < /dev/null &
