@@ -54,27 +54,32 @@ pub fn draw(cr: &Context, x: f64, y: f64, w: f64, h: f64, what: Icon) {
             let _ = cr.stroke();
         }
         Icon::Swap => {
-            // two arrows: the keyboard and the desktop trade screens
+            // two panels, one above the other, with an up/down arrow: the keyboard and the desktop trade panels
             let q = s * 0.42;
-            for (y0, dir) in [(-0.3, 1.0), (0.3, -1.0)] {
-                cr.move_to(cx - q * dir, cy + y0 * q);
-                cr.line_to(cx + q * dir, cy + y0 * q);
-                cr.rel_line_to(-0.3 * q * dir, -0.25 * q);
-                cr.move_to(cx + q * dir, cy + y0 * q);
-                cr.rel_line_to(-0.3 * q * dir, 0.25 * q);
+            for y0 in [-0.95, 0.25] {
+                rrect(cr, cx - q * 0.95, cy + y0 * q, q * 1.1, q * 0.7, q * 0.12);
             }
+            let _ = cr.stroke();
+            let ax = cx + q * 0.55;
+            cr.move_to(ax, cy - q * 0.85);
+            cr.line_to(ax, cy + q * 0.85);
+            cr.move_to(ax - q * 0.28, cy - q * 0.55);
+            cr.line_to(ax, cy - q * 0.85);
+            cr.line_to(ax + q * 0.28, cy - q * 0.55);
+            cr.move_to(ax - q * 0.28, cy + q * 0.55);
+            cr.line_to(ax, cy + q * 0.85);
+            cr.line_to(ax + q * 0.28, cy + q * 0.55);
             let _ = cr.stroke();
         }
         Icon::Flip => {
-            // a half turn with an arrow head: both screens upside down
-            let q = s * 0.4;
-            cr.arc(cx, cy, q, 0.15 * PI, 1.15 * PI);
+            // a full turn-around arrow (three quarters of a circle, a big head): both panels upside down
+            let q = s * 0.42;
+            cr.arc(cx, cy, q, -0.35 * PI, 1.3 * PI);
             let _ = cr.stroke();
-            let (ex, ey) = (cx + q * (1.15 * PI).cos(), cy + q * (1.15 * PI).sin());
-            cr.move_to(ex, ey);
-            cr.rel_line_to(q * 0.45, -q * 0.05);
-            cr.move_to(ex, ey);
-            cr.rel_line_to(q * 0.05, q * 0.45);
+            let (ex, ey) = (cx + q * (-0.35 * PI).cos(), cy + q * (-0.35 * PI).sin());
+            cr.move_to(ex - q * 0.5, ey - q * 0.05);
+            cr.line_to(ex + q * 0.05, ey);
+            cr.line_to(ex - q * 0.05, ey + q * 0.55);
             let _ = cr.stroke();
         }
         Icon::Screens => {

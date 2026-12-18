@@ -130,7 +130,7 @@ layout)
 	[ -f $P ] && sed -i "s/^desktop=.*/desktop=$( [ "$DESK" = "$SCREEN_A" ] && echo 0 || echo 1)/" $P
 	# the keyboard FIRST: pcmanfm-qt puts desktop icons on every screen until the keyboard covers its screen
 	pkill -x hingeboard 2>/dev/null; sleep 0.3
-	HINGEBOARD_SESSION=desktop HINGEBOARD_OUTPUT=$KB HINGEBOARD_OTHER=$DESK HINGEBOARD_ROTATE=$KB_ROT HINGEBOARD_OTHER_TOUCH=$(dev_of "$DESK_TOUCH") HINGEBOARD_RAW_TOUCH="$KB_TOUCH" \
+	HINGEBOARD_SESSION=desktop HINGEBOARD_OUTPUT=$KB HINGEBOARD_OTHER=$DESK HINGEBOARD_ROTATE=$KB_ROT HINGEBOARD_FLIP=$FLIP HINGEBOARD_OTHER_TOUCH=$(dev_of "$DESK_TOUCH") HINGEBOARD_RAW_TOUCH="$KB_TOUCH" \
 		setsid hingeboard > /tmp/hingeboard.log 2>&1 < /dev/null &
 	sleep 1                                  # (the taskbar: started by "screens apply", on the desktop's screen)
 	setsid "$0" touchpad-loop "$(dev_of "$DESK_TOUCH")" $DESK_T > /dev/null 2>&1 < /dev/null & ;;

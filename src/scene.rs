@@ -74,6 +74,11 @@ pub struct PadItem {
     pub square: bool,
 }
 
+/// The layout is flipped (HINGEBOARD_FLIP=1 from hingeboard-session): the hinge is at the bottom of the drawing.
+fn flipped() -> bool {
+    std::env::var("HINGEBOARD_FLIP").map(|v| v == "1").unwrap_or(false)
+}
+
 pub struct Scene {
     pub w: f64,
     pub h: f64,
@@ -81,6 +86,10 @@ pub struct Scene {
     top: f64,
     bar_h: f64,
     keys_y: f64,
+    /// the bottom of the key rows (the panel's far edge, or the bar when the bar is at the bottom)
+    keys_end: f64,
+    /// where the icon row starts (top, or bottom when flipped: always next to the hinge)
+    bar_y: f64,
     px_per_mm: f64,
     pub bar: Vec<Bar>,
 }
@@ -91,7 +100,15 @@ impl Scene {
         let inner = h - top;
         let bar_h = if pad_mode { 0.0 } else { inner * 0.11 };
         let bar = bar_items();
-        Scene { w, h, pad_mode, top, bar_h, keys_y: top + bar_h + inner * 0.02, px_per_mm, bar }
+        // Flipped (hingeboard-session layout flip): the hinge is at the bottom of what we draw, so the icon row and the
+        // dead strip move there, next to the hinge (Bryson 2026-12-18: "the button should be near the hinge").
+        if flipped() && !pad_mode {
+            let gap = inner * 0.02;
+            return Scene { w, h, pad_mode, top, bar_h, keys_y: gap, keys_end: h - top - bar_h - gap,
+                           bar_y: h - top * 0.5 - bar_h + 3.0, px_per_mm, bar };
+        }
+        Scene { w, h, pad_mode, top, bar_h, keys_y: top + bar_h + inner * 0.02, keys_end: h, bar_y: top * 0.5 + 3.0,
+                px_per_mm, bar }
     }
 
     fn mm(&self, mm: f64) -> f64 {
@@ -101,13 +118,13 @@ impl Scene {
     /// The icon row reaches halfway into the dead strip ("scooch up the special buttons").
     pub fn bar_button(&self, i: usize) -> Rect {
         let bw = self.w / self.bar.len() as f64;
-        Rect { x: bw * i as f64 + 3.0, y: self.top * 0.5 + 3.0, w: bw - 6.0, h: self.bar_h - 6.0 }
+        Rect { x: bw * i as f64 + 3.0, y: self.bar_y, w: bw - 6.0, h: self.bar_h - 6.0 }
     }
 
     pub fn key_rect(&self, row: usize, col: usize) -> Rect {
         let keys = ROWS[row];
         let unit = self.w / keys.iter().map(|d| d.width).sum::<f64>();
-        let rh = (self.h - self.keys_y) / ROWS.len() as f64;
+        let rh = (self.keys_end - self.keys_y) / ROWS.len() as f64;
         let x = keys[..col].iter().map(|d| d.width).sum::<f64>() * unit;
         Rect { x, y: self.keys_y + rh * row as f64, w: keys[col].width * unit, h: rh }
     }
@@ -165,8 +182,8 @@ impl Scene {
                 return Hit::Bar(*b);
             }
         }
-        if y >= self.keys_y {
-            let row = (((y - self.keys_y) / (self.h - self.keys_y)) * ROWS.len() as f64) as usize;
+        if y >= self.keys_y && y < self.keys_end {
+            let row = (((y - self.keys_y) / (self.keys_end - self.keys_y)) * ROWS.len() as f64) as usize;
             let row = row.min(ROWS.len() - 1);
             for col in 0..ROWS[row].len() {
                 if self.key_rect(row, col).contains(x, y) {
