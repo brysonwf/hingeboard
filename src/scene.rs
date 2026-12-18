@@ -38,9 +38,11 @@ pub enum Bar {
 /// upside down), and screens (mirror <-> TV only) while an external display is connected; Exit always last.
 pub fn bar_items() -> Vec<Bar> {
     if trackpad_role() {
-        return vec![Bar::LeftClick, Bar::RightClick];      // room for more buttons along the hinge
+        return vec![];      // the whole panel tracks; right click pops up beside the finger (app.rs)
     }
-    let mut v = vec![Bar::LeftClick, Bar::RightClick, Bar::Mic, Bar::Toggle];
+    // with a monitor the other panel is the trackpad (it clicks), so no click buttons here (Bryson: "duplicate")
+    let pad_panel = crate::openduo::in_desktop_session() && crate::openduo::external_connected();
+    let mut v = if pad_panel { vec![Bar::Mic, Bar::Toggle] } else { vec![Bar::LeftClick, Bar::RightClick, Bar::Mic, Bar::Toggle] };
     if crate::openduo::in_desktop_session() {
         v.extend([Bar::Swap, Bar::Flip]);
         if crate::openduo::external_connected() {
@@ -122,8 +124,7 @@ impl Scene {
                     px_per_mm, bar, pad_area: None }
         };
         if trackpad_role() && !pad_mode {
-            let m = w.min(h) * 0.04;                                  // a margin all round the outline
-            sc.pad_area = Some(Rect { x: m, y: sc.keys_y + m, w: w - 2.0 * m, h: sc.keys_end - sc.keys_y - 2.0 * m });
+            sc.pad_area = Some(Rect { x: 0.0, y: 0.0, w, h });   // all of it (Bryson: no buttons, no outline)
         }
         sc
     }

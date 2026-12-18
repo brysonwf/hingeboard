@@ -125,6 +125,7 @@ put /usr/local/share/hingeboard/labwc/rc.xml <<EOF
     <keybind key="W-0"><action name="ToggleMagnify" /></keybind>
   </keyboard>
   <touch deviceName="@KB_TOUCH@" mapToOutput="@KB_OUT@" mouseEmulation="no" />
+  <touch deviceName="@DESK_TOUCH@" mapToOutput="@DESK_OUT@" mouseEmulation="no" />
   <windowRules>
     <!-- the TV mirror (hingeboard-session screens) is not a window to switch to -->
     <windowRule identifier="at.yrlf.wl_mirror" skipTaskbar="yes" skipWindowSwitcher="yes" />

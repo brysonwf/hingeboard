@@ -13,8 +13,14 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Instant;
 
-const POINTER_SPEED: f64 = 1.8;
+// pointer: 3x the finger on slow moves, up to 9x on quick ones (the pad is a phone panel, the monitor is 2560 wide)
+const POINTER_SPEED: f64 = 3.0;
+const ACCEL_PX: f64 = 6.0;
 const TAP_MS: u128 = 220;
+/// the pop-up right-click button: its radius, how far beside the finger, and how long it stays after the last finger
+const RC_R: f64 = 34.0;
+const RC_OFFSET: f64 = 90.0;
+const RC_STAY_MS: u64 = 1500;
 const MOVE_PX: f64 = 10.0;
 
 struct Touch {
@@ -31,15 +37,19 @@ struct Touch {
 const SPLASH_S: f64 = 1.2;
 const SPLASH_FADE_S: f64 = 0.3;
 
-struct State {
+pub(crate) struct State {
     dev: Devices,
     keys: KeyState,
     pad_mode: bool,
     touches: HashMap<usize, Touch>,
     repeat: Option<glib::SourceId>,
     scroll_acc: (f64, f64),
+    move_acc: (f64, f64),
+    /// the pop-up right-click button (trackpad role): where, and when it goes once no finger is down
+    rc: Option<(f64, f64)>,
+    rc_hide: Option<Instant>,
     started: Option<Instant>,
-    rotate: i32,
+    pub(crate) rotate: i32,
     /// logical pixels per millimetre of the keyboard panel (fingertip-sized gamepad buttons)
     px_per_mm: f64,
     dictate: crate::dictate::Dictation,
@@ -54,6 +64,21 @@ impl State {
     }
     fn trackpad_fingers(&self) -> usize {
         self.touches.values().filter(|t| t.hit == Hit::Trackpad).count()
+    }
+    /// A finger on the trackpad: on the pop-up button it is a right click; otherwise it moves the pointer, and the
+    /// first finger brings the button up beside it, toward the middle of the panel.
+    fn pop_right_click(&mut self, x: f64, y: f64, w: f64, h: f64) -> Hit {
+        if let Some((bx, by)) = self.rc {
+            if (x - bx).hypot(y - by) <= RC_R * 1.3 {
+                return Hit::Bar(Bar::RightClick);
+            }
+        }
+        if self.trackpad_fingers() == 0 {
+            let bx = if x > w / 2.0 { x - RC_OFFSET } else { x + RC_OFFSET };
+            self.rc = Some((bx.clamp(RC_R, w - RC_R), y.clamp(RC_R, h - RC_R)));
+            self.rc_hide = None;
+        }
+        Hit::Trackpad
     }
     fn stop_repeat(&mut self) {
         if let Some(id) = self.repeat.take() {
@@ -106,7 +131,7 @@ pub fn build(app: &gtk::Application, opts: Rc<Options>) {
         }
     };
     let st = Rc::new(RefCell::new(State { dev, keys: KeyState::default(), pad_mode: false, touches: HashMap::new(),
-                                          repeat: None, scroll_acc: (0.0, 0.0), started: None,
+                                          repeat: None, scroll_acc: (0.0, 0.0), move_acc: (0.0, 0.0), rc: None, rc_hide: None, started: None,
                                           rotate: opts.rotate, px_per_mm: 6.4,
                                           dictate: Default::default() }));
     let lock = Rc::new(RefCell::new((crate::openduo::RotationLock::take(), crate::openduo::Desktop::open(&opts.output))));
@@ -139,7 +164,20 @@ pub fn build(app: &gtk::Application, opts: Rc<Options>) {
         a.queue_draw();
         glib::ControlFlow::from(s.borrow().started.is_none_or(|t| t.elapsed().as_secs_f64() < SPLASH_S + SPLASH_FADE_S + 0.3))
     });
+    if crate::scene::trackpad_role() {
+        crate::padtouch::attach(&st, &area, &win);
+    }
     win.present();
+}
+
+/// Hides the pop-up right-click button once its time is up (polled by padtouch).
+pub(crate) fn expire_right_click(st: &Rc<RefCell<State>>) -> bool {
+    let mut s = st.borrow_mut();
+    if s.rc_hide.is_some_and(|t| Instant::now() >= t) {
+        (s.rc, s.rc_hide) = (None, None);
+        return true;
+    }
+    false
 }
 
 /// The panel as drawn: rotated for laptop posture (the hinge at the top). Returns the drawing size.
@@ -152,7 +190,7 @@ fn rotate(cr: &gtk::cairo::Context, deg: i32, w: f64, h: f64) -> (f64, f64) {
 }
 
 /// A touch on the panel, in drawing coordinates.
-fn unrotate(deg: i32, w: f64, h: f64, x: f64, y: f64) -> (f64, f64) {
+pub(crate) fn unrotate(deg: i32, w: f64, h: f64, x: f64, y: f64) -> (f64, f64) {
     match deg {
         90 => (y, w - x),
         270 => (h - y, x),
@@ -170,8 +208,10 @@ fn paint(st: &State, cr: &gtk::cairo::Context, w: f64, h: f64) {
         pressed.push(Hit::Bar(Bar::Mic));       // lit while it listens
     }
     if let Some(r) = &sc.pad_area {
-        draw::bar(cr, &sc, &pressed);
-        draw::trackpad_area(cr, r);
+        let _ = r;
+        if let Some(p) = st.rc {
+            draw::right_click(cr, p, RC_R, pressed.contains(&Hit::Bar(Bar::RightClick)));
+        }
     } else if st.pad_mode {
         draw::gamepad(cr, &sc, &pressed, &st.sticks());
     } else {
@@ -207,7 +247,7 @@ fn on_event(st: &Rc<RefCell<State>>, area: &gtk::DrawingArea, win: &gtk::Applica
     glib::Propagation::Stop
 }
 
-fn begin(st: &Rc<RefCell<State>>, area: &gtk::DrawingArea, win: &gtk::ApplicationWindow, id: usize, x: f64, y: f64) {
+pub(crate) fn begin(st: &Rc<RefCell<State>>, area: &gtk::DrawingArea, win: &gtk::ApplicationWindow, id: usize, x: f64, y: f64) {
     let mut s = st.borrow_mut();
     if s.started.is_some_and(|t| t.elapsed().as_secs_f64() < SPLASH_S + SPLASH_FADE_S) {
         // a tap on the splash only takes it away (Bryson: "if they tap it goes away faster")
@@ -217,7 +257,10 @@ fn begin(st: &Rc<RefCell<State>>, area: &gtk::DrawingArea, win: &gtk::Applicatio
     }
     let (aw, ah) = (area.width() as f64, area.height() as f64);
     let (w, h) = if s.rotate == 90 || s.rotate == 270 { (ah, aw) } else { (aw, ah) };
-    let hit = Scene::new(w, h, s.pad_mode, s.px_per_mm).hit(x, y);
+    let mut hit = Scene::new(w, h, s.pad_mode, s.px_per_mm).hit(x, y);
+    if hit == Hit::Trackpad {
+        hit = s.pop_right_click(x, y, w, h);
+    }
     match hit {
         Hit::Bar(Bar::LeftClick) => s.dev.button(evdev::Key::BTN_LEFT, true),
         Hit::Bar(Bar::RightClick) => s.dev.button(evdev::Key::BTN_RIGHT, true),
@@ -259,7 +302,7 @@ fn start_repeat(st: Rc<RefCell<State>>, code: evdev::Key) -> glib::SourceId {
     })
 }
 
-fn update(st: &Rc<RefCell<State>>, id: usize, x: f64, y: f64) {
+pub(crate) fn update(st: &Rc<RefCell<State>>, id: usize, x: f64, y: f64) {
     let mut s = st.borrow_mut();
     let fingers = s.trackpad_fingers();
     let Some(t) = s.touches.get_mut(&id) else { return };
@@ -286,7 +329,12 @@ fn update(st: &Rc<RefCell<State>>, id: usize, x: f64, y: f64) {
             s.dev.scroll(-sx, sy);
         }
     } else {
-        s.dev.motion((dx * POINTER_SPEED).round() as i32, (dy * POINTER_SPEED).round() as i32);
+        // keep the fractions: rounding each small step away made slow moves crawl
+        let gain = POINTER_SPEED * (1.0 + (dx.hypot(dy) / ACCEL_PX).min(2.0));
+        s.move_acc = (s.move_acc.0 + dx * gain, s.move_acc.1 + dy * gain);
+        let (mx, my) = (s.move_acc.0.trunc(), s.move_acc.1.trunc());
+        s.move_acc = (s.move_acc.0 - mx, s.move_acc.1 - my);
+        s.dev.motion(mx as i32, my as i32);
     }
 }
 
@@ -294,17 +342,27 @@ fn s_radius(t: &Touch) -> f64 {
     t.radius.max(1.0)
 }
 
-fn end(st: &Rc<RefCell<State>>, id: usize) {
+pub(crate) fn end(st: &Rc<RefCell<State>>, id: usize) {
     let mut s = st.borrow_mut();
     let fingers = s.trackpad_fingers();
     let Some(t) = s.touches.remove(&id) else { return };
     match t.hit {
         Hit::Bar(Bar::LeftClick) => s.dev.button(evdev::Key::BTN_LEFT, false),
-        Hit::Bar(Bar::RightClick) => s.dev.button(evdev::Key::BTN_RIGHT, false),
+        Hit::Bar(Bar::RightClick) => {
+            s.dev.button(evdev::Key::BTN_RIGHT, false);
+            (s.rc, s.rc_hide) = (None, None);                    // the pop-up button goes once used
+        }
         Hit::Key(..) => s.stop_repeat(),
         Hit::Pad(PadCtl::Arrow(k)) => s.dev.key(k, false),
         Hit::Pad(PadCtl::Button(b)) => s.dev.pad_button(b, false),
         Hit::Stick(side) => s.dev.stick(side, 0.0, 0.0),
+        Hit::Trackpad if s.rc.is_some() && s.trackpad_fingers() == 0 => {
+            if !t.moved && t.t0.elapsed().as_millis() < TAP_MS {
+                s.dev.button(evdev::Key::BTN_LEFT, true);
+                s.dev.button(evdev::Key::BTN_LEFT, false);
+            }
+            s.rc_hide = Some(Instant::now() + std::time::Duration::from_millis(RC_STAY_MS));
+        }
         Hit::Trackpad if !t.moved && t.t0.elapsed().as_millis() < TAP_MS => {
             let b = if fingers >= 2 { evdev::Key::BTN_RIGHT } else { evdev::Key::BTN_LEFT };
             s.dev.button(b, true);

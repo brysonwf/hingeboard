@@ -9,6 +9,7 @@ mod keys;
 mod dictate;
 mod layout;
 mod openduo;
+mod padtouch;
 mod scene;
 
 use gtk::glib;

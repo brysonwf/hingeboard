@@ -161,10 +161,13 @@ pub fn splash(cr: &Context, w: f64, h: f64, alpha: f64) {
     text(cr, "altbryson.com", w / 2.0, h * 0.58, h * 0.045, w, (1.0, 1.0, 1.0), a * 0.7);
 }
 
-/// The trackpad role's tracking area: a thin rounded outline, nothing inside.
-pub fn trackpad_area(cr: &Context, r: &crate::scene::Rect) {
-    rrect(cr, r.x, r.y, r.w, r.h, r.w.min(r.h) * 0.04);
-    cr.set_source_rgb(0.35, 0.37, 0.40);
+/// The right-click button that pops up beside a finger on the trackpad (like the gamepad's thumbstick does).
+pub fn right_click(cr: &Context, (x, y): (f64, f64), r: f64, lit: bool) {
+    cr.arc(x, y, r, 0.0, std::f64::consts::TAU);
+    if lit { cr.set_source_rgb(0.30, 0.45, 0.75) } else { cr.set_source_rgb(0.16, 0.17, 0.19) }
+    let _ = cr.fill_preserve();
+    cr.set_source_rgb(0.45, 0.47, 0.50);
     cr.set_line_width(2.0);
     let _ = cr.stroke();
+    text(cr, "Right", x, y, r * 0.42, r * 2.0, (1.0, 1.0, 1.0), 1.0);
 }

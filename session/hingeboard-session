@@ -41,7 +41,8 @@ dev_of() {
 # labwc's config (Hingeboard's own dir, -C): the template from install.sh with the keyboard screen's touch mapping
 labwc_conf() {
 	mkdir -p $RUN/hingeboard-labwc
-	sed -e "s|@KB_TOUCH@|$KB_TOUCH|" -e "s|@KB_OUT@|$KB|" /usr/local/share/hingeboard/labwc/rc.xml > $RUN/hingeboard-labwc/rc.xml
+	sed -e "s|@KB_TOUCH@|$KB_TOUCH|" -e "s|@KB_OUT@|$KB|" \
+		-e "s|@DESK_TOUCH@|$DESK_TOUCH|" -e "s|@DESK_OUT@|$DESK|" /usr/local/share/hingeboard/labwc/rc.xml > $RUN/hingeboard-labwc/rc.xml
 }
 
 # the taskbar on output $1. LXQt 2 picks the screen by NUMBER (panel.conf desktop=N, Qt's screen order), and that
@@ -96,6 +97,8 @@ run)
 	export XDG_CURRENT_DESKTOP=LXQt:wlroots XDG_SESSION_DESKTOP=hingeboard-desktop HINGEBOARD_SESSION=desktop
 	export QT_QPA_PLATFORM=wayland QT_QPA_PLATFORMTHEME=lxqt QT_WAYLAND_DISABLE_WINDOWDECORATION=0
 	export XCURSOR_THEME=Adwaita XCURSOR_SIZE=32 GTK_THEME=Adwaita:dark
+	# the msm display driver does not show a hardware cursor on the monitor: draw the pointer in software
+	export WLR_NO_HARDWARE_CURSORS=1
 	unset QT_QUICK_CONTROLS_MOBILE
 	layout; labwc_conf
 	# the user's own session bus when there is one (Doorman, Porchlight and other user services notify there)
@@ -109,7 +112,7 @@ autostart)
 	gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark' > /dev/null 2>&1
 	[ -x /usr/libexec/pipewire-launcher ] && /usr/libexec/pipewire-launcher > /dev/null 2>&1 &
 	"$0" layout apply > /tmp/hingeboard-layout.log 2>&1
-	pcmanfm-qt --desktop --profile=lxqt > /dev/null 2>&1 &
+	pgrep -f "pcmanfm-qt --desktop" > /dev/null || pcmanfm-qt --desktop --profile=lxqt > /dev/null 2>&1 &
 	command -v lxqt-notificationd > /dev/null && lxqt-notificationd > /dev/null 2>&1 &
 	lxqt-powermanagement > /dev/null 2>&1 &
 	# one watcher only (a restarted session must not leave the old one running)
@@ -133,9 +136,10 @@ layout)
 	# stop the keyboard, touchpad and panel of the old layout
 	pkill -f "hingeboard-session touchpad-loop"; pkill -f "hingeboard-touchpad.py"; pkill -f '(^|/)hingeboard$'
 	pkill -x lxqt-panel; sleep 0.5
-	# screens: the desktop screen turned to its side, the keyboard screen far away so the pointer cannot wander under
-	# the keyboard (wlroots clamps the pointer to the nearest output across the gap); then the external display
-	wlr-randr --output $DESK --on --transform $DESK_T --scale 2 --pos 0,0 --output $KB --on --transform normal --scale 3 --pos 4000,4000
+	# screens: the desktop screen turned to its side, the keyboard screen ~900 px away so the pointer cannot wander under
+	# the keyboard (wlroots clamps the pointer to the nearest output across the gap). Not much
+	# farther: the desktop icons (pcmanfm-qt) draw buffers the size of the whole layout and ran out of memory (6 GB); then the external display
+	wlr-randr --output $DESK --on --transform $DESK_T --scale 2 --pos 0,0 --output $KB --on --transform normal --scale 3 --pos 1600,0
 	"$0" screens apply
 	labwc_conf; kill -HUP ${LABWC_PID:-$(pidof labwc)} 2> /dev/null   # = labwc --reconfigure, also from outside the session
 	# the taskbar on the desktop screen
@@ -175,16 +179,16 @@ screens)
 			if ! wlr-randr | sed -n "/^$E /,/^[A-Za-z]/p" | grep -q "${M%@*} px, ${M#*@}[0-9]* Hz (.*current"; then
 				wlr-randr --output $E --on --mode "$M" --pos 0,0 --scale 1 2>/dev/null || wlr-randr --output $E --on --pos 0,0
 			fi
-			# the other panel stays on as Hingeboard's trackpad (an outlined area + buttons along the hinge), far
-			# away so the pointer can't wander onto it; the same orientation as the keyboard (the panels are mounted
-			# turned 180 degrees to each other), its button row at the hinge too
-			wlr-randr --output $DESK --on --transform normal --scale 3 --pos 8000,8000
+			# the other panel stays on as Hingeboard's trackpad (all of it tracks; a right-click button pops up beside
+			# the finger), ~900 px away so the pointer can't wander onto it; the keyboard's rotation (its title faces
+			# the user, checked 2026-12-18); it reads its touchscreen itself (grabbed), so labwc never moves the pointer there
+			wlr-randr --output $DESK --on --transform normal --scale 3 --pos 3400,0 --output $KB --pos 4400,0
 			pkill -f "hingeboard-session touchpad-loop"; pkill -f hingeboard-touchpad.py; pkill -f "hingeboard --trackpad"
-			HINGEBOARD_SESSION=desktop HINGEBOARD_ROLE=trackpad HINGEBOARD_OUTPUT=$DESK \
-				HINGEBOARD_ROTATE=$(( (KB_ROT + 180) % 360 )) HINGEBOARD_FLIP=$(( 1 - FLIP )) \
+			HINGEBOARD_SESSION=desktop HINGEBOARD_ROLE=trackpad HINGEBOARD_TOUCH="$DESK_TOUCH" HINGEBOARD_OUTPUT=$DESK \
+				HINGEBOARD_ROTATE=$KB_ROT HINGEBOARD_FLIP=$(( 1 - FLIP )) \
 				setsid hingeboard --trackpad > /tmp/hingeboard-trackpad.log 2>&1 < /dev/null &
 		else
-			wlr-randr --output $DESK --on --transform $DESK_T --scale 2 --pos 0,0 --output $E --on --pos 8000,0
+			wlr-randr --output $DESK --on --transform $DESK_T --scale 2 --pos 0,0 --output $E --on --pos 3400,0
 			setsid wl-mirror --fullscreen-output $E $DESK > /dev/null 2>&1 < /dev/null &
 		fi
 		# the taskbar on the screen that is the desktop now: the monitor in tv mode (LXQt numbers the screens that are on)
