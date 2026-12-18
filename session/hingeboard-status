@@ -3,6 +3,7 @@
 #   hingeboard-status wifi      the Wi-Fi signal icon (the plugin shows the command's output as an image)
 #   hingeboard-status cell      the cellular signal icon
 #   hingeboard-status carrier   the carrier and network type as text, e.g. "T-Mobile LTE"
+#   hingeboard-status info cell|wifi   "Label<TAB>value" lines for the click popup (hingeboard --status)
 #   hingeboard-status           all of it as text (a terminal check)
 # OpenDuo runs Wi-Fi with wpa_supplicant, not NetworkManager (whose tray applets show nothing): iw reads the link.
 # Icons: the desktop's Papirus set (same look as the rest of the taskbar), else Breeze.
@@ -31,7 +32,24 @@ carrier() {
 }
 word() { echo $LEVELS | cut -d' ' -f$(( $1 + 1 )); }
 
+info_cell() {
+	M=$(modem) || { printf 'Status\tNo modem\n'; return; }
+	f() { printf '%s\n' "$M" | sed -n "s/.*$1: *//p" | head -1; }
+	printf 'Carrier\t%s\nNetwork\t%s\nSignal\t%s\nNumber\t%s\nState\t%s\n' "$(f 'operator name')" \
+		"$(f 'access tech' | tr a-z A-Z)" "$(f 'signal quality' | cut -d'%' -f1)%" "$(f 'own numbers')" "$(f '  state' | sed 's/\x1b\[[0-9;]*m//g')"
+}
+info_wifi() {
+	L=$(/usr/sbin/iw dev wlan0 link 2>/dev/null)
+	f() { printf '%s\n' "$L" | sed -n "s/.*$1: *//p" | head -1; }
+	[ -n "$(f SSID)" ] || { printf 'Status\tNot connected\n'; return; }
+	freq=$(f freq | cut -d. -f1)
+	printf 'Network\t%s\nSignal\t%s\nBand\t%s\nSpeed\t%s\nAddress\t%s\n' "$(f SSID)" "$(f signal)" \
+		"$( [ "${freq:-0}" -gt 4000 ] && echo 5 GHz || echo 2.4 GHz)" "$(f 'rx bitrate' | cut -d' ' -f1-2)" \
+		"$(ip -4 -o addr show wlan0 | awk '{print $4}' | cut -d/ -f1)"
+}
+
 case "$1" in
+info) if [ "$2" = wifi ]; then info_wifi; else info_cell; fi ;;
 wifi) n=$(wifi_level); if [ -n "$n" ]; then cat "$I/network-wireless-signal-$(word $n).svg"; else cat "$I/network-wireless-offline.svg"; fi ;;
 cell) n=$(cell_level); if [ -n "$n" ]; then cat "$I/network-cellular-signal-$(word $n).svg"; else cat "$I/network-cellular-offline.svg"; fi ;;
 carrier) carrier ;;

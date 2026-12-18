@@ -10,6 +10,7 @@ mod dictate;
 mod layout;
 mod openduo;
 mod padtouch;
+mod popup;
 mod scene;
 
 use gtk::glib;
@@ -73,6 +74,9 @@ fn main() -> glib::ExitCode {
             Ok(()) => glib::ExitCode::SUCCESS,
             Err(e) => { eprintln!("render: {e}"); glib::ExitCode::FAILURE }
         };
+    }
+    if let Some(what) = arg(&args, "--status") {
+        return popup::run(what);
     }
     let opts = Options {
         output: arg(&args, "--output").or_else(|| std::env::var("HINGEBOARD_OUTPUT").ok())
