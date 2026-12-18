@@ -8,6 +8,7 @@
 # HINGEBOARD_DOCK_DRYRUN=1 only logs. Log: journalctl -u hingeboard-dock-watch
 S=/usr/local/bin/hingeboard-session
 log() { echo "$*"; }
+# (the Duo's DP connector shows no EDID in sysfs even when the picture works, so connected is all there is)
 state() {
 	for s in /sys/class/drm/card*-DP-*/status /sys/class/drm/card*-HDMI-*/status; do
 		[ "$(cat "$s" 2>/dev/null)" = connected ] && { echo docked; return; }
@@ -37,6 +38,10 @@ udevadm monitor --udev --subsystem-match=drm 2>/dev/null | while read -r line; d
 	if [ "$now" = undocked ]; then
 		sleep 8; now=$(state)
 		[ "$now" = "$last" ] && { log "short disconnect ignored"; continue; }
+	else
+		# and a plug-in must hold for 5 s (a monitor waking up connects and drops a few times)
+		sleep 5; now=$(state)
+		[ "$now" = "$last" ] && { log "short connect ignored"; continue; }
 	fi
 	log "edge: $last -> $now"; last=$now
 	act "$now"
