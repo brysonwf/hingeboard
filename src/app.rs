@@ -99,6 +99,7 @@ pub fn build(app: &gtk::Application, opts: Rc<Options>) {
     let st = Rc::new(RefCell::new(State { dev, keys: KeyState::default(), pad_mode: false, touches: HashMap::new(),
                                           repeat: None, scroll_acc: (0.0, 0.0), started: None,
                                           rotate: opts.rotate, px_per_mm: 6.4 }));
+    let lock = Rc::new(RefCell::new((crate::openduo::RotationLock::take(), crate::openduo::Desktop::open(&opts.output))));
     let win = gtk::ApplicationWindow::new(app);
     win.set_title(Some("Hingeboard"));
     if let Some(p) = place(&win, &opts) {
@@ -117,6 +118,12 @@ pub fn build(app: &gtk::Application, opts: Rc<Options>) {
     legacy.connect_event(move |_, ev| on_event(&s, &a, &w, ev));
     area.add_controller(legacy);
     win.set_child(Some(&area));
+    let l = lock.clone();
+    win.connect_close_request(move |_| { { let mut g = l.borrow_mut(); g.1.close(); g.0.release(); } crate::openduo::back_to_phone(); glib::Propagation::Proceed });
+    let l = lock.clone();
+    glib::unix_signal_add_local(15, move || { { let mut g = l.borrow_mut(); g.1.close(); g.0.release(); } std::process::exit(0) });
+    let l = lock;
+    glib::unix_signal_add_local(2, move || { { let mut g = l.borrow_mut(); g.1.close(); g.0.release(); } std::process::exit(0) });
     let (s, a) = (st.clone(), area.clone());
     glib::timeout_add_local(std::time::Duration::from_millis(50), move || {
         a.queue_draw();

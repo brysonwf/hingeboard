@@ -7,6 +7,7 @@ mod icons;
 mod input;
 mod keys;
 mod layout;
+mod openduo;
 mod scene;
 
 use gtk::glib;
