@@ -118,8 +118,6 @@ autostart)
 	pgrep -f "pcmanfm-qt --desktop" > /dev/null || pcmanfm-qt --desktop --profile=lxqt > /dev/null 2>&1 &
 	command -v lxqt-notificationd > /dev/null && lxqt-notificationd > /dev/null 2>&1 &
 	lxqt-powermanagement > /dev/null 2>&1 &
-	# Wi-Fi in the tray (nm-tray: the LXQt NetworkManager applet; apt install nm-tray)
-	command -v nm-tray > /dev/null && { pgrep -x nm-tray > /dev/null || nm-tray > /dev/null 2>&1 & }
 	# one watcher only (a restarted session must not leave the old one running)
 	pkill -f "hingeboard-session screens watch" 2>/dev/null
 	"$0" screens watch > /tmp/hingeboard-screens.log 2>&1 & ;;

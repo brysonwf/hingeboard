@@ -7,9 +7,13 @@
 set -e
 R=${ROOT:-}; U=${HB_USER:-user}; S=$(dirname "$(readlink -f "$0")")
 DESKTOP=1; [ "$1" = --no-desktop ] && DESKTOP=0
-put() { mkdir -p "$(dirname "$R$1")"; cat > "$R$1"; chmod "${2:-644}" "$R$1"; }
+# writes a new file then renames it into place: a running program or script (the keyboard, the dock watcher) keeps
+# its old copy instead of "Text file busy" or reading a half-written script
+put() { mkdir -p "$(dirname "$R$1")"; cat > "$R$1.hbnew"; chmod "${2:-644}" "$R$1.hbnew"; mv -f "$R$1.hbnew" "$R$1"; }
 
-# the keyboard itself is the Rust build (cargo build --release; install -m755 target/release/hingeboard /usr/local/bin)
+# the keyboard itself is the Rust build: from the package (packaging/build-deb.sh puts it next to this script) or
+# installed by hand (cargo build --release; install -m755 target/release/hingeboard /usr/local/bin)
+if [ -x "$S/hingeboard" ]; then put /usr/local/bin/hingeboard 755 < "$S/hingeboard"; fi
 for f in hingeboard-touchpad.py hingeboard-session hingeboard-status; do
 	tr -d '\r' < "$S/$f" | put /usr/local/bin/$f 755
 done
@@ -216,6 +220,7 @@ type=customcommand
 command=hingeboard-status
 repeat=true
 repeatTimer=20
+maxWidth=400
 text=%1
 
 [mount]
