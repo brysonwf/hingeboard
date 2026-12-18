@@ -4,8 +4,9 @@
 it used to be with the icons"): true-black outline keys, the hinge dead strip with the icon row (mouse L / R, mic,
 keys<->pad, phone = exit), the fingertip gamepad with the middle column; the trackpad is the OTHER screen (not on the
 keyboard panel). Done since: the laptop desktop session is back (0.1's labwc + LXQt, `session/`, on the Duo 2 as a system service in
-place of OpenDuo's compositor; Exit returns to the phone), orientation lock while running. Still to port: the
-status-bar icon, dictation (mic), swap / flip / screens buttons, the monitor (TV-only) mode tested on a dock.
+place of OpenDuo's compositor; Exit returns to the phone), orientation lock while running. Also back: swap / flip
+(desktop session) and screens (with a monitor) on the icon bar; the mic: tap, talk, tap - whisper.cpp on the phone types
+the words (src/dictate.rs). Still to do: the status-bar icon, the monitor (TV-only) mode tested on a dock.
 
 Built natively on the Surface Duo 2 (OpenDuo, Debian 13, rustc 1.85: `cargo build --release`, ~2 min) and in WSL
 (`--render OUT.png [--pad]` draws the panel without a screen). Install: the binary to /usr/local/bin, the udev rule

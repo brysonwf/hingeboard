@@ -38,6 +38,7 @@ struct State {
     rotate: i32,
     /// logical pixels per millimetre of the keyboard panel (fingertip-sized gamepad buttons)
     px_per_mm: f64,
+    dictate: crate::dictate::Dictation,
 }
 
 impl State {
@@ -98,7 +99,8 @@ pub fn build(app: &gtk::Application, opts: Rc<Options>) {
     };
     let st = Rc::new(RefCell::new(State { dev, keys: KeyState::default(), pad_mode: false, touches: HashMap::new(),
                                           repeat: None, scroll_acc: (0.0, 0.0), started: None,
-                                          rotate: opts.rotate, px_per_mm: 6.4 }));
+                                          rotate: opts.rotate, px_per_mm: 6.4,
+                                          dictate: Default::default() }));
     let lock = Rc::new(RefCell::new((crate::openduo::RotationLock::take(), crate::openduo::Desktop::open(&opts.output))));
     let win = gtk::ApplicationWindow::new(app);
     win.set_title(Some("Hingeboard"));
@@ -155,7 +157,10 @@ fn paint(st: &State, cr: &gtk::cairo::Context, w: f64, h: f64) {
     let _ = cr.paint();
     let (w, h) = rotate(cr, st.rotate, w, h);
     let sc = Scene::new(w, h, st.pad_mode, st.px_per_mm);
-    let pressed = st.pressed();
+    let mut pressed = st.pressed();
+    if st.dictate.recording() {
+        pressed.push(Hit::Bar(Bar::Mic));       // lit while it listens
+    }
     if st.pad_mode {
         draw::gamepad(cr, &sc, &pressed, &st.sticks());
     } else {
@@ -200,7 +205,11 @@ fn begin(st: &Rc<RefCell<State>>, area: &gtk::DrawingArea, win: &gtk::Applicatio
         Hit::Bar(Bar::LeftClick) => s.dev.button(evdev::Key::BTN_LEFT, true),
         Hit::Bar(Bar::RightClick) => s.dev.button(evdev::Key::BTN_RIGHT, true),
         Hit::Bar(Bar::Toggle) => s.pad_mode = !s.pad_mode,
-        Hit::Bar(Bar::Mic) => {}                           // dictation: not ported yet
+        Hit::Bar(Bar::Mic) => {
+            if let Some(rx) = s.dictate.toggle() {
+                type_when_ready(st.clone(), rx);
+            }
+        }
         Hit::Bar(Bar::Exit) => win.close(),
         Hit::Bar(Bar::Swap) => crate::openduo::session(&["layout", "swap"]),
         Hit::Bar(Bar::Flip) => crate::openduo::session(&["layout", "flip"]),
@@ -286,4 +295,22 @@ fn end(st: &Rc<RefCell<State>>, id: usize) {
         }
         _ => {}
     }
+}
+
+/// Types the recognised words once whisper is done (polled on the main loop; the keyboard stays usable meanwhile).
+fn type_when_ready(st: Rc<RefCell<State>>, rx: std::sync::mpsc::Receiver<String>) {
+    glib::timeout_add_local(std::time::Duration::from_millis(150), move || match rx.try_recv() {
+        Ok(text) => {
+            let mut s = st.borrow_mut();
+            for ch in text.chars() {
+                if let Some((key, shift)) = crate::dictate::key_for(ch) {
+                    let mods: &[evdev::Key] = if shift { &[evdev::Key::KEY_LEFTSHIFT] } else { &[] };
+                    s.dev.tap(mods, key);
+                }
+            }
+            glib::ControlFlow::Break
+        }
+        Err(std::sync::mpsc::TryRecvError::Empty) => glib::ControlFlow::Continue,
+        Err(_) => glib::ControlFlow::Break,
+    });
 }

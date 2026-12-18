@@ -6,6 +6,7 @@ mod draw;
 mod icons;
 mod input;
 mod keys;
+mod dictate;
 mod layout;
 mod openduo;
 mod scene;
