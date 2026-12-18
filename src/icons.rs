@@ -13,6 +13,9 @@ pub enum Icon {
     Phone,
     Select,
     Start,
+    Swap,
+    Flip,
+    Screens,
 }
 
 const FG: (f64, f64, f64) = (0.92, 0.93, 0.95);
@@ -48,6 +51,40 @@ pub fn draw(cr: &Context, x: f64, y: f64, w: f64, h: f64, what: Icon) {
             rrect(cr, cx - q * 0.9, cy - q * 0.75, q * 1.2, q * 0.95, q * 0.15);
             let _ = cr.stroke();
             rrect(cr, cx - q * 0.3, cy - q * 0.2, q * 1.2, q * 0.95, q * 0.15);
+            let _ = cr.stroke();
+        }
+        Icon::Swap => {
+            // two arrows: the keyboard and the desktop trade screens
+            let q = s * 0.42;
+            for (y0, dir) in [(-0.3, 1.0), (0.3, -1.0)] {
+                cr.move_to(cx - q * dir, cy + y0 * q);
+                cr.line_to(cx + q * dir, cy + y0 * q);
+                cr.rel_line_to(-0.3 * q * dir, -0.25 * q);
+                cr.move_to(cx + q * dir, cy + y0 * q);
+                cr.rel_line_to(-0.3 * q * dir, 0.25 * q);
+            }
+            let _ = cr.stroke();
+        }
+        Icon::Flip => {
+            // a half turn with an arrow head: both screens upside down
+            let q = s * 0.4;
+            cr.arc(cx, cy, q, 0.15 * PI, 1.15 * PI);
+            let _ = cr.stroke();
+            let (ex, ey) = (cx + q * (1.15 * PI).cos(), cy + q * (1.15 * PI).sin());
+            cr.move_to(ex, ey);
+            cr.rel_line_to(q * 0.45, -q * 0.05);
+            cr.move_to(ex, ey);
+            cr.rel_line_to(q * 0.05, q * 0.45);
+            let _ = cr.stroke();
+        }
+        Icon::Screens => {
+            // a monitor on its stand: mirror <-> TV only
+            let q = s * 0.42;
+            rrect(cr, cx - q, cy - q * 0.7, q * 2.0, q * 1.2, q * 0.1);
+            cr.move_to(cx, cy + q * 0.5);
+            cr.line_to(cx, cy + q * 0.8);
+            cr.move_to(cx - q * 0.45, cy + q * 0.8);
+            cr.line_to(cx + q * 0.45, cy + q * 0.8);
             let _ = cr.stroke();
         }
         Icon::Start => {

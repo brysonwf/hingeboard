@@ -202,6 +202,9 @@ fn begin(st: &Rc<RefCell<State>>, area: &gtk::DrawingArea, win: &gtk::Applicatio
         Hit::Bar(Bar::Toggle) => s.pad_mode = !s.pad_mode,
         Hit::Bar(Bar::Mic) => {}                           // dictation: not ported yet
         Hit::Bar(Bar::Exit) => win.close(),
+        Hit::Bar(Bar::Swap) => crate::openduo::session(&["layout", "swap"]),
+        Hit::Bar(Bar::Flip) => crate::openduo::session(&["layout", "flip"]),
+        Hit::Bar(Bar::Screens) => crate::openduo::session(&["screens", "toggle"]),
         Hit::Key(r, c) => {
             let code = ROWS[r][c].code;
             s.stop_repeat();

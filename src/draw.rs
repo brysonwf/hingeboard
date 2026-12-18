@@ -4,7 +4,7 @@
 use crate::icons::{self, Icon};
 use crate::keys::KeyState;
 use crate::layout::{is_letter, label, ROWS};
-use crate::scene::{Bar, Hit, PadCtl, Scene, BAR};
+use crate::scene::{Bar, Hit, PadCtl, Scene};
 use evdev::Key;
 use gtk::cairo::Context;
 use std::f64::consts::PI;
@@ -46,7 +46,7 @@ fn text(cr: &Context, s: &str, cx: f64, cy: f64, size: f64, max_w: f64, c: (f64,
 }
 
 pub fn bar(cr: &Context, sc: &Scene, pressed: &[Hit]) {
-    for (i, b) in BAR.iter().enumerate() {
+    for (i, b) in sc.bar.iter().enumerate() {
         let r = sc.bar_button(i);
         if pressed.contains(&Hit::Bar(*b)) {
             rrect(cr, r.x, r.y, r.w, r.h, 8.0);
@@ -58,6 +58,9 @@ pub fn bar(cr: &Context, sc: &Scene, pressed: &[Hit]) {
             Bar::RightClick => Icon::MouseRight,
             Bar::Mic => Icon::Mic,
             Bar::Toggle => Icon::Pad,                // the mode a tap goes TO
+            Bar::Swap => Icon::Swap,
+            Bar::Flip => Icon::Flip,
+            Bar::Screens => Icon::Screens,
             Bar::Exit => Icon::Phone,
         };
         icons::draw(cr, r.x, r.y, r.w, r.h, icon);

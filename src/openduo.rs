@@ -60,7 +60,7 @@ fn duoctl(args: &[&str]) -> bool {
     ok
 }
 
-fn external_connected() -> bool {
+pub fn external_connected() -> bool {
     std::fs::read_dir("/sys/class/drm").into_iter().flatten().flatten()
         .filter(|e| e.file_name().to_string_lossy().contains("-DP-"))
         .any(|e| std::fs::read_to_string(e.path().join("status")).map(|s| s.trim() == "connected").unwrap_or(false))
@@ -117,5 +117,13 @@ pub fn in_desktop_session() -> bool {
 pub fn back_to_phone() {
     if in_desktop_session() {
         let _ = Command::new("sudo").args(["-n", "/usr/local/bin/hingeboard-session", "phone"]).spawn();
+    }
+}
+
+/// The laptop session's layout and screens commands (0.1's buttons): swap, flip, screens toggle. The session restarts
+/// the keyboard for swap / flip (it moves to the other screen or turns over).
+pub fn session(args: &[&str]) {
+    if in_desktop_session() {
+        let _ = Command::new("/usr/local/bin/hingeboard-session").args(args).spawn();
     }
 }

@@ -28,10 +28,25 @@ pub enum Bar {
     RightClick,
     Mic,
     Toggle,
+    Swap,
+    Flip,
+    Screens,
     Exit,
 }
 
-pub const BAR: [Bar; 5] = [Bar::LeftClick, Bar::RightClick, Bar::Mic, Bar::Toggle, Bar::Exit];
+/// The icon row, as 0.1 had it: in the laptop desktop session also swap (keyboard <-> desktop screen) and flip (both
+/// upside down), and screens (mirror <-> TV only) while an external display is connected; Exit always last.
+pub fn bar_items() -> Vec<Bar> {
+    let mut v = vec![Bar::LeftClick, Bar::RightClick, Bar::Mic, Bar::Toggle];
+    if crate::openduo::in_desktop_session() {
+        v.extend([Bar::Swap, Bar::Flip]);
+        if crate::openduo::external_connected() {
+            v.push(Bar::Screens);
+        }
+    }
+    v.push(Bar::Exit);
+    v
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PadCtl {
@@ -67,6 +82,7 @@ pub struct Scene {
     bar_h: f64,
     keys_y: f64,
     px_per_mm: f64,
+    pub bar: Vec<Bar>,
 }
 
 impl Scene {
@@ -74,7 +90,8 @@ impl Scene {
         let top = h * if pad_mode { 0.03 } else { TOP_PAD };
         let inner = h - top;
         let bar_h = if pad_mode { 0.0 } else { inner * 0.11 };
-        Scene { w, h, pad_mode, top, bar_h, keys_y: top + bar_h + inner * 0.02, px_per_mm }
+        let bar = bar_items();
+        Scene { w, h, pad_mode, top, bar_h, keys_y: top + bar_h + inner * 0.02, px_per_mm, bar }
     }
 
     fn mm(&self, mm: f64) -> f64 {
@@ -83,7 +100,7 @@ impl Scene {
 
     /// The icon row reaches halfway into the dead strip ("scooch up the special buttons").
     pub fn bar_button(&self, i: usize) -> Rect {
-        let bw = self.w / BAR.len() as f64;
+        let bw = self.w / self.bar.len() as f64;
         Rect { x: bw * i as f64 + 3.0, y: self.top * 0.5 + 3.0, w: bw - 6.0, h: self.bar_h - 6.0 }
     }
 
@@ -143,7 +160,7 @@ impl Scene {
             }
             return if y >= self.stick_zone_y() { Hit::Stick((x >= self.w / 2.0) as u8) } else { Hit::Nothing };
         }
-        for (i, b) in BAR.iter().enumerate() {
+        for (i, b) in self.bar.iter().enumerate() {
             if self.bar_button(i).contains(x, y) {
                 return Hit::Bar(*b);
             }
