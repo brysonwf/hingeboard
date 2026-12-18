@@ -64,6 +64,8 @@ Environment=XDG_RUNTIME_DIR=/run/user/$UID_
 Environment=LIBSEAT_BACKEND=seatd
 Environment=XDG_SESSION_TYPE=wayland
 ExecStart=/usr/local/bin/hingeboard-session run
+# stopped for the phone (Conflicts=): labwc ends on SIGTERM, a normal end
+SuccessExitStatus=1 SIGTERM
 # back to the phone however the desktop ends (Exit, a crash)
 ExecStopPost=/bin/sh -c 'systemctl is-active --quiet duo-wc.service || systemctl start --no-block duo-wc.service'
 EOF

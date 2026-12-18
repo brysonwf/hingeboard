@@ -46,6 +46,10 @@ labwc_conf() {
 
 case "$1" in
 desktop|phone)
+	if [ -n "$DUO2" ]; then                                    # Surface Duo 2, OpenDuo: two system services
+		if [ "$1" = desktop ]; then systemctl start --no-block hingeboard-desktop.service; else systemctl start --no-block duo-wc.service; fi
+		exit 0
+	fi
 	# the phone session: Phosh (postmarketOS) or Plasma Mobile (Debian), whichever is installed
 	P=$(ls /usr/share/wayland-sessions/phosh.desktop /usr/share/wayland-sessions/plasma-mobile.desktop 2>/dev/null | head -1)
 	[ "$1" = desktop ] && S=/usr/share/wayland-sessions/hingeboard-desktop.desktop || S=$P
@@ -58,9 +62,7 @@ desktop|phone)
 		exit 0
 	fi
 	echo "$(date) switching to $1 (user $U)"
-	if [ -n "$DUO2" ]; then                                    # Surface Duo 2, OpenDuo: two system services
-		[ "$1" = desktop ] && systemctl start hingeboard-desktop.service || systemctl start duo-wc.service
-	elif command -v tinydm-set-session > /dev/null; then          # postmarketOS: tinydm (OpenRC)
+	if command -v tinydm-set-session > /dev/null; then          # postmarketOS: tinydm (OpenRC)
 		tinydm-set-session -f -s "$S"
 		rc-service tinydm stop
 		sleep 1
