@@ -70,6 +70,21 @@ SuccessExitStatus=1 SIGTERM
 ExecStopPost=/bin/sh -c 'systemctl is-active --quiet duo-wc.service || systemctl start --no-block duo-wc.service'
 EOF
 	SUDO_ONLY=1
+	# a monitor plugged in -> Hingeboard's desktop on it; unplugged -> the phone
+	tr -d '\r' < "$S/hingeboard-dock-watch" | put /usr/local/bin/hingeboard-dock-watch 755
+	put /etc/systemd/system/hingeboard-dock-watch.service <<EOF
+[Unit]
+Description=Hingeboard dock watcher (monitor plugged in -> Hingeboard desktop; unplugged -> phone)
+After=duo-wc.service
+
+[Service]
+ExecStart=/usr/local/bin/hingeboard-dock-watch
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
 	printf '%s ALL=(root) NOPASSWD: /usr/local/bin/hingeboard-session desktop, /usr/local/bin/hingeboard-session phone\n' "$U" |
 		put /etc/sudoers.d/hingeboard-session 440
 fi

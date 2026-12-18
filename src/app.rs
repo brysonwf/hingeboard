@@ -76,20 +76,24 @@ fn place(win: &gtk::ApplicationWindow, opts: &Options) -> Option<f64> {
     for e in [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right] {
         win.set_anchor(e, true);
     }
-    if let Some(display) = gdk::Display::default() {
+    // Our panel only, never another screen: right after a layout change (swap, a monitor plugged in) the panel can
+    // take a moment to appear; wait for it (up to 10 s), and give up rather than open on the monitor.
+    let display = gdk::Display::default()?;
+    for _ in 0..100 {
         let monitors = display.monitors();
         for i in 0..monitors.n_items() {
             let m = monitors.item(i).and_downcast::<gdk::Monitor>();
             if let Some(m) = m.filter(|m| m.connector().as_deref() == Some(opts.output.as_str())) {
                 win.set_monitor(Some(&m));
                 let (g, mm) = (m.geometry(), m.width_mm().min(m.height_mm()));
-                if mm > 0 {
-                    return Some(g.width().min(g.height()) as f64 / mm as f64);
-                }
+                return (mm > 0).then(|| g.width().min(g.height()) as f64 / mm as f64);
             }
         }
+        while glib::MainContext::default().iteration(false) {}
+        std::thread::sleep(std::time::Duration::from_millis(100));
     }
-    None
+    eprintln!("hingeboard: no screen called {} - not opening on another one", opts.output);
+    std::process::exit(1);
 }
 
 pub fn build(app: &gtk::Application, opts: Rc<Options>) {

@@ -129,10 +129,10 @@ layout)
 	# LXQt 2 picks the panel's screen by number (desktop=N; screen-name is ignored on Wayland): A = 0, B = 1
 	[ -f $P ] && sed -i "s/^desktop=.*/desktop=$( [ "$DESK" = "$SCREEN_A" ] && echo 0 || echo 1)/" $P
 	# the keyboard FIRST: pcmanfm-qt puts desktop icons on every screen until the keyboard covers its screen
+	pkill -x hingeboard 2>/dev/null; sleep 0.3
 	HINGEBOARD_SESSION=desktop HINGEBOARD_OUTPUT=$KB HINGEBOARD_OTHER=$DESK HINGEBOARD_ROTATE=$KB_ROT HINGEBOARD_OTHER_TOUCH=$(dev_of "$DESK_TOUCH") HINGEBOARD_RAW_TOUCH="$KB_TOUCH" \
 		setsid hingeboard > /tmp/hingeboard.log 2>&1 < /dev/null &
-	sleep 1
-	setsid lxqt-panel > /dev/null 2>&1 < /dev/null &
+	sleep 1                                  # (the taskbar: started by "screens apply", on the desktop's screen)
 	setsid "$0" touchpad-loop "$(dev_of "$DESK_TOUCH")" $DESK_T > /dev/null 2>&1 < /dev/null & ;;
 touchpad-loop)
 	# the desktop screen's touch = the touchpad; restarted if it ever dies (a crash would leave no pointer)
@@ -151,12 +151,20 @@ screens)
 		if [ -z "$E" ]; then
 			wlr-randr --output $DESK --on --transform $DESK_T --scale 2 --pos 0,0
 		elif [ "$mode" = tv ]; then
-			wlr-randr --output $E --on --pos 0,0 && wlr-randr --output $DESK --off
+			# 2560x1440@60 when offered: over USB-C with USB 3 beside it (2 DP lanes) 4K only runs at 30 Hz
+			wlr-randr --output $E --on --mode "${HB_EXT_MODE:-2560x1440@59.951}" --pos 0,0 --scale 1 2>/dev/null ||
+				wlr-randr --output $E --on --pos 0,0
+			wlr-randr --output $DESK --off
 		else
 			wlr-randr --output $DESK --on --transform $DESK_T --scale 2 --pos 0,0 --output $E --on --pos 8000,0
 			setsid wl-mirror --fullscreen-output $E $DESK > /dev/null 2>&1 < /dev/null &
 		fi
-		echo "$(date +%T) external=${E:-none} mode=$mode desktop=$DESK"
+		# the taskbar on the screen that is the desktop now: the monitor in tv mode (LXQt numbers the screens that are on)
+		P=$HOME/.config/lxqt/panel.conf
+		if [ -n "$E" ] && [ "$mode" = tv ]; then n=0; else n=$( [ "$DESK" = "$SCREEN_A" ] && echo 0 || echo 1); fi
+		[ -f "$P" ] && sed -i "s/^desktop=.*/desktop=$n/" "$P"
+		pkill -x lxqt-panel; sleep 0.5; setsid lxqt-panel > /dev/null 2>&1 < /dev/null &
+		echo "$(date +%T) external=${E:-none} mode=$mode desktop=$DESK panel=screen $n"
 	}
 	case "$2" in
 	toggle) [ "$(cat "$M" 2>/dev/null)" = tv ] && echo mirror > "$M" || echo tv > "$M"; apply ;;

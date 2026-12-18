@@ -1,0 +1,38 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Monitor plugged in -> Hingeboard takes over (Bryson 2026-12-18: "make sure hinge board boots as soon as this thing is
+# plugged in if hinge board is installed"; "remove the duplicity like the double taskbar"): ONE desktop, on the monitor
+# (screens mode tv: the phone's desktop screen off, its touch the touchpad), the keyboard on the other panel.
+# Unplugged -> back to the phone. System service (root) on OpenDuo; follows the DRM connectors through udev.
+# Only edges switch: a monitor already connected at start switches once (Hingeboard is the UI with a monitor).
+# HINGEBOARD_DOCK_DRYRUN=1 only logs. Log: journalctl -u hingeboard-dock-watch
+S=/usr/local/bin/hingeboard-session
+log() { echo "$*"; }
+state() {
+	for s in /sys/class/drm/card*-DP-*/status /sys/class/drm/card*-HDMI-*/status; do
+		[ "$(cat "$s" 2>/dev/null)" = connected ] && { echo docked; return; }
+	done
+	echo undocked
+}
+act() {
+	[ -x "$S" ] || { log "no $S: nothing to do"; return; }
+	[ "${HINGEBOARD_DOCK_DRYRUN:-0}" = 1 ] && { log "dry run: would switch for $1"; return; }
+	if [ "$1" = docked ] && ! systemctl is-active --quiet hingeboard-desktop.service; then
+		log "monitor -> Hingeboard desktop on the monitor"
+		U=$(systemctl show -p User --value hingeboard-desktop.service); R=/run/user/$(id -u "${U:-duo}")
+		echo tv > "$R/hingeboard-screens"; chown "${U:-duo}:" "$R/hingeboard-screens" 2>/dev/null
+		"$S" desktop
+	elif [ "$1" = undocked ] && systemctl is-active --quiet hingeboard-desktop.service; then
+		log "no monitor -> the phone"
+		"$S" phone
+	fi
+}
+last=$(state); log "start: $last"; act "$last"
+udevadm monitor --udev --subsystem-match=drm 2>/dev/null | while read -r line; do
+	case "$line" in *change*|*add*|*remove*) ;; *) continue ;; esac
+	sleep 2                                  # let the connector settle (link training, EDID)
+	now=$(state)
+	[ "$now" = "$last" ] && continue
+	log "edge: $last -> $now"; last=$now
+	act "$now"
+done
