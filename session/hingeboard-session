@@ -68,15 +68,17 @@ time.sleep(0.2)
 PY
 }
 
-# the taskbar on output $1. LXQt 2 picks the screen by NUMBER (panel.conf desktop=N, Qt's screen order), and that
-# order changes as screens go on and off: one start of the panel with Wayland debug output shows the order it bound
-# the outputs in (xdg_output name events, in bind order); then N is set and the panel started for real.
+# the taskbar on output $1. LXQt 2 picks the screen by NUMBER (panel.conf desktop=N, Qt's screen order = the order the
+# compositor announced its outputs), and that order changes as screens go on and off: wayland-info lists the outputs
+# in that same order. The taskbar restarts only when its number changes (each restart redraws the desktop).
 panel_on() {
-	P=$HOME/.config/lxqt/panel.conf; L=$RUN/hingeboard-panel-probe.log
+	P=$HOME/.config/lxqt/panel.conf
+	n=$(wayland-info -i wl_output 2>/dev/null | sed -n 's/^[[:space:]]*name: \([A-Za-z].*\)/\1/p' | grep -n -x "$1" | cut -d: -f1)
+	[ -n "$n" ] || return 0
+	old=$(sed -n 's/^desktop=//p' "$P" 2>/dev/null)
+	[ "$old" = "$((n - 1))" ] && pgrep -x lxqt-panel > /dev/null && return 0
+	[ -f "$P" ] && sed -i "s/^desktop=.*/desktop=$((n - 1))/" "$P"
 	pkill -x lxqt-panel; sleep 0.3
-	WAYLAND_DEBUG=1 timeout 4 lxqt-panel > "$L" 2>&1 < /dev/null
-	n=$(grep -oE 'zxdg_output_v1#[0-9]+\.name\("[^"]+"\)' "$L" | awk -F'"' '!seen[$2]++ {print $2}' | grep -n -x "$1" | cut -d: -f1)
-	[ -n "$n" ] && [ -f "$P" ] && sed -i "s/^desktop=.*/desktop=$((n - 1))/" "$P"
 	setsid lxqt-panel > /dev/null 2>&1 < /dev/null &
 }
 
@@ -196,6 +198,7 @@ screens)
 	ext() { wlr-randr 2>/dev/null | sed -n 's/^\([A-Za-z0-9-]*\) ".*/\1/p' | grep -v -x -e "$SCREEN_A" -e "$SCREEN_B" | head -1; }
 	apply() {
 		layout; E=$(ext); mode=$(cat "$M" 2>/dev/null || echo mirror)
+		echo "$E" > "$RUN/hingeboard-screens.applied"
 		pkill -f "wl-mirror .*--fullscreen-output" 2>/dev/null
 		[ -n "$E" ] && [ "$mode" = tv ] || pkill -f "hingeboard --trackpad"
 		if [ -z "$E" ]; then
@@ -229,7 +232,9 @@ screens)
 	}
 	case "$2" in
 	toggle) [ "$(cat "$M" 2>/dev/null)" = tv ] && echo mirror > "$M" || echo tv > "$M"; apply ;;
-	watch) last=; while :; do e=$(ext); [ "$e" != "$last" ] && { last=$e; apply; }; sleep 2; done ;;
+	# (starts from the display the session just set up: a second setup right after plug-in redrew everything again)
+	watch) last=$(cat "$RUN/hingeboard-screens.applied" 2>/dev/null); while :; do e=$(ext)
+		[ "$e" != "$last" ] && { last=$e; apply; }; sleep 2; done ;;
 	*) apply ;;
 	esac ;;
 *)
