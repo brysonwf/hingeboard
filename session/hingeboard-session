@@ -45,7 +45,27 @@ dev_of() {
 labwc_conf() {
 	mkdir -p $RUN/hingeboard-labwc
 	sed -e "s|@KB_TOUCH@|$KB_TOUCH|" -e "s|@KB_OUT@|$KB|" \
-		-e "s|@DESK_TOUCH@|$DESK_TOUCH|" -e "s|@DESK_OUT@|$DESK|" /usr/local/share/hingeboard/labwc/rc.xml > $RUN/hingeboard-labwc/rc.xml
+		-e "s|@DESK_TOUCH@|$DESK_TOUCH|" -e "s|@DESK_OUT@|$DESK|" -e "s|@WARP_OUT@|${WARP_OUT:-$DESK}|" \
+		/usr/local/share/hingeboard/labwc/rc.xml > $RUN/hingeboard-labwc/rc.xml
+}
+
+# the pointer to the centre of output $1: labwc's FocusOutput (bound to Super+Alt+F12 for this) pressed once on a
+# short-lived virtual keyboard. At start the pointer can sit on a phone panel, an island it cannot leave by moving.
+warp_to() {
+	WARP_OUT=$1 labwc_conf; kill -HUP $(pidof labwc) 2> /dev/null; sleep 0.4
+	python3 - <<'PY' 2> /dev/null
+import time
+from evdev import UInput, ecodes as e
+keys = [e.KEY_LEFTMETA, e.KEY_LEFTALT, e.KEY_F12]
+ui = UInput({e.EV_KEY: keys}, name="hingeboard warp")
+time.sleep(0.5)
+for v in (1, 0):
+    for k in (keys if v else keys[::-1]):
+        ui.write(e.EV_KEY, k, v)
+    ui.syn()
+    time.sleep(0.05)
+time.sleep(0.2)
+PY
 }
 
 # the taskbar on output $1. LXQt 2 picks the screen by NUMBER (panel.conf desktop=N, Qt's screen order), and that
@@ -200,6 +220,7 @@ screens)
 		# the desktop icons (pcmanfm-qt) can quit when screens go off and on: start them again if so
 		pgrep -f "pcmanfm-qt --desktop" > /dev/null || setsid pcmanfm-qt --desktop --profile=lxqt > /dev/null 2>&1 < /dev/null &
 		panel_on "$want"
+		[ -n "$E" ] && [ "$mode" = tv ] && warp_to "$E"
 		echo "$(date +%T) external=${E:-none} mode=$mode desktop=$DESK panel=$want"
 	}
 	case "$2" in

@@ -24,8 +24,8 @@ const DRAG_GAP_MS: u128 = 350;
 /// the pop-up right-click button: its radius, how far beside the finger, and how long it stays after the last finger
 const RC_R: f64 = 34.0;
 // beside the finger where a mouse's right button would be: to the right, a little ahead (Bryson 2026-12-18)
-const RC_DX: f64 = 80.0;
-const RC_DY: f64 = -12.0;
+const RC_DX: f64 = 130.0;
+const RC_DY: f64 = -20.0;
 const RC_STAY_MS: u64 = 1500;
 const MOVE_PX: f64 = 10.0;
 

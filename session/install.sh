@@ -127,6 +127,8 @@ put /usr/local/share/hingeboard/labwc/rc.xml <<EOF
     <keybind key="W-equal"><action name="ZoomIn" /></keybind>
     <keybind key="W-minus"><action name="ZoomOut" /></keybind>
     <keybind key="W-0"><action name="ToggleMagnify" /></keybind>
+    <!-- hingeboard-session sends this once the monitor is set up: the pointer to the monitor's centre -->
+    <keybind key="W-A-F12"><action name="FocusOutput" output="@WARP_OUT@" /></keybind>
   </keyboard>
   <touch deviceName="@KB_TOUCH@" mapToOutput="@KB_OUT@" mouseEmulation="no" />
   <touch deviceName="@DESK_TOUCH@" mapToOutput="@DESK_OUT@" mouseEmulation="no" />
