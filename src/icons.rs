@@ -54,21 +54,27 @@ pub fn draw(cr: &Context, x: f64, y: f64, w: f64, h: f64, what: Icon) {
             let _ = cr.stroke();
         }
         Icon::Swap => {
-            // two panels, one above the other, with an up/down arrow: the keyboard and the desktop trade panels
+            // a keyboard (key dots) above a trackpad (blank), and an up/down arrow: the two panels trade jobs
             let q = s * 0.42;
-            for y0 in [-0.95, 0.25] {
-                rrect(cr, cx - q * 0.95, cy + y0 * q, q * 1.1, q * 0.7, q * 0.12);
-            }
+            rrect(cr, cx - q * 1.05, cy - q * 0.95, q * 1.25, q * 0.75, q * 0.12);       // the keyboard
+            rrect(cr, cx - q * 1.05, cy + q * 0.2, q * 1.25, q * 0.75, q * 0.12);        // the trackpad
             let _ = cr.stroke();
-            let ax = cx + q * 0.55;
+            for row in 0..2 {
+                for col in 0..4 {
+                    let (kx, ky) = (cx - q * 0.86 + col as f64 * q * 0.29, cy - q * 0.74 + row as f64 * q * 0.3);
+                    cr.rectangle(kx, ky, q * 0.17, q * 0.14);
+                }
+            }
+            let _ = cr.fill();
+            let ax = cx + q * 0.62;
             cr.move_to(ax, cy - q * 0.85);
             cr.line_to(ax, cy + q * 0.85);
-            cr.move_to(ax - q * 0.28, cy - q * 0.55);
+            cr.move_to(ax - q * 0.26, cy - q * 0.58);
             cr.line_to(ax, cy - q * 0.85);
-            cr.line_to(ax + q * 0.28, cy - q * 0.55);
-            cr.move_to(ax - q * 0.28, cy + q * 0.55);
+            cr.line_to(ax + q * 0.26, cy - q * 0.58);
+            cr.move_to(ax - q * 0.26, cy + q * 0.58);
             cr.line_to(ax, cy + q * 0.85);
-            cr.line_to(ax + q * 0.28, cy + q * 0.55);
+            cr.line_to(ax + q * 0.26, cy + q * 0.58);
             let _ = cr.stroke();
         }
         Icon::Flip => {
