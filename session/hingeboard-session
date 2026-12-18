@@ -18,6 +18,9 @@ TOUCH_A=${HB_TOUCH_A:-${HINGEBOARD_KB_TOUCH:-$T_A}}           # screen A's touch
 TOUCH_B=${HB_TOUCH_B:-${HINGEBOARD_OTHER_TOUCH_NAME:-$T_B}}   # screen B's touchscreen
 export HB_SCREEN_A="$SCREEN_A" HB_SCREEN_B="$SCREEN_B" HB_TOUCH_A="$TOUCH_A" HB_TOUCH_B="$TOUCH_B"
 LAYOUT=$HOME/.config/hingeboard/layout; RUN=${XDG_RUNTIME_DIR:-/tmp}
+# the LXQt look for anything this script (re)starts, whoever runs it (a restart from a bare shell lost the taskbar's
+# icons and window list): the same values the "run" branch sets for the whole session
+export XDG_CURRENT_DESKTOP=LXQt:wlroots QT_QPA_PLATFORM=wayland QT_QPA_PLATFORMTHEME=lxqt
 
 # the current layout -> KB (keyboard screen), KB_TOUCH, KB_ROT (how the keyboard draws), DESK (desktop screen),
 # DESK_TOUCH, DESK_T (its transform = the touchpad's rotation). Default "left 0": keyboard on screen A.
@@ -115,6 +118,8 @@ autostart)
 	pgrep -f "pcmanfm-qt --desktop" > /dev/null || pcmanfm-qt --desktop --profile=lxqt > /dev/null 2>&1 &
 	command -v lxqt-notificationd > /dev/null && lxqt-notificationd > /dev/null 2>&1 &
 	lxqt-powermanagement > /dev/null 2>&1 &
+	# Wi-Fi in the tray (nm-tray: the LXQt NetworkManager applet; apt install nm-tray)
+	command -v nm-tray > /dev/null && { pgrep -x nm-tray > /dev/null || nm-tray > /dev/null 2>&1 & }
 	# one watcher only (a restarted session must not leave the old one running)
 	pkill -f "hingeboard-session screens watch" 2>/dev/null
 	"$0" screens watch > /tmp/hingeboard-screens.log 2>&1 & ;;

@@ -10,7 +10,7 @@ DESKTOP=1; [ "$1" = --no-desktop ] && DESKTOP=0
 put() { mkdir -p "$(dirname "$R$1")"; cat > "$R$1"; chmod "${2:-644}" "$R$1"; }
 
 # the keyboard itself is the Rust build (cargo build --release; install -m755 target/release/hingeboard /usr/local/bin)
-for f in hingeboard-touchpad.py hingeboard-session; do
+for f in hingeboard-touchpad.py hingeboard-session hingeboard-status; do
 	tr -d '\r' < "$S/$f" | put /usr/local/bin/$f 755
 done
 # the keyboard and touchpad create virtual input devices: /dev/uinput for the input group (the session user is in it)
@@ -166,6 +166,8 @@ highlighted_text_color=#ffffff
 link_color=#6aa6ff
 link_visited_color=#b08cff
 EOF
+# notifications pop up in the bottom-right corner over the taskbar, as on Windows
+printf '[General]\n__userfile__=true\nplacement=bottom-right\n' > $H/.config/lxqt/notifications.conf
 printf '[General]\n__userfile__=true\nenableBatteryWatcher=true\npowerLowAction=0\nenableIdlenessWatcher=false\nenableLidWatcher=false\nshowIcon=true\nuseThemeIcons=true\n' > $H/.config/lxqt/lxqt-powermanagement.conf
 cat > $H/.config/lxqt/panel.conf <<EOF
 [General]
@@ -180,7 +182,7 @@ iconSize=24
 lineCount=1
 lockPanel=true
 panelSize=40
-plugins=fancymenu,quicklaunch,taskbar,statusnotifier,mount,volume,worldclock,showdesktop
+plugins=fancymenu,quicklaunch,taskbar,statusnotifier,cell,mount,volume,worldclock,showdesktop
 position=Bottom
 reserve-space=true
 screen-name=${HINGEBOARD_OTHER:-DSI-2}
@@ -189,6 +191,8 @@ width-percent=true
 
 [fancymenu]
 type=fancymenu
+ownIcon=true
+icon=/usr/share/icons/breeze-dark/actions/22/application-menu.svg
 
 [quicklaunch]
 type=quicklaunch
@@ -206,6 +210,13 @@ groupingEnabled=false
 
 [statusnotifier]
 type=statusnotifier
+
+[cell]
+type=customcommand
+command=hingeboard-status
+repeat=true
+repeatTimer=20
+text=%1
 
 [mount]
 type=mount

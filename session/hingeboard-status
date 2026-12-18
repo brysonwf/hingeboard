@@ -1,0 +1,11 @@
+#!/bin/sh
+# The taskbar's phone corner (an LXQt "custom command" plugin runs this every 20 s): carrier, network type and signal
+# bars, like the phone UI shows them, e.g. "T-Mobile LTE ▂▄▆_". No modem or no SIM: "No service".
+M=$(mmcli -m any 2>/dev/null) || { echo "No service"; exit 0; }
+op=$(printf '%s\n' "$M" | sed -n 's/.*operator name: *//p' | head -1)
+tech=$(printf '%s\n' "$M" | sed -n 's/.*access tech: *//p' | head -1 | cut -d, -f1 | tr a-z A-Z)
+q=$(printf '%s\n' "$M" | sed -n 's/.*signal quality: *\([0-9]*\)%.*/\1/p' | head -1)
+[ -n "$op" ] || { echo "No service"; exit 0; }
+q=${q:-0}
+bars=$( [ "$q" -ge 75 ] && echo "▂▄▆█" || { [ "$q" -ge 50 ] && echo "▂▄▆_"; } || { [ "$q" -ge 25 ] && echo "▂▄__"; } || echo "▂___")
+echo "$op ${tech:+$tech }$bars"

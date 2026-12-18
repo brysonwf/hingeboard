@@ -19,6 +19,8 @@ const POINTER_SPEED: f64 = 1.0;
 const ACCEL_PX: f64 = 8.0;
 const ACCEL_MAX: f64 = 3.0;
 const TAP_MS: u128 = 220;
+/// tap, then touch again within this and move: drag (the left button held until the finger lifts), as on a Mac
+const DRAG_GAP_MS: u128 = 350;
 /// the pop-up right-click button: its radius, how far beside the finger, and how long it stays after the last finger
 const RC_R: f64 = 34.0;
 // beside the finger where a mouse's right button would be: to the right, a little ahead (Bryson 2026-12-18)
@@ -53,6 +55,8 @@ pub(crate) struct State {
     rc: Option<(f64, f64)>,
     rc_hide: Option<Instant>,
     pad_size: (f64, f64),
+    last_tap: Option<Instant>,
+    dragging: Option<usize>,
     started: Option<Instant>,
     pub(crate) rotate: i32,
     /// logical pixels per millimetre of the keyboard panel (fingertip-sized gamepad buttons)
@@ -141,7 +145,7 @@ pub fn build(app: &gtk::Application, opts: Rc<Options>) {
         }
     };
     let st = Rc::new(RefCell::new(State { dev, keys: KeyState::default(), pad_mode: false, touches: HashMap::new(),
-                                          repeat: None, scroll_acc: (0.0, 0.0), move_acc: (0.0, 0.0), rc: None, rc_hide: None, pad_size: (0.0, 0.0), started: None,
+                                          repeat: None, scroll_acc: (0.0, 0.0), move_acc: (0.0, 0.0), rc: None, rc_hide: None, pad_size: (0.0, 0.0), last_tap: None, dragging: None, started: None,
                                           rotate: opts.rotate, px_per_mm: 6.4,
                                           dictate: Default::default() }));
     let lock = Rc::new(RefCell::new((crate::openduo::RotationLock::take(), crate::openduo::Desktop::open(&opts.output))));
@@ -271,6 +275,10 @@ pub(crate) fn begin(st: &Rc<RefCell<State>>, area: &gtk::DrawingArea, win: &gtk:
     if hit == Hit::Trackpad {
         hit = s.pop_right_click(x, y, w, h);
     }
+    if hit == Hit::Trackpad && s.last_tap.take().is_some_and(|t| t.elapsed().as_millis() < DRAG_GAP_MS) {
+        s.dev.button(evdev::Key::BTN_LEFT, true);
+        s.dragging = Some(id);
+    }
     match hit {
         Hit::Bar(Bar::LeftClick) => s.dev.button(evdev::Key::BTN_LEFT, true),
         Hit::Bar(Bar::RightClick) => s.dev.button(evdev::Key::BTN_RIGHT, true),
@@ -359,6 +367,11 @@ pub(crate) fn end(st: &Rc<RefCell<State>>, id: usize) {
     let mut s = st.borrow_mut();
     let fingers = s.trackpad_fingers();
     let Some(t) = s.touches.remove(&id) else { return };
+    if s.dragging == Some(id) {
+        s.dev.button(evdev::Key::BTN_LEFT, false);
+        s.dragging = None;
+        return;
+    }
     match t.hit {
         Hit::Bar(Bar::LeftClick) => s.dev.button(evdev::Key::BTN_LEFT, false),
         Hit::Bar(Bar::RightClick) => {
@@ -373,6 +386,7 @@ pub(crate) fn end(st: &Rc<RefCell<State>>, id: usize) {
             if !t.moved && t.t0.elapsed().as_millis() < TAP_MS {
                 s.dev.button(evdev::Key::BTN_LEFT, true);
                 s.dev.button(evdev::Key::BTN_LEFT, false);
+                s.last_tap = Some(Instant::now());
             }
             s.rc_hide = Some(Instant::now() + std::time::Duration::from_millis(RC_STAY_MS));
         }
