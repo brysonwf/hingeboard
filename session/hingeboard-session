@@ -25,8 +25,12 @@ export XDG_CURRENT_DESKTOP=LXQt:wlroots QT_QPA_PLATFORM=wayland QT_QPA_PLATFORMT
 # the current layout -> KB (keyboard screen), KB_TOUCH, KB_ROT (how the keyboard draws), DESK (desktop screen),
 # DESK_TOUCH, DESK_T (its transform = the touchpad's rotation). Default "left 0": keyboard on screen A.
 # Swap only trades the screens' jobs - both panels sit the same way up, so the angles stay; flip turns both 180.
+# Swap and flip are for a monitor only (Bryson 2026-12-18): unplugged, the phone is a small laptop with the keyboard
+# below the desktop ("left 0"); the saved choice comes back when a monitor is connected.
+monitor_on() { cat /sys/class/drm/card*-DP-*/status /sys/class/drm/card*-HDMI-*/status 2>/dev/null | grep -qx connected; }
 layout() {
-	SIDE=; FLIP=; [ -f "$LAYOUT" ] && read -r SIDE FLIP < "$LAYOUT"; [ "$SIDE" = right ] || SIDE=left; [ "$FLIP" = 1 ] || FLIP=0
+	SIDE=; FLIP=; [ -f "$LAYOUT" ] && monitor_on && read -r SIDE FLIP < "$LAYOUT"
+	[ "$SIDE" = right ] || SIDE=left; [ "$FLIP" = 1 ] || FLIP=0
 	KB_ROT=90 DESK_T=270
 	if [ $SIDE = left ]; then KB=$SCREEN_A KB_TOUCH=$TOUCH_A DESK=$SCREEN_B DESK_TOUCH=$TOUCH_B
 	else KB=$SCREEN_B KB_TOUCH=$TOUCH_B DESK=$SCREEN_A DESK_TOUCH=$TOUCH_A; fi
@@ -169,7 +173,11 @@ layout)
 	# screens: the desktop screen turned to its side, the keyboard screen ~900 px away so the pointer cannot wander under
 	# the keyboard (wlroots clamps the pointer to the nearest output across the gap). Not much
 	# farther: the desktop icons (pcmanfm-qt) draw buffers the size of the whole layout and ran out of memory (6 GB); then the external display
-	wlr-randr --output $DESK --on --transform $DESK_T --scale 2 --pos 0,0 --output $KB --on --transform normal --scale 3 --pos 1600,0
+	# with a monitor in TV mode "screens apply" (below) sets the panels straight to their monitor places: first turning
+	# the desktop panel to the phone-laptop shape and back stalled the monitor's picture (vblank timeouts, 12-18)
+	if ! { monitor_on && [ "$(cat "$RUN/hingeboard-screens" 2>/dev/null)" = tv ]; }; then
+		wlr-randr --output $DESK --on --transform $DESK_T --scale 2 --pos 0,0 --output $KB --on --transform normal --scale 3 --pos 1600,0
+	fi
 	"$0" screens apply
 	labwc_conf; kill -HUP ${LABWC_PID:-$(pidof labwc)} 2> /dev/null   # = labwc --reconfigure, also from outside the session
 	# the taskbar on the desktop screen

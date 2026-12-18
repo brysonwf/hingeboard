@@ -42,11 +42,9 @@ pub fn bar_items() -> Vec<Bar> {
     }
     // the keyboard keeps its click buttons; only the trackpad panel has none (Bryson 2026-12-18)
     let mut v = vec![Bar::LeftClick, Bar::RightClick, Bar::Mic, Bar::Toggle];
-    if crate::openduo::in_desktop_session() {
-        v.extend([Bar::Swap, Bar::Flip]);
-        if crate::openduo::external_connected() {
-            v.push(Bar::Screens);
-        }
+    // swap and flip only with a monitor: unplugged the keyboard always sits below the desktop (Bryson 2026-12-18)
+    if crate::openduo::in_desktop_session() && crate::openduo::external_connected() {
+        v.extend([Bar::Swap, Bar::Flip, Bar::Screens]);
     }
     v.push(Bar::Exit);
     v
