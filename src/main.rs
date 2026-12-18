@@ -3,6 +3,7 @@
 //! Usage: hingeboard [--output DSI-1] [--rotate 0|90|270] [--windowed] [--render OUT.png [--pad]]
 mod app;
 mod draw;
+mod icons;
 mod input;
 mod keys;
 mod layout;
@@ -29,11 +30,11 @@ fn render(out: &str, pad_mode: bool) -> Result<(), Box<dyn std::error::Error>> {
     let cr = gtk::cairo::Context::new(&surf)?;
     cr.set_source_rgb(0.0, 0.0, 0.0);
     cr.paint()?;
-    let sc = scene::Scene::new(w, h, pad_mode);
-    draw::bar(&cr, &sc, pad_mode);
+    let sc = scene::Scene::new(w, h, pad_mode, 15.8);   // the Duo 2 panel: ~401 dpi = 15.8 px/mm
     if pad_mode {
-        draw::gamepad(&cr, &sc, &[], &[((700.0, 1150.0), (780.0, 1090.0))]);
+        draw::gamepad(&cr, &sc, &[], &[((560.0, 1150.0), (640.0, 1090.0))]);
     } else {
+        draw::bar(&cr, &sc, &[]);
         draw::keyboard(&cr, &sc, &keys::KeyState::default(), &[]);
     }
     let mut f = std::fs::File::create(out)?;

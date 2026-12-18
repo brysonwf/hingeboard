@@ -1,7 +1,12 @@
-//! Where everything sits on the keyboard panel, and what a touch point hits. Laptop layout: a bar on top, the keys
-//! (or the gamepad) in the middle, a trackpad below, as on a laptop's lower half.
+//! Where everything sits, in the laptop frame (hinge at the top), as in Hingeboard 0.1: a dead strip along the hinge
+//! (TOP_PAD), the icon row reaching halfway into it, the keys filling the rest; the gamepad uses fingertip-sized
+//! circles (FINGER_MM, from the panel's real size) and floating thumbsticks in the lower halves.
 use crate::layout::ROWS;
 use evdev::Key;
+
+pub const TOP_PAD: f64 = 0.14;                 // "squeeze the keyboard a bit more from the top"
+pub const FINGER_MM: f64 = 11.0;               // a direction / face button's diameter
+pub const STICK_R: f64 = 0.17;                 // a thumbstick's travel, a fraction of the pad area's height
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rect {
@@ -21,14 +26,13 @@ impl Rect {
 pub enum Bar {
     LeftClick,
     RightClick,
-    Mode,
+    Mic,
+    Toggle,
     Exit,
 }
 
-pub const BAR: [(Bar, &str); 4] = [(Bar::LeftClick, "L click"), (Bar::RightClick, "R click"),
-                                   (Bar::Mode, "Keys / Pad"), (Bar::Exit, "Exit")];
+pub const BAR: [Bar; 5] = [Bar::LeftClick, Bar::RightClick, Bar::Mic, Bar::Toggle, Bar::Exit];
 
-/// A gamepad control: arrows (the D-pad sends arrow keys, as Doom and most games expect) or a pad button.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PadCtl {
     Arrow(Key),
@@ -40,82 +44,112 @@ pub enum Hit {
     Bar(Bar),
     Key(usize, usize),
     Pad(PadCtl),
-    /// A floating thumbstick: 0 = left, 1 = right (wherever the thumb lands off the buttons).
     Stick(u8),
     Trackpad,
     Nothing,
 }
 
-pub struct Scene {
-    pub bar: Rect,
-    pub keys: Rect,
-    pub trackpad: Rect,
+/// A gamepad control: what it sends, its label, and its circle (centre, radius) or square (middle column).
+pub struct PadItem {
+    pub ctl: Hit,
+    pub label: &'static str,
+    pub cx: f64,
+    pub cy: f64,
+    pub r: f64,
+    pub square: bool,
 }
 
-pub const PAD: [(PadCtl, &str, f64, f64); 12] = [
-    (PadCtl::Arrow(Key::KEY_UP), "^", 0.20, 0.30), (PadCtl::Arrow(Key::KEY_DOWN), "v", 0.20, 0.70),
-    (PadCtl::Arrow(Key::KEY_LEFT), "<", 0.11, 0.50), (PadCtl::Arrow(Key::KEY_RIGHT), ">", 0.29, 0.50),
-    (PadCtl::Button(Key::BTN_NORTH), "Y", 0.80, 0.30), (PadCtl::Button(Key::BTN_SOUTH), "A", 0.80, 0.70),
-    (PadCtl::Button(Key::BTN_WEST), "X", 0.71, 0.50), (PadCtl::Button(Key::BTN_EAST), "B", 0.89, 0.50),
-    (PadCtl::Button(Key::BTN_TL), "L", 0.08, 0.14), (PadCtl::Button(Key::BTN_TR), "R", 0.92, 0.14),
-    (PadCtl::Button(Key::BTN_SELECT), "Select", 0.42, 0.15), (PadCtl::Button(Key::BTN_START), "Start", 0.58, 0.15),
-];
-
-/// A thumbstick's travel, as a fraction of the gamepad area's height.
-pub const STICK_R: f64 = 0.17;
+pub struct Scene {
+    pub w: f64,
+    pub h: f64,
+    pub pad_mode: bool,
+    top: f64,
+    bar_h: f64,
+    keys_y: f64,
+    px_per_mm: f64,
+}
 
 impl Scene {
-    pub fn stick_radius(&self) -> f64 {
-        self.keys.h * STICK_R
+    pub fn new(w: f64, h: f64, pad_mode: bool, px_per_mm: f64) -> Self {
+        let top = h * if pad_mode { 0.03 } else { TOP_PAD };
+        let inner = h - top;
+        let bar_h = if pad_mode { 0.0 } else { inner * 0.11 };
+        Scene { w, h, pad_mode, top, bar_h, keys_y: top + bar_h + inner * 0.02, px_per_mm }
     }
 
-    /// `pad_mode`: the gamepad takes the keys' place and the trackpad's too (both hands on the controls).
-    pub fn new(w: f64, h: f64, pad_mode: bool) -> Self {
-        let bar_h = (h * 0.09).max(40.0);
-        let rest = h - bar_h;
-        let keys_h = if pad_mode { rest } else { rest * 0.62 };
-        Scene {
-            bar: Rect { x: 0.0, y: 0.0, w, h: bar_h },
-            keys: Rect { x: 0.0, y: bar_h, w, h: keys_h },
-            trackpad: Rect { x: w * 0.18, y: bar_h + keys_h, w: if pad_mode { 0.0 } else { w * 0.64 }, h: rest - keys_h },
-        }
+    fn mm(&self, mm: f64) -> f64 {
+        mm * self.px_per_mm
     }
 
+    /// The icon row reaches halfway into the dead strip ("scooch up the special buttons").
     pub fn bar_button(&self, i: usize) -> Rect {
-        let w = self.bar.w / BAR.len() as f64;
-        Rect { x: w * i as f64, y: self.bar.y, w, h: self.bar.h }
+        let bw = self.w / BAR.len() as f64;
+        Rect { x: bw * i as f64 + 3.0, y: self.top * 0.5 + 3.0, w: bw - 6.0, h: self.bar_h - 6.0 }
     }
 
-    /// The rectangle of key `col` in row `row`, rows filling the keys area, widths in key units.
     pub fn key_rect(&self, row: usize, col: usize) -> Rect {
         let keys = ROWS[row];
-        let units: f64 = keys.iter().map(|d| d.width).sum();
-        let unit = self.keys.w / units;
-        let h = self.keys.h / ROWS.len() as f64;
+        let unit = self.w / keys.iter().map(|d| d.width).sum::<f64>();
+        let rh = (self.h - self.keys_y) / ROWS.len() as f64;
         let x = keys[..col].iter().map(|d| d.width).sum::<f64>() * unit;
-        Rect { x, y: self.keys.y + h * row as f64, w: keys[col].width * unit, h }
+        Rect { x, y: self.keys_y + rh * row as f64, w: keys[col].width * unit, h: rh }
     }
 
-    /// A gamepad control as a circle: centre and radius.
-    pub fn pad_circle(&self, i: usize) -> (f64, f64, f64) {
-        let (_, _, fx, fy) = PAD[i];
-        let r = self.keys.h.min(self.keys.w) * if i >= 10 { 0.06 } else { 0.095 };
-        (self.keys.x + fx * self.keys.w, self.keys.y + fy * self.keys.h, r)
+    pub fn stick_radius(&self) -> f64 {
+        (self.h - self.top) * STICK_R
     }
 
-    pub fn hit(&self, x: f64, y: f64, pad_mode: bool) -> Hit {
-        if self.bar.contains(x, y) {
-            let i = ((x / self.bar.w) * BAR.len() as f64) as usize;
-            return Hit::Bar(BAR[i.min(BAR.len() - 1)].0);
+    /// Where the thumbstick zones start (below the D-pad and X Y A B).
+    pub fn stick_zone_y(&self) -> f64 {
+        let rb = self.mm(FINGER_MM) / 2.0;
+        self.top + 0.36 * (self.h - self.top) + 2.0 * rb * 1.12 + rb + 0.03 * (self.h - self.top)
+    }
+
+    pub fn pad_items(&self) -> Vec<PadItem> {
+        let ph = self.h - self.top;
+        let rb = self.mm(FINGER_MM) / 2.0;
+        let arm = 2.0 * rb * 1.12;
+        let (dcx, fcx, fcy) = (0.20 * self.w, 0.80 * self.w, self.top + 0.36 * ph);
+        let mut v = Vec::new();
+        let mut add = |ctl, label, cx, cy, r, square| v.push(PadItem { ctl, label, cx, cy, r, square });
+        for (k, l, hx, hy) in [(Key::KEY_UP, "\u{25b2}", 0.0, -1.0), (Key::KEY_DOWN, "\u{25bc}", 0.0, 1.0),
+                               (Key::KEY_LEFT, "\u{25c0}", -1.0, 0.0), (Key::KEY_RIGHT, "\u{25b6}", 1.0, 0.0)] {
+            add(Hit::Pad(PadCtl::Arrow(k)), l, dcx + hx * arm, fcy + hy * arm, rb, false);
         }
-        if pad_mode {
-            return self.hit_pad(x, y);
+        for (k, l, ox, oy) in [(Key::BTN_NORTH, "Y", 0.0, -1.0), (Key::BTN_SOUTH, "A", 0.0, 1.0),
+                               (Key::BTN_WEST, "X", -1.0, 0.0), (Key::BTN_EAST, "B", 1.0, 0.0)] {
+            add(Hit::Pad(PadCtl::Button(k)), l, fcx + ox * arm, fcy + oy * arm, rb, false);
         }
-        if self.trackpad.contains(x, y) {
-            return Hit::Trackpad;
+        let lr = 0.055 * self.w.min(ph);
+        add(Hit::Pad(PadCtl::Button(Key::BTN_TL)), "L", 0.05 * self.w + lr * 0.4, self.top + 0.08 * ph + lr * 0.4, lr, false);
+        add(Hit::Pad(PadCtl::Button(Key::BTN_TR)), "R", 0.95 * self.w - lr * 0.4, self.top + 0.08 * ph + lr * 0.4, lr, false);
+        // the middle column: back to the keyboard, Select, Start
+        let bs = self.mm(FINGER_MM) * 0.7;
+        for (i, (ctl, l)) in [(Hit::Bar(Bar::Toggle), "keys"), (Hit::Pad(PadCtl::Button(Key::BTN_SELECT)), "select"),
+                              (Hit::Pad(PadCtl::Button(Key::BTN_START)), "start")].into_iter().enumerate() {
+            add(ctl, l, self.w / 2.0, self.top + 0.02 * ph + bs / 2.0 + i as f64 * bs * 1.45, bs / 2.0, true);
         }
-        if self.keys.contains(x, y) {
-            let row = (((y - self.keys.y) / self.keys.h) * ROWS.len() as f64) as usize;
+        v
+    }
+
+    pub fn hit(&self, x: f64, y: f64) -> Hit {
+        if self.pad_mode {
+            for it in self.pad_items() {
+                let inside = if it.square { (x - it.cx).abs() <= it.r && (y - it.cy).abs() <= it.r }
+                             else { (x - it.cx).hypot(y - it.cy) <= it.r * 1.15 };
+                if inside {
+                    return it.ctl;
+                }
+            }
+            return if y >= self.stick_zone_y() { Hit::Stick((x >= self.w / 2.0) as u8) } else { Hit::Nothing };
+        }
+        for (i, b) in BAR.iter().enumerate() {
+            if self.bar_button(i).contains(x, y) {
+                return Hit::Bar(*b);
+            }
+        }
+        if y >= self.keys_y {
+            let row = (((y - self.keys_y) / (self.h - self.keys_y)) * ROWS.len() as f64) as usize;
             let row = row.min(ROWS.len() - 1);
             for col in 0..ROWS[row].len() {
                 if self.key_rect(row, col).contains(x, y) {
@@ -123,16 +157,6 @@ impl Scene {
                 }
             }
         }
-        Hit::Nothing
-    }
-
-    fn hit_pad(&self, x: f64, y: f64) -> Hit {
-        (0..PAD.len())
-            .map(|i| { let (cx, cy, r) = self.pad_circle(i); (i, ((x - cx).powi(2) + (y - cy).powi(2)).sqrt() / r) })
-            .filter(|(_, d)| *d <= 1.35)          // a little forgiving around each circle
-            .min_by(|a, b| a.1.total_cmp(&b.1))
-            .map(|(i, _)| Hit::Pad(PAD[i].0))
-            .unwrap_or(if self.keys.contains(x, y) { Hit::Stick((x >= self.keys.x + self.keys.w / 2.0) as u8) }
-                       else { Hit::Nothing })
+        Hit::Nothing                            // the dead strip along the hinge
     }
 }

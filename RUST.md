@@ -1,5 +1,11 @@
 # Hingeboard 0.2 (Rust) - status 2026-12-17
 
+**Design = Hingeboard 0.1's** (Bryson 2026-12-17: "I preferred my layout", "move the hinge board design back to the way
+it used to be with the icons"): true-black outline keys, the hinge dead strip with the icon row (mouse L / R, mic,
+keys<->pad, phone = exit), the fingertip gamepad with the middle column; the trackpad is the OTHER screen (not on the
+keyboard panel). Still to port: the laptop desktop session ("the old school desktop with the menu at the bottom"), the
+status-bar icon, orientation lock, dictation (mic), swap / flip / screens buttons.
+
 Built natively on the Surface Duo 2 (OpenDuo, Debian 13, rustc 1.85: `cargo build --release`, ~2 min) and in WSL
 (`--render OUT.png [--pad]` draws the panel without a screen). Install: the binary to /usr/local/bin, the udev rule
 `70-hingeboard-uinput.rules` (uinput for the "input" group; add the user to it), a .desktop entry.

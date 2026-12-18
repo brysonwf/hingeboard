@@ -36,14 +36,13 @@ struct State {
     scroll_acc: (f64, f64),
     started: Option<Instant>,
     rotate: i32,
+    /// logical pixels per millimetre of the keyboard panel (fingertip-sized gamepad buttons)
+    px_per_mm: f64,
 }
 
 impl State {
-    fn pressed_keys(&self) -> Vec<(usize, usize)> {
-        self.touches.values().filter_map(|t| match t.hit { Hit::Key(r, c) => Some((r, c)), _ => None }).collect()
-    }
-    fn held_pad(&self) -> Vec<PadCtl> {
-        self.touches.values().filter_map(|t| match t.hit { Hit::Pad(p) => Some(p), _ => None }).collect()
+    fn pressed(&self) -> Vec<Hit> {
+        self.touches.values().map(|t| t.hit).collect()
     }
     fn sticks(&self) -> Vec<((f64, f64), (f64, f64))> {
         self.touches.values().filter(|t| matches!(t.hit, Hit::Stick(_))).map(|t| (t.start, t.last)).collect()
@@ -58,10 +57,11 @@ impl State {
     }
 }
 
-fn place(win: &gtk::ApplicationWindow, opts: &Options) {
+/// Puts the window on its panel; returns that panel's logical pixels per millimetre when known.
+fn place(win: &gtk::ApplicationWindow, opts: &Options) -> Option<f64> {
     if opts.windowed || !gtk4_layer_shell::is_supported() {
         win.set_default_size(1100, 780);
-        return;
+        return None;
     }
     win.init_layer_shell();
     win.set_layer(Layer::Overlay);
@@ -77,9 +77,14 @@ fn place(win: &gtk::ApplicationWindow, opts: &Options) {
             let m = monitors.item(i).and_downcast::<gdk::Monitor>();
             if let Some(m) = m.filter(|m| m.connector().as_deref() == Some(opts.output.as_str())) {
                 win.set_monitor(Some(&m));
+                let (g, mm) = (m.geometry(), m.width_mm().min(m.height_mm()));
+                if mm > 0 {
+                    return Some(g.width().min(g.height()) as f64 / mm as f64);
+                }
             }
         }
     }
+    None
 }
 
 pub fn build(app: &gtk::Application, opts: Rc<Options>) {
@@ -93,10 +98,12 @@ pub fn build(app: &gtk::Application, opts: Rc<Options>) {
     };
     let st = Rc::new(RefCell::new(State { dev, keys: KeyState::default(), pad_mode: false, touches: HashMap::new(),
                                           repeat: None, scroll_acc: (0.0, 0.0), started: None,
-                                          rotate: opts.rotate }));
+                                          rotate: opts.rotate, px_per_mm: 6.4 }));
     let win = gtk::ApplicationWindow::new(app);
     win.set_title(Some("Hingeboard"));
-    place(&win, &opts);
+    if let Some(p) = place(&win, &opts) {
+        st.borrow_mut().px_per_mm = p;
+    }
     let area = gtk::DrawingArea::new();
     area.set_hexpand(true);
     area.set_vexpand(true);
@@ -140,12 +147,13 @@ fn paint(st: &State, cr: &gtk::cairo::Context, w: f64, h: f64) {
     cr.set_source_rgb(0.0, 0.0, 0.0);
     let _ = cr.paint();
     let (w, h) = rotate(cr, st.rotate, w, h);
-    let sc = Scene::new(w, h, st.pad_mode);
-    draw::bar(cr, &sc, st.pad_mode);
+    let sc = Scene::new(w, h, st.pad_mode, st.px_per_mm);
+    let pressed = st.pressed();
     if st.pad_mode {
-        draw::gamepad(cr, &sc, &st.held_pad(), &st.sticks());
+        draw::gamepad(cr, &sc, &pressed, &st.sticks());
     } else {
-        draw::keyboard(cr, &sc, &st.keys, &st.pressed_keys());
+        draw::bar(cr, &sc, &pressed);
+        draw::keyboard(cr, &sc, &st.keys, &pressed);
     }
     let t = st.started.map_or(0.0, |s| s.elapsed().as_secs_f64());
     if t < 3.0 {
@@ -180,11 +188,12 @@ fn begin(st: &Rc<RefCell<State>>, area: &gtk::DrawingArea, win: &gtk::Applicatio
     let mut s = st.borrow_mut();
     let (aw, ah) = (area.width() as f64, area.height() as f64);
     let (w, h) = if s.rotate == 90 || s.rotate == 270 { (ah, aw) } else { (aw, ah) };
-    let hit = Scene::new(w, h, s.pad_mode).hit(x, y, s.pad_mode);
+    let hit = Scene::new(w, h, s.pad_mode, s.px_per_mm).hit(x, y);
     match hit {
         Hit::Bar(Bar::LeftClick) => s.dev.button(evdev::Key::BTN_LEFT, true),
         Hit::Bar(Bar::RightClick) => s.dev.button(evdev::Key::BTN_RIGHT, true),
-        Hit::Bar(Bar::Mode) => s.pad_mode = !s.pad_mode,
+        Hit::Bar(Bar::Toggle) => s.pad_mode = !s.pad_mode,
+        Hit::Bar(Bar::Mic) => {}                           // dictation: not ported yet
         Hit::Bar(Bar::Exit) => win.close(),
         Hit::Key(r, c) => {
             let code = ROWS[r][c].code;
@@ -198,7 +207,7 @@ fn begin(st: &Rc<RefCell<State>>, area: &gtk::DrawingArea, win: &gtk::Applicatio
         Hit::Pad(PadCtl::Button(b)) => s.dev.pad_button(b, true),
         Hit::Stick(_) | Hit::Trackpad | Hit::Nothing => {}
     }
-    let radius = Scene::new(w, h, s.pad_mode).stick_radius();
+    let radius = Scene::new(w, h, s.pad_mode, s.px_per_mm).stick_radius();
     s.touches.insert(id, Touch { hit, radius, start: (x, y), last: (x, y), t0: Instant::now(), moved: false });
 }
 
