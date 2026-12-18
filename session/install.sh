@@ -188,7 +188,7 @@ iconSize=24
 lineCount=1
 lockPanel=true
 panelSize=40
-plugins=fancymenu,quicklaunch,taskbar,statusnotifier,cell,mount,volume,worldclock,showdesktop
+plugins=fancymenu,quicklaunch,taskbar,statusnotifier,carrier,cell,wifi,mount,volume,worldclock,showdesktop
 position=Bottom
 reserve-space=true
 screen-name=${HINGEBOARD_OTHER:-DSI-2}
@@ -217,12 +217,26 @@ groupingEnabled=false
 [statusnotifier]
 type=statusnotifier
 
-[cell]
+[wifi]
 type=customcommand
-command=hingeboard-status
+command=hingeboard-status wifi
+outputImage=true
 repeat=true
 repeatTimer=20
-maxWidth=400
+
+[cell]
+type=customcommand
+command=hingeboard-status cell
+outputImage=true
+repeat=true
+repeatTimer=20
+
+[carrier]
+type=customcommand
+command=hingeboard-status carrier
+repeat=true
+repeatTimer=60
+maxWidth=300
 text=%1
 
 [mount]

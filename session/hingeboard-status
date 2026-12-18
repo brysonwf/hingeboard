@@ -1,23 +1,39 @@
 #!/bin/sh
-# The taskbar's phone corner (an LXQt "custom command" plugin runs this every 20 s): Wi-Fi and the carrier with signal
-# bars, like the phone UI shows them, e.g. "Wi-Fi ▂▄▆_  T-Mobile LTE ▂▄▆_". OpenDuo runs Wi-Fi with wpa_supplicant
-# (not NetworkManager, so NetworkManager tray applets show nothing): iw reads the link.
-bars() { if [ "$1" -ge 3 ]; then echo "▂▄▆█"; elif [ "$1" -ge 2 ]; then echo "▂▄▆_"; elif [ "$1" -ge 1 ]; then echo "▂▄__"; else echo "▂___"; fi; }
+# The taskbar's phone corner, run by LXQt "custom command" plugins every 20 s:
+#   hingeboard-status wifi      the Wi-Fi signal icon (the plugin shows the command's output as an image)
+#   hingeboard-status cell      the cellular signal icon
+#   hingeboard-status carrier   the carrier and network type as text, e.g. "T-Mobile LTE"
+#   hingeboard-status           all of it as text (a terminal check)
+# OpenDuo runs Wi-Fi with wpa_supplicant, not NetworkManager (whose tray applets show nothing): iw reads the link.
+# Icons: the desktop's Papirus set (same look as the rest of the taskbar), else Breeze.
+I=/usr/share/icons/Papirus-Dark/22x22/panel
+[ -d "$I" ] || I=/usr/share/icons/breeze-dark/status/22
+LEVELS="none low ok good excellent"
 
-wifi() {
+wifi_level() {     # 0-4, empty when not connected
 	dbm=$(/usr/sbin/iw dev wlan0 link 2>/dev/null | sed -n 's/.*signal: *\(-[0-9]*\).*/\1/p')
-	[ -n "$dbm" ] || { echo "Wi-Fi off"; return; }
-	n=0; [ "$dbm" -ge -75 ] && n=1; [ "$dbm" -ge -65 ] && n=2; [ "$dbm" -ge -55 ] && n=3
-	echo "Wi-Fi $(bars $n)"
+	[ -n "$dbm" ] || return
+	n=0; [ "$dbm" -ge -80 ] && n=1; [ "$dbm" -ge -70 ] && n=2; [ "$dbm" -ge -60 ] && n=3; [ "$dbm" -ge -50 ] && n=4
+	echo $n
 }
 
-cell() {
-	M=$(mmcli -m any 2>/dev/null) || { echo "No service"; return; }
+modem() { mmcli -m any 2>/dev/null; }
+cell_level() {     # 0-4 from signal quality, empty without a modem or network
+	q=$(modem | sed -n 's/.*signal quality: *\([0-9]*\)%.*/\1/p' | head -1)
+	[ -n "$q" ] || return
+	n=$(( (q + 10) / 22 )); [ $n -gt 4 ] && n=4; echo $n
+}
+carrier() {
+	M=$(modem) || { echo "No service"; return; }
 	op=$(printf '%s\n' "$M" | sed -n 's/.*operator name: *//p' | head -1)
 	tech=$(printf '%s\n' "$M" | sed -n 's/.*access tech: *//p' | head -1 | cut -d, -f1 | tr a-z A-Z)
-	q=$(printf '%s\n' "$M" | sed -n 's/.*signal quality: *\([0-9]*\)%.*/\1/p' | head -1)
-	[ -n "$op" ] || { echo "No service"; return; }
-	echo "$op ${tech:+$tech }$(bars $(( ${q:-0} / 25 )))"
+	[ -n "$op" ] && echo "$op${tech:+ $tech}" || echo "No service"
 }
+word() { echo $LEVELS | cut -d' ' -f$(( $1 + 1 )); }
 
-echo "$(wifi)   $(cell)"
+case "$1" in
+wifi) n=$(wifi_level); if [ -n "$n" ]; then cat "$I/network-wireless-signal-$(word $n).svg"; else cat "$I/network-wireless-offline.svg"; fi ;;
+cell) n=$(cell_level); if [ -n "$n" ]; then cat "$I/network-cellular-signal-$(word $n).svg"; else cat "$I/network-cellular-offline.svg"; fi ;;
+carrier) carrier ;;
+*) echo "Wi-Fi $(wifi_level || true)/4   $(carrier) $(cell_level || true)/4" ;;
+esac
