@@ -145,7 +145,7 @@ layout)
 	# the taskbar on the desktop screen
 	P=$HOME/.config/lxqt/panel.conf; [ -f $P ] && sed -i "s/^screen-name=.*/screen-name=$DESK/" $P
 	# LXQt 2 picks the panel's screen by number (desktop=N; screen-name is ignored on Wayland): A = 0, B = 1
-	[ -f $P ] && sed -i "s/^desktop=.*/desktop=$( [ "$DESK" = "$SCREEN_A" ] && echo 0 || echo 1)/" $P
+	# (the taskbar's screen is set by panel_on in "screens apply": Qt's screen numbers change)
 	# the keyboard FIRST: pcmanfm-qt puts desktop icons on every screen until the keyboard covers its screen
 	pkill -f '(^|/)hingeboard$' 2>/dev/null; sleep 0.3   # the keyboard only (the trackpad window has --trackpad)
 	HINGEBOARD_SESSION=desktop HINGEBOARD_OUTPUT=$KB HINGEBOARD_OTHER=$DESK HINGEBOARD_ROTATE=$KB_ROT HINGEBOARD_FLIP=$FLIP HINGEBOARD_OTHER_TOUCH=$(dev_of "$DESK_TOUCH") HINGEBOARD_RAW_TOUCH="$KB_TOUCH" \

@@ -40,9 +40,8 @@ pub fn bar_items() -> Vec<Bar> {
     if trackpad_role() {
         return vec![];      // the whole panel tracks; right click pops up beside the finger (app.rs)
     }
-    // with a monitor the other panel is the trackpad (it clicks), so no click buttons here (Bryson: "duplicate")
-    let pad_panel = crate::openduo::in_desktop_session() && crate::openduo::external_connected();
-    let mut v = if pad_panel { vec![Bar::Mic, Bar::Toggle] } else { vec![Bar::LeftClick, Bar::RightClick, Bar::Mic, Bar::Toggle] };
+    // the keyboard keeps its click buttons; only the trackpad panel has none (Bryson 2026-12-18)
+    let mut v = vec![Bar::LeftClick, Bar::RightClick, Bar::Mic, Bar::Toggle];
     if crate::openduo::in_desktop_session() {
         v.extend([Bar::Swap, Bar::Flip]);
         if crate::openduo::external_connected() {

@@ -13,13 +13,17 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Instant;
 
-// pointer: 3x the finger on slow moves, up to 9x on quick ones (the pad is a phone panel, the monitor is 2560 wide)
-const POINTER_SPEED: f64 = 3.0;
-const ACCEL_PX: f64 = 6.0;
+// pointer, like a Mac trackpad (Bryson 2026-12-18: 3x-9x was "a bit fast"): slow moves about 1:1 for precise
+// aiming, ramping smoothly to 4x on quick flicks to cross the 2560-wide monitor
+const POINTER_SPEED: f64 = 1.0;
+const ACCEL_PX: f64 = 8.0;
+const ACCEL_MAX: f64 = 3.0;
 const TAP_MS: u128 = 220;
 /// the pop-up right-click button: its radius, how far beside the finger, and how long it stays after the last finger
 const RC_R: f64 = 34.0;
-const RC_OFFSET: f64 = 90.0;
+// beside the finger where a mouse's right button would be: to the right, a little ahead (Bryson 2026-12-18)
+const RC_DX: f64 = 80.0;
+const RC_DY: f64 = -12.0;
 const RC_STAY_MS: u64 = 1500;
 const MOVE_PX: f64 = 10.0;
 
@@ -48,6 +52,7 @@ pub(crate) struct State {
     /// the pop-up right-click button (trackpad role): where, and when it goes once no finger is down
     rc: Option<(f64, f64)>,
     rc_hide: Option<Instant>,
+    pad_size: (f64, f64),
     started: Option<Instant>,
     pub(crate) rotate: i32,
     /// logical pixels per millimetre of the keyboard panel (fingertip-sized gamepad buttons)
@@ -73,12 +78,17 @@ impl State {
                 return Hit::Bar(Bar::RightClick);
             }
         }
+        self.pad_size = (w, h);
         if self.trackpad_fingers() == 0 {
-            let bx = if x > w / 2.0 { x - RC_OFFSET } else { x + RC_OFFSET };
-            self.rc = Some((bx.clamp(RC_R, w - RC_R), y.clamp(RC_R, h - RC_R)));
+            self.follow(x, y);
             self.rc_hide = None;
         }
         Hit::Trackpad
+    }
+    /// The pop-up right-click button rides beside the tracking finger.
+    fn follow(&mut self, x: f64, y: f64) {
+        let (w, h) = self.pad_size;
+        self.rc = Some(((x + RC_DX).clamp(RC_R, (w - RC_R).max(RC_R)), (y + RC_DY).clamp(RC_R, (h - RC_R).max(RC_R))));
     }
     fn stop_repeat(&mut self) {
         if let Some(id) = self.repeat.take() {
@@ -131,7 +141,7 @@ pub fn build(app: &gtk::Application, opts: Rc<Options>) {
         }
     };
     let st = Rc::new(RefCell::new(State { dev, keys: KeyState::default(), pad_mode: false, touches: HashMap::new(),
-                                          repeat: None, scroll_acc: (0.0, 0.0), move_acc: (0.0, 0.0), rc: None, rc_hide: None, started: None,
+                                          repeat: None, scroll_acc: (0.0, 0.0), move_acc: (0.0, 0.0), rc: None, rc_hide: None, pad_size: (0.0, 0.0), started: None,
                                           rotate: opts.rotate, px_per_mm: 6.4,
                                           dictate: Default::default() }));
     let lock = Rc::new(RefCell::new((crate::openduo::RotationLock::take(), crate::openduo::Desktop::open(&opts.output))));
@@ -330,9 +340,12 @@ pub(crate) fn update(st: &Rc<RefCell<State>>, id: usize, x: f64, y: f64) {
         }
     } else {
         // keep the fractions: rounding each small step away made slow moves crawl
-        let gain = POINTER_SPEED * (1.0 + (dx.hypot(dy) / ACCEL_PX).min(2.0));
+        let gain = POINTER_SPEED * (1.0 + (dx.hypot(dy) / ACCEL_PX).powf(1.5).min(ACCEL_MAX));
         s.move_acc = (s.move_acc.0 + dx * gain, s.move_acc.1 + dy * gain);
         let (mx, my) = (s.move_acc.0.trunc(), s.move_acc.1.trunc());
+        if s.rc.is_some() {
+            s.follow(x, y);
+        }
         s.move_acc = (s.move_acc.0 - mx, s.move_acc.1 - my);
         s.dev.motion(mx as i32, my as i32);
     }
