@@ -27,6 +27,10 @@ struct Touch {
     moved: bool,
 }
 
+/// The launch splash (app name + altbryson.com): shown this long, then a short fade; a tap ends it.
+const SPLASH_S: f64 = 1.2;
+const SPLASH_FADE_S: f64 = 0.3;
+
 struct State {
     dev: Devices,
     keys: KeyState,
@@ -129,7 +133,7 @@ pub fn build(app: &gtk::Application, opts: Rc<Options>) {
     let (s, a) = (st.clone(), area.clone());
     glib::timeout_add_local(std::time::Duration::from_millis(50), move || {
         a.queue_draw();
-        glib::ControlFlow::from(s.borrow().started.is_none_or(|t| t.elapsed().as_secs_f64() < 3.3))
+        glib::ControlFlow::from(s.borrow().started.is_none_or(|t| t.elapsed().as_secs_f64() < SPLASH_S + SPLASH_FADE_S + 0.3))
     });
     win.present();
 }
@@ -168,8 +172,8 @@ fn paint(st: &State, cr: &gtk::cairo::Context, w: f64, h: f64) {
         draw::keyboard(cr, &sc, &st.keys, &pressed);
     }
     let t = st.started.map_or(0.0, |s| s.elapsed().as_secs_f64());
-    if t < 3.0 {
-        draw::splash(cr, w, h, if t < 2.0 { 1.0 } else { 3.0 - t });
+    if t < SPLASH_S + SPLASH_FADE_S {
+        draw::splash(cr, w, h, if t < SPLASH_S { 1.0 } else { (SPLASH_S + SPLASH_FADE_S - t) / SPLASH_FADE_S });
     }
 }
 
@@ -198,6 +202,12 @@ fn on_event(st: &Rc<RefCell<State>>, area: &gtk::DrawingArea, win: &gtk::Applica
 
 fn begin(st: &Rc<RefCell<State>>, area: &gtk::DrawingArea, win: &gtk::ApplicationWindow, id: usize, x: f64, y: f64) {
     let mut s = st.borrow_mut();
+    if s.started.is_some_and(|t| t.elapsed().as_secs_f64() < SPLASH_S + SPLASH_FADE_S) {
+        // a tap on the splash only takes it away (Bryson: "if they tap it goes away faster")
+        s.started = Instant::now().checked_sub(std::time::Duration::from_secs(10));
+        area.queue_draw();
+        return;
+    }
     let (aw, ah) = (area.width() as f64, area.height() as f64);
     let (w, h) = if s.rotate == 90 || s.rotate == 270 { (ah, aw) } else { (aw, ah) };
     let hit = Scene::new(w, h, s.pad_mode, s.px_per_mm).hit(x, y);
