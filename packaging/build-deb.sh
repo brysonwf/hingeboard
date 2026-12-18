@@ -24,7 +24,7 @@ Maintainer: brysonwf <10244083+brysonwf@users.noreply.github.com>
 Section: x11
 Priority: optional
 Depends: libgtk-4-1, libgtk4-layer-shell0, labwc, lxqt-panel, pcmanfm-qt, lxqt-notificationd, lxqt-powermanagement,
- wlr-randr, qt6-svg-plugins, iw, python3-evdev
+ wlr-randr, qt6-svg-plugins, papirus-icon-theme, iw, python3-evdev
 Recommends: modemmanager, foot, alsa-utils
 Homepage: https://github.com/brysonwf/hingeboard
 Description: laptop mode for two-screen Linux phones

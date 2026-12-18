@@ -147,7 +147,9 @@ ln -sfn /home/$U/Downloads $H/Desktop/Downloads
 C=$H/.config/pcmanfm-qt/lxqt/settings.conf
 grep -q '^DesktopShortcuts' $C 2>/dev/null ||
 	printf '[Desktop]\nDesktopShortcuts=Home, Trash, Computer, Network\nWallpaperMode=stretch\nBgColor=#1f4f3a\n' >> $C
-IT=breeze-dark; [ -f $R/usr/share/icons/linuxduobench/index.theme ] && IT=linuxduobench
+# icons: Papirus (flat, every app and folder in one style, close to Windows 11; Bryson 2026-12-18: "all uniform kind
+# of resembled windows"), else Breeze
+IT=breeze-dark; [ -f $R/usr/share/icons/Papirus-Dark/index.theme ] && IT=Papirus-Dark
 cat > $H/.config/lxqt/lxqt.conf <<EOF
 [General]
 __userfile__=true

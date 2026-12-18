@@ -113,6 +113,7 @@ autostart)
 	gsettings set org.gnome.desktop.wm.preferences button-layout 'appmenu:minimize,maximize,close' > /dev/null 2>&1
 	gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' > /dev/null 2>&1
 	gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark' > /dev/null 2>&1
+	gsettings set org.gnome.desktop.interface icon-theme "$(sed -n "s/^icon_theme=//p" $HOME/.config/lxqt/lxqt.conf 2>/dev/null)" > /dev/null 2>&1
 	[ -x /usr/libexec/pipewire-launcher ] && /usr/libexec/pipewire-launcher > /dev/null 2>&1 &
 	"$0" layout apply > /tmp/hingeboard-layout.log 2>&1
 	pgrep -f "pcmanfm-qt --desktop" > /dev/null || pcmanfm-qt --desktop --profile=lxqt > /dev/null 2>&1 &
