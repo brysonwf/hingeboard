@@ -21,12 +21,6 @@ const ACCEL_MAX: f64 = 3.0;
 const TAP_MS: u128 = 220;
 /// tap, then touch again within this and move: drag (the left button held until the finger lifts), as on a Mac
 const DRAG_GAP_MS: u128 = 350;
-/// the pop-up right-click button: its radius, how far beside the finger, and how long it stays after the last finger
-const RC_R: f64 = 34.0;
-// beside the finger where a mouse's right button would be: to the right, a little ahead (Bryson 2026-12-18)
-const RC_DX: f64 = 130.0;
-const RC_DY: f64 = -20.0;
-const RC_STAY_MS: u64 = 1500;
 const MOVE_PX: f64 = 10.0;
 
 struct Touch {
@@ -51,10 +45,8 @@ pub(crate) struct State {
     repeat: Option<glib::SourceId>,
     scroll_acc: (f64, f64),
     move_acc: (f64, f64),
-    /// the pop-up right-click button (trackpad role): where, and when it goes once no finger is down
-    rc: Option<(f64, f64)>,
-    rc_hide: Option<Instant>,
-    pad_size: (f64, f64),
+    /// a two-finger tap just right-clicked: the other finger lifting is part of it, not a left click
+    two_tap: bool,
     last_tap: Option<Instant>,
     dragging: Option<usize>,
     started: Option<Instant>,
@@ -73,26 +65,6 @@ impl State {
     }
     fn trackpad_fingers(&self) -> usize {
         self.touches.values().filter(|t| t.hit == Hit::Trackpad).count()
-    }
-    /// A finger on the trackpad: on the pop-up button it is a right click; otherwise it moves the pointer, and the
-    /// first finger brings the button up beside it, toward the middle of the panel.
-    fn pop_right_click(&mut self, x: f64, y: f64, w: f64, h: f64) -> Hit {
-        if let Some((bx, by)) = self.rc {
-            if (x - bx).hypot(y - by) <= RC_R * 1.3 {
-                return Hit::Bar(Bar::RightClick);
-            }
-        }
-        self.pad_size = (w, h);
-        if self.trackpad_fingers() == 0 {
-            self.follow(x, y);
-            self.rc_hide = None;
-        }
-        Hit::Trackpad
-    }
-    /// The pop-up right-click button rides beside the tracking finger.
-    fn follow(&mut self, x: f64, y: f64) {
-        let (w, h) = self.pad_size;
-        self.rc = Some(((x + RC_DX).clamp(RC_R, (w - RC_R).max(RC_R)), (y + RC_DY).clamp(RC_R, (h - RC_R).max(RC_R))));
     }
     fn stop_repeat(&mut self) {
         if let Some(id) = self.repeat.take() {
@@ -145,7 +117,7 @@ pub fn build(app: &gtk::Application, opts: Rc<Options>) {
         }
     };
     let st = Rc::new(RefCell::new(State { dev, keys: KeyState::default(), pad_mode: false, touches: HashMap::new(),
-                                          repeat: None, scroll_acc: (0.0, 0.0), move_acc: (0.0, 0.0), rc: None, rc_hide: None, pad_size: (0.0, 0.0), last_tap: None, dragging: None, started: None,
+                                          repeat: None, scroll_acc: (0.0, 0.0), move_acc: (0.0, 0.0), two_tap: false, last_tap: None, dragging: None, started: None,
                                           rotate: opts.rotate, px_per_mm: 6.4,
                                           dictate: Default::default() }));
     let lock = Rc::new(RefCell::new((crate::openduo::RotationLock::take(), crate::openduo::Desktop::open(&opts.output))));
@@ -184,16 +156,6 @@ pub fn build(app: &gtk::Application, opts: Rc<Options>) {
     win.present();
 }
 
-/// Hides the pop-up right-click button once its time is up (polled by padtouch).
-pub(crate) fn expire_right_click(st: &Rc<RefCell<State>>) -> bool {
-    let mut s = st.borrow_mut();
-    if s.rc_hide.is_some_and(|t| Instant::now() >= t) {
-        (s.rc, s.rc_hide) = (None, None);
-        return true;
-    }
-    false
-}
-
 /// The panel as drawn: rotated for laptop posture (the hinge at the top). Returns the drawing size.
 fn rotate(cr: &gtk::cairo::Context, deg: i32, w: f64, h: f64) -> (f64, f64) {
     match deg {
@@ -221,11 +183,8 @@ fn paint(st: &State, cr: &gtk::cairo::Context, w: f64, h: f64) {
     if st.dictate.recording() {
         pressed.push(Hit::Bar(Bar::Mic));       // lit while it listens
     }
-    if let Some(r) = &sc.pad_area {
-        let _ = r;
-        if let Some(p) = st.rc {
-            draw::right_click(cr, p, RC_R, pressed.contains(&Hit::Bar(Bar::RightClick)));
-        }
+    if sc.pad_area.is_some() {
+        // the trackpad draws nothing: the whole panel tracks (two fingers: scroll; two-finger tap: right click)
     } else if st.pad_mode {
         draw::gamepad(cr, &sc, &pressed, &st.sticks());
     } else {
@@ -271,9 +230,9 @@ pub(crate) fn begin(st: &Rc<RefCell<State>>, area: &gtk::DrawingArea, win: &gtk:
     }
     let (aw, ah) = (area.width() as f64, area.height() as f64);
     let (w, h) = if s.rotate == 90 || s.rotate == 270 { (ah, aw) } else { (aw, ah) };
-    let mut hit = Scene::new(w, h, s.pad_mode, s.px_per_mm).hit(x, y);
-    if hit == Hit::Trackpad {
-        hit = s.pop_right_click(x, y, w, h);
+    let hit = Scene::new(w, h, s.pad_mode, s.px_per_mm).hit(x, y);
+    if hit == Hit::Trackpad && s.trackpad_fingers() == 0 {
+        s.two_tap = false;                      // a new gesture
     }
     if hit == Hit::Trackpad && s.last_tap.take().is_some_and(|t| t.elapsed().as_millis() < DRAG_GAP_MS) {
         s.dev.button(evdev::Key::BTN_LEFT, true);
@@ -351,9 +310,6 @@ pub(crate) fn update(st: &Rc<RefCell<State>>, id: usize, x: f64, y: f64) {
         let gain = POINTER_SPEED * (1.0 + (dx.hypot(dy) / ACCEL_PX).powf(1.5).min(ACCEL_MAX));
         s.move_acc = (s.move_acc.0 + dx * gain, s.move_acc.1 + dy * gain);
         let (mx, my) = (s.move_acc.0.trunc(), s.move_acc.1.trunc());
-        if s.rc.is_some() {
-            s.follow(x, y);
-        }
         s.move_acc = (s.move_acc.0 - mx, s.move_acc.1 - my);
         s.dev.motion(mx as i32, my as i32);
     }
@@ -374,26 +330,23 @@ pub(crate) fn end(st: &Rc<RefCell<State>>, id: usize) {
     }
     match t.hit {
         Hit::Bar(Bar::LeftClick) => s.dev.button(evdev::Key::BTN_LEFT, false),
-        Hit::Bar(Bar::RightClick) => {
-            s.dev.button(evdev::Key::BTN_RIGHT, false);
-            (s.rc, s.rc_hide) = (None, None);                    // the pop-up button goes once used
-        }
+        Hit::Bar(Bar::RightClick) => s.dev.button(evdev::Key::BTN_RIGHT, false),
         Hit::Key(..) => s.stop_repeat(),
         Hit::Pad(PadCtl::Arrow(k)) => s.dev.key(k, false),
         Hit::Pad(PadCtl::Button(b)) => s.dev.pad_button(b, false),
         Hit::Stick(side) => s.dev.stick(side, 0.0, 0.0),
-        Hit::Trackpad if s.rc.is_some() && s.trackpad_fingers() == 0 => {
-            if !t.moved && t.t0.elapsed().as_millis() < TAP_MS {
+        // a tap: one finger = left click (and arms tap-then-drag), two fingers = right click (Bryson 2026-12-18:
+        // the pop-up right-click button was too small; "just have the two finger right click")
+        Hit::Trackpad if !t.moved && t.t0.elapsed().as_millis() < TAP_MS => {
+            if fingers >= 2 {
+                s.dev.button(evdev::Key::BTN_RIGHT, true);
+                s.dev.button(evdev::Key::BTN_RIGHT, false);
+                s.two_tap = true;
+            } else if !std::mem::take(&mut s.two_tap) {
                 s.dev.button(evdev::Key::BTN_LEFT, true);
                 s.dev.button(evdev::Key::BTN_LEFT, false);
                 s.last_tap = Some(Instant::now());
             }
-            s.rc_hide = Some(Instant::now() + std::time::Duration::from_millis(RC_STAY_MS));
-        }
-        Hit::Trackpad if !t.moved && t.t0.elapsed().as_millis() < TAP_MS => {
-            let b = if fingers >= 2 { evdev::Key::BTN_RIGHT } else { evdev::Key::BTN_LEFT };
-            s.dev.button(b, true);
-            s.dev.button(b, false);
         }
         _ => {}
     }

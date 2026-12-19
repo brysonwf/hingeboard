@@ -70,13 +70,13 @@ fn read(mut dev: Device, sx: (f64, f64), sy: (f64, f64), tx: Sender<Finger>) {
 }
 
 /// Feeds the grabbed fingers into the window's touch handling (begin/update/end, ids apart from GTK's) every 8 ms,
-/// and hides the pop-up right-click button when its time is up. Falls back to GTK's touches if the grab fails.
+///. Falls back to GTK's touches if the grab fails.
 pub fn attach(st: &Rc<RefCell<State>>, area: &gtk::DrawingArea, win: &gtk::ApplicationWindow) {
     let Ok(name) = std::env::var("HINGEBOARD_TOUCH") else { return };
     let Some(rx) = open(&name) else { return };
     let (st, area, win) = (st.clone(), area.clone(), win.clone());
     glib::timeout_add_local(std::time::Duration::from_millis(8), move || {
-        let mut dirty = crate::app::expire_right_click(&st);
+        let mut dirty = false;
         let (aw, ah) = (area.width() as f64, area.height() as f64);
         let rot = st.borrow().rotate;
         let at = |x: f64, y: f64| crate::app::unrotate(rot, aw, ah, x * aw, y * ah);
