@@ -28,6 +28,30 @@ act() {
 		"$S" phone
 	fi
 }
+# A monitor asleep at plug-in never offers DisplayPort, and the Duo's USB-C firmware does not ask again when it wakes
+# (Bryson 2026-12-19: "Turn it off and turn it back on yourself"): after a plug-in with no picture, reset the port a few
+# times (UCSI CONNECTOR_RESET = a software unplug + replug) so a monitor woken within ~2.5 min still comes up. A charger
+# looks the same as a sleeping monitor here (no alternate mode either way), so the retries stay few and early.
+UCSI=$(ls -d /sys/kernel/debug/usb/ucsi/*/ 2>/dev/null | head -1)
+partner() { ls -d /sys/class/typec/port0-partner > /dev/null 2>&1; }
+NUDGE=/run/hingeboard-nudge
+nudge() {
+	[ -n "$UCSI" ] && [ -w "${UCSI}command" ] || return 0
+	# our own resets make the partner leave and come back: one round per real plug-in (none within 200 s of the last)
+	now=$(date +%s); [ $((now - $(cat "$NUDGE" 2> /dev/null || echo 0))) -lt 200 ] && return 0
+	echo "$now" > "$NUDGE"
+	for wait in 20 25 45 60; do
+		sleep $wait
+		partner || return 0                  # unplugged
+		[ "$(state)" = docked ] && return 0  # the monitor came up
+		log "USB-C partner but no monitor: port reset (a sleeping monitor gets another chance)"
+		echo 0x10003 > "${UCSI}command" 2> /dev/null || return 0
+	done
+}
+udevadm monitor --udev --subsystem-match=typec 2> /dev/null | while read -r line; do
+	case "$line" in *" add "*port0-partner*) nudge & ;; esac
+done &
+
 last=$(state); log "start: $last"; act "$last"
 udevadm monitor --udev --subsystem-match=drm 2>/dev/null | while read -r line; do
 	case "$line" in *change*|*add*|*remove*) ;; *) continue ;; esac
