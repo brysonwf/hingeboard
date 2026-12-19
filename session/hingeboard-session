@@ -137,6 +137,8 @@ run)
 	export XDG_CURRENT_DESKTOP=LXQt:wlroots XDG_SESSION_DESKTOP=hingeboard-desktop HINGEBOARD_SESSION=desktop
 	export QT_QPA_PLATFORM=wayland QT_QPA_PLATFORMTHEME=lxqt QT_WAYLAND_DISABLE_WINDOWDECORATION=0
 	export XCURSOR_THEME=Adwaita XCURSOR_SIZE=32 GTK_THEME=Adwaita:dark
+	# Flatpak apps (Delfin for Jellyfin, ...) in the Start menu: their exports folders, as a login shell would add
+	export XDG_DATA_DIRS="$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 	# the msm display driver does not show a hardware cursor on the monitor: draw the pointer in software
 	export WLR_NO_HARDWARE_CURSORS=1
 	unset QT_QUICK_CONTROLS_MOBILE
