@@ -93,6 +93,16 @@ panel_on() {
 	setsid lxqt-panel > /dev/null 2>&1 < /dev/null &
 }
 
+# One layout / screens change at a time: the display watcher and a button press (swap, screens) used to run together
+# at plug-in and each started its own taskbar and trackpad (two taskbars, two trackpads, 2026-12-20). A nested call
+# from inside a locked run passes HB_LOCKED=1 itself; it is never exported (the keyboard must not inherit it).
+session_lock() {
+	[ -n "$HB_LOCKED" ] && return 0
+	exec 9> "$RUN/hingeboard-session.lock"
+	flock -w 30 9
+	trap 'flock -u 9 2> /dev/null' EXIT   # background children keep the descriptor open: unlock, do not just close
+}
+
 case "$1" in
 desktop|phone)
 	# Wi-Fi power saving off (with it on the phone could not be reached over Wi-Fi at all, and sessions lagged 200-400 ms;
@@ -162,6 +172,7 @@ autostart)
 	pkill -f "hingeboard-session screens watch" 2>/dev/null
 	"$0" screens watch > /tmp/hingeboard-screens.log 2>&1 & ;;
 layout)
+	session_lock
 	layout
 	# a double tap must not undo the change: swap / flip only once per 3 s (the keyboard restarts in between, so a
 	# second tap can land on the new keyboard)
@@ -187,7 +198,7 @@ layout)
 	if ! { monitor_on && [ "$(cat "$RUN/hingeboard-screens" 2>/dev/null)" = tv ]; }; then
 		wlr-randr --output $DESK --on --transform $DESK_T --scale 2 --pos 0,0 --output $KB --on --transform normal --scale 3 --pos 1600,0
 	fi
-	"$0" screens apply
+	HB_LOCKED=1 "$0" screens apply
 	labwc_conf; kill -HUP ${LABWC_PID:-$(pidof labwc)} 2> /dev/null   # = labwc --reconfigure, also from outside the session
 	# the taskbar on the desktop screen
 	P=$HOME/.config/lxqt/panel.conf; [ -f $P ] && sed -i "s/^screen-name=.*/screen-name=$DESK/" $P
@@ -248,11 +259,11 @@ screens)
 		echo "$(date +%T) external=${E:-none} mode=$mode desktop=$DESK panel=$want"
 	}
 	case "$2" in
-	toggle) [ "$(cat "$M" 2>/dev/null)" = tv ] && echo mirror > "$M" || echo tv > "$M"; apply ;;
+	toggle) session_lock; [ "$(cat "$M" 2>/dev/null)" = tv ] && echo mirror > "$M" || echo tv > "$M"; apply ;;
 	# (starts from the display the session just set up: a second setup right after plug-in redrew everything again)
 	watch) last=$(cat "$RUN/hingeboard-screens.applied" 2>/dev/null); while :; do e=$(ext)
-		[ "$e" != "$last" ] && { last=$e; apply; }; sleep 2; done ;;
-	*) apply ;;
+		[ "$e" != "$last" ] && { last=$e; "$0" screens apply; }; sleep 2; done ;;
+	*) session_lock; apply ;;
 	esac ;;
 *)
 	echo "usage: hingeboard-session desktop|phone|run|autostart|layout [apply|swap|flip]|screens [apply|toggle|watch]"; exit 1 ;;
