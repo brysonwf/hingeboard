@@ -10,6 +10,7 @@ mod dictate;
 mod layout;
 mod openduo;
 mod padtouch;
+mod vtouchpad;
 mod popup;
 mod scene;
 

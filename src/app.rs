@@ -14,18 +14,18 @@ use std::rc::Rc;
 use std::time::Instant;
 
 // pointer, like a Mac trackpad (Bryson 2026-12-18: 3x-9x was "a bit fast"): slow moves about 1:1 for precise
-// aiming, ramping smoothly to 4x on quick flicks to cross the 2560-wide monitor; 1.25x base under Plasma at 4K
-// (Bryson 2026-12-20: "the trackpad isn't sensitive enough like a normal trackpad", then at 1.5x "a bit fast")
-const POINTER_SPEED: f64 = 1.25;
+// aiming, ramping smoothly to 4x on quick flicks to cross the 2560-wide monitor; back to 1x base: 1.25x and 1.5x
+// were "a bit fast" (Bryson 2026-12-20)
+const POINTER_SPEED: f64 = 1.0;
 const ACCEL_PX: f64 = 8.0;
-const ACCEL_MAX: f64 = 4.0;
+const ACCEL_MAX: f64 = 3.0;
 const TAP_MS: u128 = 220;
 /// tap, then touch again within this and move: drag (the left button held until the finger lifts), as on a Mac
 const DRAG_GAP_MS: u128 = 350;
 const MOVE_PX: f64 = 10.0;
 /// press, hold still this long, then move: drag (the left button held until the finger lifts). Bryson 2026-12-20:
 /// "I still don't seem to be able to click and drag the windows around" (tap-then-drag was not natural to him)
-const HOLD_DRAG_MS: u128 = 350;
+const HOLD_DRAG_MS: u128 = 200;
 
 struct Touch {
     hit: Hit,
@@ -155,7 +155,13 @@ pub fn build(app: &gtk::Application, opts: Rc<Options>) {
         glib::ControlFlow::from(s.borrow().started.is_none_or(|t| t.elapsed().as_secs_f64() < SPLASH_S + SPLASH_FADE_S + 0.3))
     });
     if crate::scene::trackpad_role() {
-        crate::padtouch::attach(&st, &area, &win);
+        // a real touchpad for the desktop (HINGEBOARD_TRACKPAD=classic: Hingeboard moves the pointer itself)
+        let touch = std::env::var("HINGEBOARD_TOUCH").unwrap_or_default();
+        let classic = std::env::var("HINGEBOARD_TRACKPAD").is_ok_and(|v| v == "classic");
+        let rot = st.borrow().rotate;
+        if classic || touch.is_empty() || !crate::vtouchpad::start(&touch, rot) {
+            crate::padtouch::attach(&st, &area, &win);
+        }
     }
     win.present();
 }
@@ -306,6 +312,7 @@ pub(crate) fn update(st: &Rc<RefCell<State>>, id: usize, x: f64, y: f64) {
     if held && fingers == 1 && s.dragging.is_none() {
         s.dev.button(evdev::Key::BTN_LEFT, true);
         s.dragging = Some(id);
+        eprintln!("hingeboard: hold-drag start");
     }
     if fingers >= 2 {
         s.scroll_acc.0 += dx;
