@@ -14,14 +14,18 @@ use std::rc::Rc;
 use std::time::Instant;
 
 // pointer, like a Mac trackpad (Bryson 2026-12-18: 3x-9x was "a bit fast"): slow moves about 1:1 for precise
-// aiming, ramping smoothly to 4x on quick flicks to cross the 2560-wide monitor
-const POINTER_SPEED: f64 = 1.0;
+// aiming, ramping smoothly to 4x on quick flicks to cross the 2560-wide monitor; 1.5x base under Plasma at 4K
+// (Bryson 2026-12-20: "the trackpad isn't sensitive enough like a normal trackpad")
+const POINTER_SPEED: f64 = 1.5;
 const ACCEL_PX: f64 = 8.0;
-const ACCEL_MAX: f64 = 3.0;
+const ACCEL_MAX: f64 = 4.0;
 const TAP_MS: u128 = 220;
 /// tap, then touch again within this and move: drag (the left button held until the finger lifts), as on a Mac
 const DRAG_GAP_MS: u128 = 350;
 const MOVE_PX: f64 = 10.0;
+/// press, hold still this long, then move: drag (the left button held until the finger lifts). Bryson 2026-12-20:
+/// "I still don't seem to be able to click and drag the windows around" (tap-then-drag was not natural to him)
+const HOLD_DRAG_MS: u128 = 350;
 
 struct Touch {
     hit: Hit,
@@ -285,9 +289,11 @@ pub(crate) fn update(st: &Rc<RefCell<State>>, id: usize, x: f64, y: f64) {
     let Some(t) = s.touches.get_mut(&id) else { return };
     let (dx, dy) = (x - t.last.0, y - t.last.1);
     t.last = (x, y);
+    let was_moved = t.moved;
     if ((x - t.start.0).powi(2) + (y - t.start.1).powi(2)).sqrt() > MOVE_PX {
         t.moved = true;
     }
+    let held = !was_moved && t.moved && t.t0.elapsed().as_millis() >= HOLD_DRAG_MS;
     if let Hit::Stick(side) = t.hit {
         let r = s_radius(t);
         let (vx, vy) = ((x - t.start.0) / r, (y - t.start.1) / r);
@@ -296,6 +302,10 @@ pub(crate) fn update(st: &Rc<RefCell<State>>, id: usize, x: f64, y: f64) {
     }
     if t.hit != Hit::Trackpad {
         return;
+    }
+    if held && fingers == 1 && s.dragging.is_none() {
+        s.dev.button(evdev::Key::BTN_LEFT, true);
+        s.dragging = Some(id);
     }
     if fingers >= 2 {
         s.scroll_acc.0 += dx;
