@@ -1,0 +1,36 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Hingeboard under KDE Plasma Desktop with a monitor (Surface Duo 2, 2026-12-20): the desktop lives on the monitor,
+# the phone's panels are the keyboard and the trackpad. Run as the session user inside Plasma (duo2-plasma-session
+# starts it). Plasma's KWin has no wlr output management, so the screens are placed with kscreen-doctor.
+#   hingeboard-plasma [start|stop]
+# Layout as in hingeboard-session: ~/.config/hingeboard/layout = "<left|right> <0|1>" (which panel is the keyboard,
+# and flipped or not); screen A = DSI-1 (touch "...Left"), screen B = DSI-2 (touch "...Right").
+A=DSI-1 B=DSI-2 TA="Surface Duo 2 Touchscreen Left" TB="Surface Duo 2 Touchscreen Right"
+LAYOUT=$HOME/.config/hingeboard/layout
+log() { echo "$(date +%T) hingeboard-plasma: $*"; }
+monitor() { for s in /sys/class/drm/card*-DP-*/status /sys/class/drm/card*-HDMI-*/status; do
+	[ "$(cat "$s" 2> /dev/null)" = connected ] && { basename "$(dirname "$s")" | sed 's/^card[0-9]*-//'; return 0; }; done; return 1; }
+dev_of() { awk -v n="N: Name=\"$1\"" '$0 == n { f = 1 } f && /^H:/ { match($0, /event[0-9]+/);
+	print "/dev/input/" substr($0, RSTART, RLENGTH); exit }' /proc/bus/input/devices; }
+stop() { pkill -u "$(id -u)" -x hingeboard; }
+
+case "${1:-start}" in
+stop) stop; exit 0 ;;
+esac
+M=$(monitor) || { log "no monitor: nothing to do"; exit 0; }
+SIDE=; FLIP=; [ -f "$LAYOUT" ] && read -r SIDE FLIP < "$LAYOUT"
+[ "$SIDE" = right ] || SIDE=left; [ "$FLIP" = 1 ] || FLIP=0
+KB_ROT=90; [ "$FLIP" = 1 ] && KB_ROT=270
+if [ "$SIDE" = left ]; then KB=$A KBT=$TA PAD=$B PADT=$TB; else KB=$B KBT=$TB PAD=$A PADT=$TA; fi
+# the monitor holds the desktop (main screen, top left); the panels sit far to the right of it so the pointer can
+# never wander onto them, both the way up the phone is made (Hingeboard draws its own rotation)
+kscreen-doctor output."$M".priority.1 output."$M".position.0,0 \
+	output.$A.rotation.none output.$A.position.6000,0 output.$B.rotation.none output.$B.position.7000,0 > /dev/null 2>&1 \
+	|| log "kscreen-doctor failed (layout left as it was)"
+stop; sleep 0.5
+log "monitor $M; keyboard on $KB ($KBT), trackpad on $PAD ($PADT), rotation $KB_ROT"
+HINGEBOARD_SESSION=desktop HINGEBOARD_ROLE=trackpad HINGEBOARD_TOUCH="$PADT" HINGEBOARD_OUTPUT=$PAD \
+	HINGEBOARD_ROTATE=$KB_ROT HINGEBOARD_FLIP=$((1 - FLIP)) setsid hingeboard --trackpad > /tmp/hingeboard-trackpad.log 2>&1 < /dev/null &
+HINGEBOARD_SESSION=desktop HINGEBOARD_OUTPUT=$KB HINGEBOARD_OTHER=$PAD HINGEBOARD_ROTATE=$KB_ROT HINGEBOARD_FLIP=$FLIP \
+	HINGEBOARD_OTHER_TOUCH="$(dev_of "$PADT")" HINGEBOARD_RAW_TOUCH="$KBT" setsid hingeboard > /tmp/hingeboard.log 2>&1 < /dev/null &
