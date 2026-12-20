@@ -1,0 +1,21 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Put the pointer at a point of the whole screen layout (0..1 of its bounding box), through a short-lived virtual
+absolute pointer (KWin maps an absolute device over all screens). Used by hingeboard-plasma: when the phone's panels
+are moved away from the monitor, a pointer left on a panel cannot cross the gap back (2026-12-20, "Mouse is on the
+wrong screen").   usage: hingeboard-warp X Y   (e.g. 0.25 0.5)"""
+import sys
+import time
+from evdev import AbsInfo, UInput, ecodes as e
+
+x, y = (float(a) for a in sys.argv[1:3])
+size = 65535
+caps = {e.EV_ABS: [(e.ABS_X, AbsInfo(0, 0, size, 0, 0, 0)), (e.ABS_Y, AbsInfo(0, 0, size, 0, 0, 0))],
+        e.EV_KEY: [e.BTN_LEFT]}
+with UInput(caps, name="hingeboard warp pointer", input_props=[e.INPUT_PROP_POINTER]) as ui:
+    time.sleep(0.8)                       # let the compositor take the new device
+    for _ in range(3):
+        ui.write(e.EV_ABS, e.ABS_X, int(x * size))
+        ui.write(e.EV_ABS, e.ABS_Y, int(y * size))
+        ui.syn()
+        time.sleep(0.1)

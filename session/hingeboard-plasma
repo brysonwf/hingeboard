@@ -34,6 +34,13 @@ kscreen-doctor output."$M".priority.1 output."$M".position.0,0 \
 	output.$A.rotation.none output.$A.position.6000,0 output.$B.rotation.none output.$B.position.7000,0 > /dev/null 2>&1 \
 	|| log "kscreen-doctor failed (layout left as it was)"
 stop; sleep 0.5
+# the pointer onto the middle of the monitor: left on a panel it cannot cross the gap back (the layout's bounding box
+# runs from the monitor at x=0 to the last panel's right edge at 7508)
+W=$(kscreen-doctor -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | awk -v m="$M" '$0 ~ "^Output: .* "m"$" {f = 1}
+	f && /Geometry/ {split($3, s, "x"); print s[1], s[2]; exit}')
+set -- $W; MW=${1:-3840}; MH=${2:-2160}
+hingeboard-warp "$(awk -v w="$MW" 'BEGIN { printf "%.4f", (w / 2) / 7508 }')" "$(awk -v h="$MH" 'BEGIN { printf "%.4f", 0.5 }')" \
+	2> /dev/null || log "pointer warp failed"
 log "monitor $M; keyboard on $KB ($KBT), trackpad on $PAD ($PADT), rotation $KB_ROT"
 HINGEBOARD_SESSION=desktop HINGEBOARD_ROLE=trackpad HINGEBOARD_TOUCH="$PADT" HINGEBOARD_OUTPUT=$PAD \
 	HINGEBOARD_ROTATE=$KB_ROT HINGEBOARD_FLIP=$((1 - FLIP)) setsid hingeboard --trackpad > /tmp/hingeboard-trackpad.log 2>&1 < /dev/null &
