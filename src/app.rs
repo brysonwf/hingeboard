@@ -14,9 +14,9 @@ use std::rc::Rc;
 use std::time::Instant;
 
 // pointer, like a Mac trackpad (Bryson 2026-12-18: 3x-9x was "a bit fast"): slow moves about 1:1 for precise
-// aiming, ramping smoothly to 4x on quick flicks to cross the 2560-wide monitor; 1.5x base under Plasma at 4K
-// (Bryson 2026-12-20: "the trackpad isn't sensitive enough like a normal trackpad")
-const POINTER_SPEED: f64 = 1.5;
+// aiming, ramping smoothly to 4x on quick flicks to cross the 2560-wide monitor; 1.25x base under Plasma at 4K
+// (Bryson 2026-12-20: "the trackpad isn't sensitive enough like a normal trackpad", then at 1.5x "a bit fast")
+const POINTER_SPEED: f64 = 1.25;
 const ACCEL_PX: f64 = 8.0;
 const ACCEL_MAX: f64 = 4.0;
 const TAP_MS: u128 = 220;
