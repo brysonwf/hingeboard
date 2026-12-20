@@ -110,6 +110,13 @@ desktop|phone)
 	W=$(ls /sys/class/ieee80211/*/device/net 2>/dev/null | head -1)
 	[ -n "$W" ] && /usr/sbin/iw dev "$W" set power_save off 2> /dev/null
 	if [ -n "$DUO2" ]; then                                    # Surface Duo 2, OpenDuo: two system services
+		# KDE Plasma as the system's interface (duo2-plasma@, brysonslife duo2-drivers/plasma, 2026-12-20): a monitor
+		# gets Plasma Desktop, the phone alone Plasma Mobile; otherwise Hingeboard's labwc desktop and OpenDuo's duo-wc
+		if systemctl is-enabled --quiet duo2-plasma@mobile.service 2> /dev/null; then
+			if [ "$1" = desktop ]; then systemctl start --no-block duo2-plasma@desktop.service
+			else systemctl start --no-block duo2-plasma@mobile.service; fi
+			exit 0
+		fi
 		if [ "$1" = desktop ]; then systemctl start --no-block hingeboard-desktop.service; else systemctl start --no-block duo-wc.service; fi
 		exit 0
 	fi
