@@ -7,6 +7,11 @@
 # Layout as in hingeboard-session: ~/.config/hingeboard/layout = "<left|right> <0|1>" (which panel is the keyboard,
 # and flipped or not); screen A = DSI-1 (touch "...Left"), screen B = DSI-2 (touch "...Right").
 A=DSI-1 B=DSI-2 TA="Surface Duo 2 Touchscreen Left" TB="Surface Duo 2 Touchscreen Right"
+# started from the session script before Plasma has exported its Wayland socket and bus: find them ourselves, and
+# wait for the compositor (12-20: started 25 s after Plasma, the keyboard and trackpad exited at once, no log)
+export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+export WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-wayland-0} DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}
+n=0; while [ ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] && [ $n -lt 60 ]; do n=$((n + 1)); sleep 1; done
 LAYOUT=$HOME/.config/hingeboard/layout
 log() { echo "$(date +%T) hingeboard-plasma: $*"; }
 monitor() { for s in /sys/class/drm/card*-DP-*/status /sys/class/drm/card*-HDMI-*/status; do
