@@ -77,8 +77,30 @@ fn preload_layer_shell() {
     }
 }
 
+/// `--hardware-trackpad`: the panel's touchscreen (--touch NAME) as a trackpad, without a window.
+fn hardware_trackpad(args: &[String]) -> glib::ExitCode {
+    let touch = arg(args, "--touch").or_else(|| std::env::var("HINGEBOARD_TOUCH").ok()).unwrap_or_default();
+    let rot = arg(args, "--rotate").or_else(|| std::env::var("HINGEBOARD_ROTATE").ok());
+    let rot = rot.and_then(|r| r.parse().ok()).unwrap_or(90);
+    let done = match input::Devices::new([evdev::Key::KEY_LEFTCTRL]) {
+        Ok(dev) => trackpad::hardware(dev, &touch, rot),
+        Err(e) => {
+            eprintln!("hingeboard: cannot create the virtual mouse (/dev/uinput): {e}");
+            false
+        }
+    };
+    if done {
+        return glib::ExitCode::SUCCESS;
+    }
+    eprintln!("hingeboard: no trackpad on touchscreen {touch:?} (--touch NAME, as in /proc/bus/input/devices)");
+    glib::ExitCode::FAILURE
+}
+
 fn main() -> glib::ExitCode {
     let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--hardware-trackpad") {
+        return hardware_trackpad(&args);
+    }
     if !args.iter().any(|a| a == "--render") {
         preload_layer_shell();
     }

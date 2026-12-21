@@ -25,6 +25,13 @@ Built natively on the Surface Duo 2 (OpenDuo, Debian 13, rustc 1.85: `cargo buil
   three-finger drag. ~/.config/hingeboard/trackpad.conf: `speed = 1.0` (0.3-3), `natural = on`, `three_finger_drag =
   off`. Not possible from a virtual mouse: smooth pinch and three-finger swipes (those need the compositor's pointer
   gestures); pinch zooms in Ctrl + wheel steps. Still to do: Bryson's fingers on it at the LG.
+- **Hardware trackpad (12-21, "stop giving the os the screen and hardware convert it to a trackpad")**:
+  `hingeboard --hardware-trackpad --touch NAME` takes the touchscreen from the kernel, draws nothing and needs no compositor
+  or layer shell (so it runs on OpenDuo); `session/hingeboard-trackpad PANEL NAME` (root) also darkens the panel. Five
+  fingers held for a second give the screen back. Checked on a Duo 2: right panel dark, its touchscreen exclusively
+  Hingeboard's, back on after the stop; gestures through a fake touchscreen. Not yet: real fingers on the dark panel.
+- Speeds use the kernel's frame times on a thread of their own; taps hold the button 0.18 s so a tap-drag is one press
+  (`tap_drag = off` in trackpad.conf: instant clicks, no tap-drag).
 - Works on the Duo: the three input devices (Hingeboard, Hingeboard trackpad, Hingeboard gamepad), the layer surface on
   DSI-1, rotated for laptop posture (`--rotate 90`), over the whole panel (exclusive zone -1).
 - **OpenDuo gives the layer shell only to trusted clients** (duo-wc's trust factory: the session's shell, lock and

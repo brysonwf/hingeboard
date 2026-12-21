@@ -1,0 +1,26 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# A phone panel as a hardware trackpad: dark, its touchscreen Hingeboard's alone, no window (root).
+#   hingeboard-trackpad PANEL "TOUCHSCREEN" [ROTATE]     e.g. hingeboard-trackpad DSI-2 "Surface Duo 2 Touchscreen Right" 90
+# Ends, and gives the screen back, when five fingers are held for a second (or the process is stopped).
+P=${1:?panel} T=${2:?touchscreen name} ROT=${3:-90}
+# the panel's light: the compositor's own switch where it has one (OpenDuo), else the panel's backlight
+ADMIN=/run/duo-wc/admin.sock
+BL=${HINGEBOARD_BACKLIGHT:-}
+light() {
+	if [ -S "$ADMIN" ]; then
+		DUO_WC_SOCKET=$ADMIN duoctl set_power "$P" "$1" > /dev/null
+	elif [ -w "$BL/brightness" ]; then
+		if [ "$1" = off ]; then WAS=$(cat "$BL/brightness"); echo 0 > "$BL/brightness"
+		else echo "${WAS:-$(cat "$BL/max_brightness")}" > "$BL/brightness"; fi
+	fi
+}
+HB=${HINGEBOARD_BIN:-/usr/local/bin/hingeboard}
+"$HB" --hardware-trackpad --touch "$T" --rotate "$ROT" &
+HP=$!
+trap 'kill $HP 2> /dev/null' INT TERM
+sleep 0.5
+kill -0 $HP 2> /dev/null || { wait $HP; exit 1; }   # not grabbed: leave the screen as it is
+light off
+wait $HP; wait $HP 2> /dev/null
+light on
