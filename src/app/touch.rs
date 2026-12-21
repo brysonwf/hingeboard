@@ -3,7 +3,14 @@
 //! update / end.
 use super::*;
 
-pub(crate) fn begin(st: &Rc<RefCell<State>>, area: &gtk::DrawingArea, win: &gtk::ApplicationWindow, id: usize, x: f64, y: f64) {
+pub(crate) fn begin(
+    st: &Rc<RefCell<State>>,
+    area: &gtk::DrawingArea,
+    win: &gtk::ApplicationWindow,
+    id: usize,
+    x: f64,
+    y: f64,
+) {
     let mut s = st.borrow_mut();
     if s.started.is_some_and(|t| t.elapsed().as_secs_f64() < SPLASH_S + SPLASH_FADE_S) {
         // a tap on the splash only takes it away (Bryson: "if they tap it goes away faster")
@@ -15,7 +22,7 @@ pub(crate) fn begin(st: &Rc<RefCell<State>>, area: &gtk::DrawingArea, win: &gtk:
     let (w, h) = if s.rotate == 90 || s.rotate == 270 { (ah, aw) } else { (aw, ah) };
     let hit = Scene::new(w, h, s.pad_mode, s.px_per_mm).hit(x, y);
     if hit == Hit::Trackpad && s.trackpad_fingers() == 0 {
-        s.two_tap = false;                      // a new gesture
+        s.two_tap = false; // a new gesture
     }
     if hit == Hit::Trackpad && s.last_tap.take().is_some_and(|t| t.elapsed().as_millis() < DRAG_GAP_MS) {
         s.dev.button(evdev::Key::BTN_LEFT, true);

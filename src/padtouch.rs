@@ -1,8 +1,8 @@
 //! The trackpad panel's touchscreen, read straight from the kernel and grabbed (monitor mode only). Through the
 //! compositor every touch moved the pointer onto the panel and hid it (labwc warps the cursor to a touch), so the
 //! pointer never stayed on the monitor; grabbed, only Hingeboard sees these fingers.
-use evdev::{AbsoluteAxisType as A, Device, InputEventKind as K};
 use crate::app::State;
+use evdev::{AbsoluteAxisType as A, Device, InputEventKind as K};
 use gtk::glib;
 use gtk::prelude::*;
 use std::cell::RefCell;
@@ -38,7 +38,8 @@ pub fn open(name: &str) -> Option<Receiver<Finger>> {
 
 /// Multitouch protocol B: slots, a tracking id per finger (-1 = lifted), positions; sent at each SYN_REPORT.
 fn read(mut dev: Device, sx: (f64, f64), sy: (f64, f64), tx: Sender<Finger>) {
-    let (mut pos, mut down, mut was, mut moved) = ([(0.0f64, 0.0f64); SLOTS], [false; SLOTS], [false; SLOTS], [false; SLOTS]);
+    let (mut pos, mut down, mut was, mut moved) =
+        ([(0.0f64, 0.0f64); SLOTS], [false; SLOTS], [false; SLOTS], [false; SLOTS]);
     let mut slot = 0usize;
     loop {
         let Ok(events) = dev.fetch_events() else { return };
@@ -83,8 +84,14 @@ pub fn attach(st: &Rc<RefCell<State>>, area: &gtk::DrawingArea, win: &gtk::Appli
         while let Ok(f) = rx.try_recv() {
             dirty = true;
             match f {
-                Finger::Down(i, x, y) => { let (x, y) = at(x, y); crate::app::begin(&st, &area, &win, ID + i, x, y) }
-                Finger::Move(i, x, y) => { let (x, y) = at(x, y); crate::app::update(&st, ID + i, x, y) }
+                Finger::Down(i, x, y) => {
+                    let (x, y) = at(x, y);
+                    crate::app::begin(&st, &area, &win, ID + i, x, y)
+                }
+                Finger::Move(i, x, y) => {
+                    let (x, y) = at(x, y);
+                    crate::app::update(&st, ID + i, x, y)
+                }
                 Finger::Up(i) => crate::app::end(&st, ID + i),
             }
         }

@@ -88,8 +88,8 @@ fn place(win: &gtk::ApplicationWindow, opts: &Options) -> Option<f64> {
     win.init_layer_shell();
     win.set_layer(Layer::Overlay);
     win.set_namespace(Some("hingeboard"));
-    win.set_keyboard_mode(KeyboardMode::None);                 // never steal focus: keys go to the app in front
-    win.set_exclusive_zone(-1);                                // the whole panel, over the status bar too
+    win.set_keyboard_mode(KeyboardMode::None); // never steal focus: keys go to the app in front
+    win.set_exclusive_zone(-1); // the whole panel, over the status bar too
     for e in [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right] {
         win.set_anchor(e, true);
     }
@@ -122,11 +122,24 @@ pub fn build(app: &gtk::Application, opts: Rc<Options>) {
             return;
         }
     };
-    let st = Rc::new(RefCell::new(State { dev, keys: KeyState::default(), pad_mode: false, touches: HashMap::new(),
-                                          repeat: None, scroll_acc: (0.0, 0.0), move_acc: (0.0, 0.0), two_tap: false, last_tap: None, dragging: None, started: None,
-                                          rotate: opts.rotate, px_per_mm: 6.4,
-                                          dictate: Default::default() }));
-    let lock = Rc::new(RefCell::new((crate::openduo::RotationLock::take(), crate::openduo::Desktop::open(&opts.output))));
+    let st = Rc::new(RefCell::new(State {
+        dev,
+        keys: KeyState::default(),
+        pad_mode: false,
+        touches: HashMap::new(),
+        repeat: None,
+        scroll_acc: (0.0, 0.0),
+        move_acc: (0.0, 0.0),
+        two_tap: false,
+        last_tap: None,
+        dragging: None,
+        started: None,
+        rotate: opts.rotate,
+        px_per_mm: 6.4,
+        dictate: Default::default(),
+    }));
+    let lock =
+        Rc::new(RefCell::new((crate::openduo::RotationLock::take(), crate::openduo::Desktop::open(&opts.output))));
     let win = gtk::ApplicationWindow::new(app);
     win.set_title(Some("Hingeboard"));
     if let Some(p) = place(&win, &opts) {
@@ -146,15 +159,39 @@ pub fn build(app: &gtk::Application, opts: Rc<Options>) {
     area.add_controller(legacy);
     win.set_child(Some(&area));
     let l = lock.clone();
-    win.connect_close_request(move |_| { { let mut g = l.borrow_mut(); g.1.close(); g.0.release(); } crate::openduo::back_to_phone(); glib::Propagation::Proceed });
+    win.connect_close_request(move |_| {
+        {
+            let mut g = l.borrow_mut();
+            g.1.close();
+            g.0.release();
+        }
+        crate::openduo::back_to_phone();
+        glib::Propagation::Proceed
+    });
     let l = lock.clone();
-    glib::unix_signal_add_local(15, move || { { let mut g = l.borrow_mut(); g.1.close(); g.0.release(); } std::process::exit(0) });
+    glib::unix_signal_add_local(15, move || {
+        {
+            let mut g = l.borrow_mut();
+            g.1.close();
+            g.0.release();
+        }
+        std::process::exit(0)
+    });
     let l = lock;
-    glib::unix_signal_add_local(2, move || { { let mut g = l.borrow_mut(); g.1.close(); g.0.release(); } std::process::exit(0) });
+    glib::unix_signal_add_local(2, move || {
+        {
+            let mut g = l.borrow_mut();
+            g.1.close();
+            g.0.release();
+        }
+        std::process::exit(0)
+    });
     let (s, a) = (st.clone(), area.clone());
     glib::timeout_add_local(std::time::Duration::from_millis(50), move || {
         a.queue_draw();
-        glib::ControlFlow::from(s.borrow().started.is_none_or(|t| t.elapsed().as_secs_f64() < SPLASH_S + SPLASH_FADE_S + 0.3))
+        glib::ControlFlow::from(
+            s.borrow().started.is_none_or(|t| t.elapsed().as_secs_f64() < SPLASH_S + SPLASH_FADE_S + 0.3),
+        )
     });
     if crate::scene::trackpad_role() {
         // a real touchpad for the desktop (HINGEBOARD_TRACKPAD=classic: Hingeboard moves the pointer itself)
@@ -171,8 +208,16 @@ pub fn build(app: &gtk::Application, opts: Rc<Options>) {
 /// The panel as drawn: rotated for laptop posture (the hinge at the top). Returns the drawing size.
 fn rotate(cr: &gtk::cairo::Context, deg: i32, w: f64, h: f64) -> (f64, f64) {
     match deg {
-        90 => { cr.translate(w, 0.0); cr.rotate(std::f64::consts::FRAC_PI_2); (h, w) }
-        270 => { cr.translate(0.0, h); cr.rotate(-std::f64::consts::FRAC_PI_2); (h, w) }
+        90 => {
+            cr.translate(w, 0.0);
+            cr.rotate(std::f64::consts::FRAC_PI_2);
+            (h, w)
+        }
+        270 => {
+            cr.translate(0.0, h);
+            cr.rotate(-std::f64::consts::FRAC_PI_2);
+            (h, w)
+        }
         _ => (w, h),
     }
 }
@@ -193,7 +238,7 @@ fn paint(st: &State, cr: &gtk::cairo::Context, w: f64, h: f64) {
     let sc = Scene::new(w, h, st.pad_mode, st.px_per_mm);
     let mut pressed = st.pressed();
     if st.dictate.recording() {
-        pressed.push(Hit::Bar(Bar::Mic));       // lit while it listens
+        pressed.push(Hit::Bar(Bar::Mic)); // lit while it listens
     }
     if sc.pad_area.is_some() {
         // the trackpad draws nothing: the whole panel tracks (two fingers: scroll; two-finger tap: right click)
@@ -215,8 +260,12 @@ fn seq_id(ev: &gdk::Event) -> usize {
     glib::translate::ToGlibPtr::<*mut gdk::ffi::GdkEventSequence>::to_glib_none(&s).0 as usize
 }
 
-fn on_event(st: &Rc<RefCell<State>>, area: &gtk::DrawingArea, win: &gtk::ApplicationWindow,
-            ev: &gdk::Event) -> glib::Propagation {
+fn on_event(
+    st: &Rc<RefCell<State>>,
+    area: &gtk::DrawingArea,
+    win: &gtk::ApplicationWindow,
+    ev: &gdk::Event,
+) -> glib::Propagation {
     let Some((px, py)) = ev.position() else { return glib::Propagation::Proceed };
     let rot = st.borrow().rotate;
     let (x, y) = unrotate(rot, area.width() as f64, area.height() as f64, px, py);

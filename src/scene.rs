@@ -4,9 +4,9 @@
 use crate::layout::ROWS;
 use evdev::Key;
 
-pub const TOP_PAD: f64 = 0.14;                 // "squeeze the keyboard a bit more from the top"
-pub const FINGER_MM: f64 = 11.0;               // a direction / face button's diameter
-pub const STICK_R: f64 = 0.17;                 // a thumbstick's travel, a fraction of the pad area's height
+pub const TOP_PAD: f64 = 0.14; // "squeeze the keyboard a bit more from the top"
+pub const FINGER_MM: f64 = 11.0; // a direction / face button's diameter
+pub const STICK_R: f64 = 0.17; // a thumbstick's travel, a fraction of the pad area's height
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rect {
@@ -38,7 +38,7 @@ pub enum Bar {
 /// upside down), and screens (mirror <-> TV only) while an external display is connected; Exit always last.
 pub fn bar_items() -> Vec<Bar> {
     if trackpad_role() {
-        return vec![];      // the whole panel tracks; right click pops up beside the finger (app.rs)
+        return vec![]; // the whole panel tracks; right click pops up beside the finger (app.rs)
     }
     // the keyboard keeps its click buttons; only the trackpad panel has none (Bryson 2026-12-18)
     let mut v = vec![Bar::LeftClick, Bar::RightClick, Bar::Mic, Bar::Toggle];
@@ -114,14 +114,36 @@ impl Scene {
         // dead strip move there, next to the hinge (Bryson 2026-12-18: "the button should be near the hinge").
         let mut sc = if flipped() && !pad_mode {
             let gap = inner * 0.02;
-            Scene { w, h, pad_mode, top, bar_h, keys_y: gap, keys_end: h - top - bar_h - gap,
-                    bar_y: h - top * 0.5 - bar_h + 3.0, px_per_mm, bar, pad_area: None }
+            Scene {
+                w,
+                h,
+                pad_mode,
+                top,
+                bar_h,
+                keys_y: gap,
+                keys_end: h - top - bar_h - gap,
+                bar_y: h - top * 0.5 - bar_h + 3.0,
+                px_per_mm,
+                bar,
+                pad_area: None,
+            }
         } else {
-            Scene { w, h, pad_mode, top, bar_h, keys_y: top + bar_h + inner * 0.02, keys_end: h, bar_y: top * 0.5 + 3.0,
-                    px_per_mm, bar, pad_area: None }
+            Scene {
+                w,
+                h,
+                pad_mode,
+                top,
+                bar_h,
+                keys_y: top + bar_h + inner * 0.02,
+                keys_end: h,
+                bar_y: top * 0.5 + 3.0,
+                px_per_mm,
+                bar,
+                pad_area: None,
+            }
         };
         if trackpad_role() && !pad_mode {
-            sc.pad_area = Some(Rect { x: 0.0, y: 0.0, w, h });   // all of it (Bryson: no buttons, no outline)
+            sc.pad_area = Some(Rect { x: 0.0, y: 0.0, w, h }); // all of it (Bryson: no buttons, no outline)
         }
         sc
     }
@@ -161,21 +183,49 @@ impl Scene {
         let (dcx, fcx, fcy) = (0.20 * self.w, 0.80 * self.w, self.top + 0.36 * ph);
         let mut v = Vec::new();
         let mut add = |ctl, label, cx, cy, r, square| v.push(PadItem { ctl, label, cx, cy, r, square });
-        for (k, l, hx, hy) in [(Key::KEY_UP, "\u{25b2}", 0.0, -1.0), (Key::KEY_DOWN, "\u{25bc}", 0.0, 1.0),
-                               (Key::KEY_LEFT, "\u{25c0}", -1.0, 0.0), (Key::KEY_RIGHT, "\u{25b6}", 1.0, 0.0)] {
+        for (k, l, hx, hy) in [
+            (Key::KEY_UP, "\u{25b2}", 0.0, -1.0),
+            (Key::KEY_DOWN, "\u{25bc}", 0.0, 1.0),
+            (Key::KEY_LEFT, "\u{25c0}", -1.0, 0.0),
+            (Key::KEY_RIGHT, "\u{25b6}", 1.0, 0.0),
+        ] {
             add(Hit::Pad(PadCtl::Arrow(k)), l, dcx + hx * arm, fcy + hy * arm, rb, false);
         }
-        for (k, l, ox, oy) in [(Key::BTN_NORTH, "Y", 0.0, -1.0), (Key::BTN_SOUTH, "A", 0.0, 1.0),
-                               (Key::BTN_WEST, "X", -1.0, 0.0), (Key::BTN_EAST, "B", 1.0, 0.0)] {
+        for (k, l, ox, oy) in [
+            (Key::BTN_NORTH, "Y", 0.0, -1.0),
+            (Key::BTN_SOUTH, "A", 0.0, 1.0),
+            (Key::BTN_WEST, "X", -1.0, 0.0),
+            (Key::BTN_EAST, "B", 1.0, 0.0),
+        ] {
             add(Hit::Pad(PadCtl::Button(k)), l, fcx + ox * arm, fcy + oy * arm, rb, false);
         }
         let lr = 0.055 * self.w.min(ph);
-        add(Hit::Pad(PadCtl::Button(Key::BTN_TL)), "L", 0.05 * self.w + lr * 0.4, self.top + 0.08 * ph + lr * 0.4, lr, false);
-        add(Hit::Pad(PadCtl::Button(Key::BTN_TR)), "R", 0.95 * self.w - lr * 0.4, self.top + 0.08 * ph + lr * 0.4, lr, false);
+        add(
+            Hit::Pad(PadCtl::Button(Key::BTN_TL)),
+            "L",
+            0.05 * self.w + lr * 0.4,
+            self.top + 0.08 * ph + lr * 0.4,
+            lr,
+            false,
+        );
+        add(
+            Hit::Pad(PadCtl::Button(Key::BTN_TR)),
+            "R",
+            0.95 * self.w - lr * 0.4,
+            self.top + 0.08 * ph + lr * 0.4,
+            lr,
+            false,
+        );
         // the middle column: back to the keyboard, Select, Start
         let bs = self.mm(FINGER_MM) * 0.7;
-        for (i, (ctl, l)) in [(Hit::Bar(Bar::Toggle), "keys"), (Hit::Pad(PadCtl::Button(Key::BTN_SELECT)), "select"),
-                              (Hit::Pad(PadCtl::Button(Key::BTN_START)), "start")].into_iter().enumerate() {
+        for (i, (ctl, l)) in [
+            (Hit::Bar(Bar::Toggle), "keys"),
+            (Hit::Pad(PadCtl::Button(Key::BTN_SELECT)), "select"),
+            (Hit::Pad(PadCtl::Button(Key::BTN_START)), "start"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
             add(ctl, l, self.w / 2.0, self.top + 0.02 * ph + bs / 2.0 + i as f64 * bs * 1.45, bs / 2.0, true);
         }
         v
@@ -184,8 +234,11 @@ impl Scene {
     pub fn hit(&self, x: f64, y: f64) -> Hit {
         if self.pad_mode {
             for it in self.pad_items() {
-                let inside = if it.square { (x - it.cx).abs() <= it.r && (y - it.cy).abs() <= it.r }
-                             else { (x - it.cx).hypot(y - it.cy) <= it.r * 1.15 };
+                let inside = if it.square {
+                    (x - it.cx).abs() <= it.r && (y - it.cy).abs() <= it.r
+                } else {
+                    (x - it.cx).hypot(y - it.cy) <= it.r * 1.15
+                };
                 if inside {
                     return it.ctl;
                 }
@@ -209,6 +262,6 @@ impl Scene {
                 }
             }
         }
-        Hit::Nothing                            // the dead strip along the hinge
+        Hit::Nothing // the dead strip along the hinge
     }
 }

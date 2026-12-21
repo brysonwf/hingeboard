@@ -60,7 +60,7 @@ pub fn bar(cr: &Context, sc: &Scene, pressed: &[Hit]) {
             Bar::LeftClick => Icon::MouseLeft,
             Bar::RightClick => Icon::MouseRight,
             Bar::Mic => Icon::Mic,
-            Bar::Toggle => Icon::Pad,                // the mode a tap goes TO
+            Bar::Toggle => Icon::Pad, // the mode a tap goes TO
             Bar::Swap => Icon::Swap,
             Bar::Flip => Icon::Flip,
             Bar::Screens => Icon::Screens,
@@ -76,7 +76,13 @@ pub fn keyboard(cr: &Context, sc: &Scene, st: &KeyState, pressed: &[Hit]) {
             let c = sc.key_rect(row, col);
             let (x, y, w, h) = (c.x + GAP, c.y + GAP, c.w - 2.0 * GAP, c.h - 2.0 * GAP);
             let on = st.is_latched(def.code) || (def.code == Key::KEY_CAPSLOCK && st.caps);
-            let edge = if on { BLUE } else if is_letter(def) { EDGE } else { EDGE_DIM };
+            let edge = if on {
+                BLUE
+            } else if is_letter(def) {
+                EDGE
+            } else {
+                EDGE_DIM
+            };
             let r = 8.0f64.min(w / 4.0).min(h / 4.0);
             if pressed.contains(&Hit::Key(row, col)) {
                 rrect(cr, x + 0.75, y + 0.75, w - 1.5, h - 1.5, r);
@@ -104,7 +110,7 @@ fn pad_colour(label: &str) -> Option<(f64, f64, f64)> {
 
 /// sticks: each active thumbstick as (where the thumb landed, where it is now).
 pub fn gamepad(cr: &Context, sc: &Scene, pressed: &[Hit], sticks: &[Stick]) {
-    let zy = sc.stick_zone_y();                         // a dashed line where the two stick halves meet
+    let zy = sc.stick_zone_y(); // a dashed line where the two stick halves meet
     let _ = cr.save();
     rgb(cr, (0.30, 0.31, 0.36));
     cr.set_line_width(1.5);
@@ -121,7 +127,11 @@ pub fn gamepad(cr: &Context, sc: &Scene, pressed: &[Hit], sticks: &[Stick]) {
                 rgb(cr, PRESS_GREY);
                 let _ = cr.fill();
             }
-            let icon = match it.label { "keys" => Icon::Keys, "select" => Icon::Select, _ => Icon::Start };
+            let icon = match it.label {
+                "keys" => Icon::Keys,
+                "select" => Icon::Select,
+                _ => Icon::Start,
+            };
             icons::draw(cr, it.cx - it.r, it.cy - it.r, 2.0 * it.r, 2.0 * it.r, icon);
             continue;
         }

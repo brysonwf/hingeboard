@@ -56,8 +56,8 @@ pub fn draw(cr: &Context, x: f64, y: f64, w: f64, h: f64, what: Icon) {
         Icon::Swap => {
             // a keyboard (key dots) above a trackpad (blank), and an up/down arrow: the two panels trade jobs
             let q = s * 0.42;
-            rrect(cr, cx - q * 1.05, cy - q * 0.95, q * 1.25, q * 0.75, q * 0.12);       // the keyboard
-            rrect(cr, cx - q * 1.05, cy + q * 0.2, q * 1.25, q * 0.75, q * 0.12);        // the trackpad
+            rrect(cr, cx - q * 1.05, cy - q * 0.95, q * 1.25, q * 0.75, q * 0.12); // the keyboard
+            rrect(cr, cx - q * 1.05, cy + q * 0.2, q * 1.25, q * 0.75, q * 0.12); // the trackpad
             let _ = cr.stroke();
             for row in 0..2 {
                 for col in 0..4 {
@@ -166,8 +166,12 @@ fn keys(cr: &Context, cx: f64, cy: f64, s: f64) {
     let (kw, kh) = (bw / 10.5, bh / 5.5);
     for row in 0..3 {
         for col in 0..8 {
-            cr.rectangle(cx - bw / 2.0 + kw * (0.9 + col as f64 * 1.15), cy - bh / 2.0 + kh * (0.8 + row as f64 * 1.2),
-                         kw * 0.8, kh * 0.75);
+            cr.rectangle(
+                cx - bw / 2.0 + kw * (0.9 + col as f64 * 1.15),
+                cy - bh / 2.0 + kh * (0.8 + row as f64 * 1.2),
+                kw * 0.8,
+                kh * 0.75,
+            );
         }
     }
     cr.rectangle(cx - bw * 0.25, cy - bh / 2.0 + kh * 4.4, bw * 0.5, kh * 0.6);

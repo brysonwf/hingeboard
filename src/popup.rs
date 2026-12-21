@@ -6,7 +6,8 @@ use gtk::{gdk, glib};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 
 fn pid_file() -> std::path::PathBuf {
-    std::path::PathBuf::from(std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/tmp".into())).join("hingeboard-status.pid")
+    std::path::PathBuf::from(std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/tmp".into()))
+        .join("hingeboard-status.pid")
 }
 
 /// Closes an open popup instead of opening another; true if one was open.
@@ -59,7 +60,11 @@ fn build(app: &gtk::Application, what: &str) {
     }
     let css = gtk::CssProvider::new();
     css.load_from_string(CSS);
-    gtk::style_context_add_provider_for_display(&gdk::Display::default().unwrap(), &css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+    gtk::style_context_add_provider_for_display(
+        &gdk::Display::default().unwrap(),
+        &css,
+        gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+    );
     let card = gtk::Box::new(gtk::Orientation::Vertical, 4);
     card.add_css_class("hb-card");
     let title = gtk::Label::new(Some(if what == "wifi" { "Wi-Fi" } else { "Mobile network" }));
@@ -81,16 +86,25 @@ fn build(app: &gtk::Application, what: &str) {
     let keys = gtk::EventControllerKey::new();
     let w = win.clone();
     keys.connect_key_pressed(move |_, k, _, _| {
-        if k == gdk::Key::Escape { w.close(); }
+        if k == gdk::Key::Escape {
+            w.close();
+        }
         glib::Propagation::Proceed
     });
     win.add_controller(keys);
     // a click anywhere else takes the focus away: close then (as Windows' flyouts do)
     let w = win.clone();
     glib::timeout_add_local_once(std::time::Duration::from_millis(400), move || {
-        w.connect_is_active_notify(|w| if !w.is_active() { w.close() });
+        w.connect_is_active_notify(|w| {
+            if !w.is_active() {
+                w.close()
+            }
+        });
     });
-    win.connect_close_request(|_| { let _ = std::fs::remove_file(pid_file()); glib::Propagation::Proceed });
+    win.connect_close_request(|_| {
+        let _ = std::fs::remove_file(pid_file());
+        glib::Propagation::Proceed
+    });
     win.present();
 }
 
@@ -100,8 +114,10 @@ pub fn run(what: String) -> glib::ExitCode {
         return glib::ExitCode::SUCCESS;
     }
     let _ = std::fs::write(pid_file(), std::process::id().to_string());
-    let app = gtk::Application::builder().application_id("io.github.brysonwf.Hingeboard.Status")
-        .flags(gtk::gio::ApplicationFlags::NON_UNIQUE).build();
+    let app = gtk::Application::builder()
+        .application_id("io.github.brysonwf.Hingeboard.Status")
+        .flags(gtk::gio::ApplicationFlags::NON_UNIQUE)
+        .build();
     app.connect_activate(move |app| build(app, &what));
     app.run_with_args::<&str>(&[])
 }
