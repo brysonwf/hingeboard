@@ -1,0 +1,13 @@
+# Shared lint (brysonwf/ci): the small-files rule and personal-data check on what a push changes, plus Rust (rustfmt
+# + clippy -D warnings), shellcheck (errors) and ruff (errors) on the whole repo.
+name: lint
+on: [push, pull_request]
+jobs:
+  lint:
+    uses: brysonwf/ci/.github/workflows/lint.yml@main
+    with:
+      rust: true
+      rust_apt: libgtk-4-dev libgtk4-layer-shell-dev pkg-config
+      shell: true
+      python: true
+    secrets: inherit
