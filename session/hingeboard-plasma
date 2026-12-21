@@ -16,6 +16,27 @@ LAYOUT=$HOME/.config/hingeboard/layout
 log() { echo "$(date +%T) hingeboard-plasma: $*"; }
 monitor() { for s in /sys/class/drm/card*-DP-*/status /sys/class/drm/card*-HDMI-*/status; do
 	[ "$(cat "$s" 2> /dev/null)" = connected ] && { basename "$(dirname "$s")" | sed 's/^card[0-9]*-//'; return 0; }; done; return 1; }
+# KWin input settings of the virtual touchpad, as on a Mac: tap to click, tap and drag, natural scrolling, two-finger
+# click = right click (clickfinger). The same keys the Touchpad page of System Settings writes; KWin keeps them.
+pad_settings() {
+	K="--session --dest org.kde.KWin"
+	for i in $(seq 1 20); do
+		for d in $(gdbus call $K --object-path /org/kde/KWin/InputDevice --method org.freedesktop.DBus.Properties.Get \
+				org.kde.KWin.InputDeviceManager devicesSysNames 2>/dev/null | grep -oE "event[0-9]+"); do
+			P=/org/kde/KWin/InputDevice/$d
+			gdbus call $K --object-path $P --method org.freedesktop.DBus.Properties.Get org.kde.KWin.InputDevice name \
+				2>/dev/null | grep -q "Hingeboard touchpad" || continue
+			for kv in tapToClick:true tapAndDrag:true naturalScroll:true clickMethodClickfinger:true; do
+				gdbus call $K --object-path $P --method org.freedesktop.DBus.Properties.Set org.kde.KWin.InputDevice \
+					"${kv%%:*}" "<${kv#*:}>" > /dev/null || log "touchpad: cannot set ${kv%%:*}"
+			done
+			log "touchpad settings set on $d"
+			return
+		done
+		sleep 1
+	done
+	log "touchpad: Hingeboard touchpad not found"
+}
 dev_of() { awk -v n="N: Name=\"$1\"" '$0 == n { f = 1 } f && /^H:/ { match($0, /event[0-9]+/);
 	print "/dev/input/" substr($0, RSTART, RLENGTH); exit }' /proc/bus/input/devices; }
 stop() { pkill -u "$(id -u)" -x hingeboard; }
@@ -46,3 +67,4 @@ HINGEBOARD_SESSION=desktop HINGEBOARD_ROLE=trackpad HINGEBOARD_TOUCH="$PADT" HIN
 	HINGEBOARD_ROTATE=$KB_ROT HINGEBOARD_FLIP=$((1 - FLIP)) setsid hingeboard --trackpad > /tmp/hingeboard-trackpad.log 2>&1 < /dev/null &
 HINGEBOARD_SESSION=desktop HINGEBOARD_OUTPUT=$KB HINGEBOARD_OTHER=$PAD HINGEBOARD_ROTATE=$KB_ROT HINGEBOARD_FLIP=$FLIP \
 	HINGEBOARD_OTHER_TOUCH="$(dev_of "$PADT")" HINGEBOARD_RAW_TOUCH="$KBT" setsid hingeboard > /tmp/hingeboard.log 2>&1 < /dev/null &
+pad_settings &

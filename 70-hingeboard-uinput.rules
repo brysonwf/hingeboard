@@ -1,3 +1,8 @@
 # Hingeboard creates its keyboard, trackpad and gamepad through /dev/uinput: let the "input" group (and the
 # logged-in seat user, where logind tags it) open it. Add the phone's user to "input" (install does).
 KERNEL=="uinput", SUBSYSTEM=="misc", GROUP="input", MODE="0660", TAG+="uaccess", OPTIONS+="static_node=uinput"
+
+# The trackpad panel's virtual touchpad as an EXTERNAL touchpad (like Apple's Magic Trackpad) for libinput: no edge
+# palm zones and no disable-while-typing, so the whole panel tracks (Bryson 2026-12-21: "The whole panel should be the
+# trackpad").
+ACTION=="add|change", SUBSYSTEM=="input", ATTRS{name}=="Hingeboard touchpad", ENV{ID_INPUT_TOUCHPAD_INTEGRATION}="external"
