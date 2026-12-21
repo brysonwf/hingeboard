@@ -41,13 +41,43 @@ fn run(mut dev: Devices, rx: Receiver<Frame>, mm: (f64, f64), rot: i32) {
             Err(e) => eprintln!("hingeboard: no touchpad device ({e}): the trackpad works as a mouse"),
         }
     }
+    // the computer's own touchpad, when it knows such things; it is asked at every first finger
+    let held = if rot == 0 { mm } else { (mm.1, mm.0) };
+    let mut usb = crate::usbhid::dir().and_then(|d| crate::usbpad::Pad::open(&d, held));
+    let (mut native, mut down) = (false, 0usize);
     let (mut engine, t0, mut frac) = (Engine::new(cfg), Instant::now(), (0.0, 0.0));
     loop {
-        let frame = if engine.busy() {
+        let resting = usb.as_ref().is_some_and(|p| p.touched());
+        let frame = if engine.busy() || resting {
             rx.recv_timeout(TICK)
         } else {
             rx.recv().map_err(|_| RecvTimeoutError::Disconnected) // nothing to do: sleep until a touch
         };
+        if let Some(pad) = &mut usb {
+            if let Ok(f) = &frame {
+                let count = |up: bool| {
+                    f.fingers
+                        .iter()
+                        .filter(|f| matches!(f, Finger::Up(..)) == up && !matches!(f, Finger::Move(..)))
+                        .count()
+                };
+                if down == 0 && count(false) > 0 {
+                    native = pad.wanted();
+                }
+                down = (down + count(false)).saturating_sub(count(true));
+            }
+            match &frame {
+                Ok(f) if native => {
+                    pad.frame(&f.fingers, |x, y| place(x, y, mm, rot));
+                    continue;
+                }
+                Err(RecvTimeoutError::Timeout) if resting => {
+                    pad.frame(&[], |x, y| (x, y));
+                    continue;
+                }
+                _ => {}
+            }
+        }
         let now = t0.elapsed().as_secs_f64();
         let out = match frame {
             Ok(f) => {

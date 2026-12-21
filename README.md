@@ -116,8 +116,9 @@ Written by Claude (Anthropic's AI) working on the phone end to end, with Bryson 
 ## The phone as a computer's keyboard and trackpad
 
 Plugged into a computer by USB, the keyboard's top row gets a laptop button. **Peripheral** (the laptop lit): both panels
-are the computer's, a USB keyboard on one and a USB mouse driven by the trackpad's gestures on the other; nothing to
-install there. **Owner** (tap it again, or unplug): the phone has its screens back.
+are the computer's, a USB keyboard on one and a USB touchpad on the other; nothing to install there. Windows 10 and later
+and Linux get the fingers themselves (a Precision Touchpad: their own scrolling, pinch and three-finger swipes); a computer
+that does not ask for them, a Mac for one, gets a mouse driven by Hingeboard's gestures. **Owner** (tap it again, or unplug): the phone has its screens back.
 
 With `USB_FILES=/home/NAME` the computer also shows that folder by itself, the way an Android phone's files appear (MTP, by
 uMTP-Responder; Windows and Linux have it built in, a Mac needs an app). Hidden files are not shown, and the folder is gone

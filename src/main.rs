@@ -17,6 +17,7 @@ mod scene;
 mod scroll;
 mod trackpad;
 mod usbhid;
+mod usbpad;
 mod vtouchpad;
 
 use gtk::glib;
@@ -96,6 +97,21 @@ fn main() -> glib::ExitCode {
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|a| a == "--hardware-trackpad") {
         return hardware_trackpad(&args);
+    }
+    if args.iter().any(|a| a == "--usb-touchpad-descriptor") {
+        use std::io::Write;
+        return match std::io::stdout().write_all(&usbpad::descriptor()) {
+            Ok(()) => glib::ExitCode::SUCCESS,
+            Err(_) => glib::ExitCode::FAILURE,
+        };
+    }
+    if let [_, a, dev, dir] = &args[..] {
+        if a == "--usb-touchpad" {
+            if let Err(e) = usbpad::serve(dev.as_ref(), dir.as_ref()) {
+                eprintln!("hingeboard: the computer's touchpad {dev}: {e}");
+            }
+            return glib::ExitCode::FAILURE; // it only ends when something is wrong or it is stopped
+        }
     }
     if !args.iter().any(|a| a == "--render") {
         preload_layer_shell();

@@ -1,16 +1,18 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# usb-hid on|off: this phone as a USB keyboard and mouse for the computer it is plugged into (root). Adds three functions to
+# usb-hid on|off: this phone as a USB keyboard, mouse and touchpad for the computer it is plugged into (root). Adds them to
 # the phone's USB gadget; the computer sees the phone unplugged and plugged in again for a moment. Hingeboard then types
-# into HINGEBOARD_USB=/run/hingeboard-usb (kbd, mouse, mouse2). Needs the kernel's HID gadget (usb_f_hid).
+# into HINGEBOARD_USB=/run/hingeboard-usb (kbd, mouse, mouse2, touchpad). Needs the kernel's HID gadget (usb_f_hid).
 #   USB_GADGET=/sys/kernel/config/usb_gadget/NAME   the gadget to add to (default: the only one there)
 #   USB_UDC=NAME                                    the USB controller, when the gadget is on none yet
 #   USB_FILES=/home/NAME                            also show this folder there, as a phone's files (needs uMTP-Responder)
 #   USB_GROUP=input                                 who may write to it
 set -eu
 RUN=/run/hingeboard-usb
-ALL="kbd mouse mouse2"
+ALL="kbd mouse mouse2 touchpad"
 UNIT=hingeboard-files
+PAD=hingeboard-usb-touchpad
+HB=${HINGEBOARD:-hingeboard}
 C=/sys/kernel/config/usb_gadget
 G=${USB_GADGET:-$(find $C -mindepth 1 -maxdepth 1 -type d | head -n 1)}
 [ -d "$G" ] || { echo "usb-hid: this phone has no USB gadget in $C" >&2; exit 1; }
@@ -33,17 +35,29 @@ there() {
 	[ -z "${USB_FILES:-}" ] || { [ -L "$CFG/ffs.files" ] && systemctl -q is-active $UNIT; }
 }
 
-# fn NAME PROTOCOL REPORT_BYTES: one HID function, its report descriptor (octal) on stdin
+# fn NAME PROTOCOL REPORT_BYTES: one HID function (1 keyboard, 2 mouse, 0 other), its report descriptor on stdin
 fn() {
 	F=$G/functions/hid.$1
 	[ ! -L "$CFG/hid.$1" ] || { cat > /dev/null; return 0; }
 	[ -d "$F" ] || mkdir "$F"
 	echo "$2" > "$F/protocol"
-	echo 1 > "$F/subclass"
+	[ "$2" = 0 ] || echo 1 > "$F/subclass" # the boot protocols
 	echo "$3" > "$F/report_length"
 	echo 1 > "$F/no_out_endpoint"
 	cat > "$F/report_desc"
 	[ -L "$CFG/hid.$1" ] || ln -s "$F" "$CFG/"
+}
+
+# A touchpad for computers that know them (src/usbpad.rs). Its answers must be there when the computer asks, right after
+# the gadget is switched on: Hingeboard waits for the device to appear.
+pad_on() {
+	mkdir -p $RUN
+	"$HB" --usb-touchpad-descriptor > $RUN/touchpad.desc
+	fn touchpad 0 30 < $RUN/touchpad.desc
+	N=$(cat "$G/functions/hid.touchpad/dev")
+	systemctl reset-failed $PAD 2> /dev/null || true
+	systemctl -q is-active $PAD ||
+		systemd-run -q --collect --unit=$PAD "$(command -v "$HB")" --usb-touchpad "/dev/hidg${N#*:}" $RUN
 }
 
 # The folder, over MTP: what Android phones do, so it turns up by itself on Windows and Linux and both sides use it at once.
@@ -125,7 +139,7 @@ on)
 		UDC=${UDC:-${USB_UDC:-$(cat $RUN/udc 2> /dev/null || true)}}
 		mkdir -p $RUN
 		echo "$UDC" > $RUN/udc
-		{ keyboard | fn kbd 1 8 && mouse | fn mouse 2 7 && mouse | fn mouse2 2 7; } || rc=1
+		{ keyboard | fn kbd 1 8 && mouse | fn mouse 2 7 && mouse | fn mouse2 2 7 && pad_on; } || rc=1
 		if [ -n "${USB_FILES:-}" ] && ! files_on; then
 			echo "usb-hid: no files, only the keyboard and the mouse" >&2
 			files_off
@@ -158,11 +172,13 @@ off)
 		exit 0
 	fi
 	[ -z "$(cat "$G/UDC")" ] || echo > "$G/UDC"
+	systemctl stop $PAD 2> /dev/null || true
 	for n in $ALL; do
 		rm -f "$CFG/hid.$n" "$RUN/$n"
 		[ ! -d "$G/functions/hid.$n" ] || rmdir "$G/functions/hid.$n"
 	done
 	files_off
+	rm -f $RUN/touchpad.desc $RUN/touchpad-mode
 	[ -z "$UDC" ] || echo "$UDC" > "$G/UDC" || echo "usb-hid: the gadget has no other function" >&2
 	rm -f $RUN/udc
 	rmdir $RUN 2> /dev/null || true
