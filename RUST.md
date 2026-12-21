@@ -12,6 +12,13 @@ Built natively on the Surface Duo 2 (OpenDuo, Debian 13, rustc 1.85: `cargo buil
 (`--render OUT.png [--pad]` draws the panel without a screen). Install: the binary to /usr/local/bin, the udev rule
 `70-hingeboard-uinput.rules` (uinput for the "input" group; add the user to it), a .desktop entry.
 
+- **2026-12-21: the trackpad is Hingeboard's own** (Bryson: "100% owned by hingeboard", "independent", "phone only"): the
+  panel's touchscreen is grabbed and `src/gestures.rs` (pure, unit-tested) turns fingers into pointer moves (speed gain),
+  tap = left click, tap + touch-and-move = drag, two-finger scroll the content's way with a glide, pinch = zoom
+  (Ctrl + wheel), two- / three-finger tap = right / middle click; `src/trackpad.rs` sends them through Hingeboard's own
+  mouse (high-resolution wheels). No compositor touchpad settings: the same on every phone OS. The libinput virtual
+  touchpad (vtouchpad.rs) and the KWin settings of branch trackpad-mac are superseded. `tools/gesture-e2e.py` tests it
+  without hands (a fake touchscreen in, the mouse read back): all 5 gestures pass on a Duo 2.
 - Works on the Duo: the three input devices (Hingeboard, Hingeboard trackpad, Hingeboard gamepad), the layer surface on
   DSI-1, rotated for laptop posture (`--rotate 90`), over the whole panel (exclusive zone -1).
 - **OpenDuo gives the layer shell only to trusted clients** (duo-wc's trust factory: the session's shell, lock and
