@@ -44,7 +44,7 @@ const SPLASH_S: f64 = 1.2;
 const SPLASH_FADE_S: f64 = 0.3;
 
 pub(crate) struct State {
-    dev: Devices,
+    pub(crate) dev: Devices,
     keys: KeyState,
     pad_mode: bool,
     touches: HashMap<usize, Touch>,
@@ -194,11 +194,10 @@ pub fn build(app: &gtk::Application, opts: Rc<Options>) {
         )
     });
     if crate::scene::trackpad_role() {
-        // a real touchpad for the desktop (HINGEBOARD_TRACKPAD=classic: Hingeboard moves the pointer itself)
+        // the whole panel is Hingeboard's trackpad (trackpad.rs); without a touchscreen to grab, the window's touches
         let touch = std::env::var("HINGEBOARD_TOUCH").unwrap_or_default();
-        let classic = std::env::var("HINGEBOARD_TRACKPAD").is_ok_and(|v| v == "classic");
         let rot = st.borrow().rotate;
-        if classic || touch.is_empty() || !crate::vtouchpad::start(&touch, rot) {
+        if touch.is_empty() || !crate::trackpad::attach(&st, &touch, rot) {
             crate::padtouch::attach(&st, &area, &win);
         }
     }

@@ -4,6 +4,7 @@
 mod app;
 mod dictate;
 mod draw;
+mod gestures;
 mod icons;
 mod input;
 mod keys;
@@ -12,7 +13,7 @@ mod openduo;
 mod padtouch;
 mod popup;
 mod scene;
-mod vtouchpad;
+mod trackpad;
 
 use gtk::glib;
 use gtk::prelude::*;

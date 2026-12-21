@@ -18,8 +18,12 @@ pub enum Finger {
 
 const SLOTS: usize = 10;
 
-/// Opens the touchscreen named `name`, grabs it and reads it on its own thread.
-pub fn open(name: &str) -> Option<Receiver<Finger>> {
+/// A panel size for touchscreens that do not report their resolution: HINGEBOARD_PANEL_MM="w,h", else a 5.8" panel.
+const PANEL_MM: (f64, f64) = (85.3, 120.1);
+
+/// Opens the touchscreen named `name`, grabs it and reads it on its own thread. Also returns the panel's size in
+/// millimetres (native orientation): from the touchscreen's resolution when it reports one.
+pub fn open(name: &str) -> Option<(Receiver<Finger>, (f64, f64))> {
     let mut dev = evdev::enumerate().map(|(_, d)| d).find(|d| d.name() == Some(name))?;
     let abs = dev.get_abs_state().ok()?;
     let span = |a: A| {
@@ -27,13 +31,25 @@ pub fn open(name: &str) -> Option<Receiver<Finger>> {
         (i.minimum as f64, (i.maximum - i.minimum).max(1) as f64)
     };
     let (sx, sy) = (span(A::ABS_MT_POSITION_X), span(A::ABS_MT_POSITION_Y));
+    let res = |a: A| abs[a.0 as usize].resolution as f64;
+    let (rx_, ry_) = (res(A::ABS_MT_POSITION_X), res(A::ABS_MT_POSITION_Y));
+    let mm = if rx_ > 0.0 && ry_ > 0.0 { (sx.1 / rx_, sy.1 / ry_) } else { panel_mm() };
     if let Err(e) = dev.grab() {
         eprintln!("hingeboard: cannot grab {name}: {e}");
         return None;
     }
     let (tx, rx) = channel();
     std::thread::spawn(move || read(dev, sx, sy, tx));
-    Some(rx)
+    Some((rx, mm))
+}
+
+fn panel_mm() -> (f64, f64) {
+    let env = std::env::var("HINGEBOARD_PANEL_MM").unwrap_or_default();
+    let mut it = env.split(',').filter_map(|v| v.trim().parse::<f64>().ok());
+    match (it.next(), it.next()) {
+        (Some(w), Some(h)) if w > 0.0 && h > 0.0 => (w, h),
+        _ => PANEL_MM,
+    }
 }
 
 /// Multitouch protocol B: slots, a tracking id per finger (-1 = lifted), positions; sent at each SYN_REPORT.
@@ -74,7 +90,7 @@ fn read(mut dev: Device, sx: (f64, f64), sy: (f64, f64), tx: Sender<Finger>) {
 ///. Falls back to GTK's touches if the grab fails.
 pub fn attach(st: &Rc<RefCell<State>>, area: &gtk::DrawingArea, win: &gtk::ApplicationWindow) {
     let Ok(name) = std::env::var("HINGEBOARD_TOUCH") else { return };
-    let Some(rx) = open(&name) else { return };
+    let Some((rx, _)) = open(&name) else { return };
     let (st, area, win) = (st.clone(), area.clone(), win.clone());
     glib::timeout_add_local(std::time::Duration::from_millis(8), move || {
         let mut dirty = false;

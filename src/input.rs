@@ -25,6 +25,8 @@ pub struct Devices {
     kbd: VirtualDevice,
     mouse: VirtualDevice,
     pad: VirtualDevice,
+    /// High-resolution scroll sent but not yet a whole notch (horizontal, vertical; 120 = a notch).
+    notch: (i32, i32),
 }
 
 fn keys(codes: impl IntoIterator<Item = Key>) -> AttributeSet<Key> {
@@ -41,14 +43,19 @@ fn keyboard(codes: impl IntoIterator<Item = Key>) -> io::Result<VirtualDevice> {
 
 fn mouse() -> io::Result<VirtualDevice> {
     let mut rel = AttributeSet::<RelativeAxisType>::new();
-    for a in
-        [RelativeAxisType::REL_X, RelativeAxisType::REL_Y, RelativeAxisType::REL_WHEEL, RelativeAxisType::REL_HWHEEL]
-    {
+    for a in [
+        RelativeAxisType::REL_X,
+        RelativeAxisType::REL_Y,
+        RelativeAxisType::REL_WHEEL,
+        RelativeAxisType::REL_HWHEEL,
+        RelativeAxisType::REL_WHEEL_HI_RES,
+        RelativeAxisType::REL_HWHEEL_HI_RES,
+    ] {
         rel.insert(a);
     }
     VirtualDeviceBuilder::new()?
         .name("Hingeboard trackpad")
-        .with_keys(&keys([Key::BTN_LEFT, Key::BTN_RIGHT]))?
+        .with_keys(&keys([Key::BTN_LEFT, Key::BTN_RIGHT, Key::BTN_MIDDLE]))?
         .with_relative_axes(&rel)?
         .build()
 }
@@ -67,7 +74,7 @@ fn gamepad() -> io::Result<VirtualDevice> {
 
 impl Devices {
     pub fn new(keyboard_codes: impl IntoIterator<Item = Key>) -> io::Result<Self> {
-        Ok(Devices { kbd: keyboard(keyboard_codes)?, mouse: mouse()?, pad: gamepad()? })
+        Ok(Devices { kbd: keyboard(keyboard_codes)?, mouse: mouse()?, pad: gamepad()?, notch: (0, 0) })
     }
 
     pub fn key(&mut self, code: Key, down: bool) {
@@ -107,6 +114,35 @@ impl Devices {
             InputEvent::new(EventType::RELATIVE, RelativeAxisType::REL_WHEEL.0, dy),
             InputEvent::new(EventType::RELATIVE, RelativeAxisType::REL_HWHEEL.0, dx),
         ]);
+    }
+
+    /// Smooth scrolling in high-resolution units (120 = one notch; + = up / right): the hi-res axes for apps that
+    /// read them, and a whole notch on the classic wheel each time 120 add up (the kernel's own rule for both).
+    pub fn scroll_smooth(&mut self, h: i32, v: i32) {
+        if h == 0 && v == 0 {
+            return;
+        }
+        self.notch = (self.notch.0 + h, self.notch.1 + v);
+        let (nh, nv) = (self.notch.0 / 120, self.notch.1 / 120);
+        self.notch = (self.notch.0 - nh * 120, self.notch.1 - nv * 120);
+        let mut ev = vec![
+            InputEvent::new(EventType::RELATIVE, RelativeAxisType::REL_WHEEL_HI_RES.0, v),
+            InputEvent::new(EventType::RELATIVE, RelativeAxisType::REL_HWHEEL_HI_RES.0, h),
+        ];
+        if nv != 0 {
+            ev.push(InputEvent::new(EventType::RELATIVE, RelativeAxisType::REL_WHEEL.0, nv));
+        }
+        if nh != 0 {
+            ev.push(InputEvent::new(EventType::RELATIVE, RelativeAxisType::REL_HWHEEL.0, nh));
+        }
+        let _ = self.mouse.emit(&ev);
+    }
+
+    /// Zoom steps as Ctrl + wheel (+ = in), what browsers, viewers and editors zoom with.
+    pub fn zoom(&mut self, steps: i32) {
+        self.key(Key::KEY_LEFTCTRL, true);
+        let _ = self.mouse.emit(&[InputEvent::new(EventType::RELATIVE, RelativeAxisType::REL_WHEEL.0, steps)]);
+        self.key(Key::KEY_LEFTCTRL, false);
     }
 
     /// A thumbstick position, each axis -1.0..1.0 (side 0 = left stick ABS_X/Y, 1 = right stick ABS_RX/RY).
