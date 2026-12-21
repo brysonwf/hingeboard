@@ -119,6 +119,10 @@ Plugged into a computer by USB, the keyboard's top row gets a laptop button. **P
 are the computer's, a USB keyboard on one and a USB mouse driven by the trackpad's gestures on the other; nothing to
 install there. **Owner** (tap it again, or unplug): the phone has its screens back.
 
+With `USB_FILES=/home/NAME` the computer also shows that folder by itself, the way an Android phone's files appear (MTP, by
+uMTP-Responder; Windows and Linux have it built in, a Mac needs an app). Hidden files are not shown, and the folder is gone
+with Owner or when unplugged.
+
 It needs the kernel's HID gadget (`usb_f_hid`); `packaging/usb-hid on` adds the keyboard and the mouse to the phone's USB
 gadget, and `HINGEBOARD_USB=/run/hingeboard-usb` sends Hingeboard's keys and pointer there.
 `tools/usb-e2e.py` tests it without a computer (`dummy_hcd`, a USB cable from the phone to itself).
