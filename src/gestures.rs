@@ -65,7 +65,7 @@ impl Finger {
 }
 
 pub struct Engine {
-    cfg: Config,
+    pub cfg: Config,
     fingers: Vec<Finger>,
     /// First finger down, last frame.
     t0: f64,
@@ -228,7 +228,7 @@ impl Engine {
     /// Moves the pointer by `d` mm through the Mac-style curve; the finger's speed is averaged over about 20 ms.
     fn point(&mut self, d: (f64, f64), dt: f64, out: &mut Vec<Out>) {
         self.speed += (d.0.hypot(d.1) / dt - self.speed) * blend(dt, 0.02);
-        let gain = self.cfg.pointer_gain(self.speed);
+        let gain = self.cfg.pointer_send(self.speed);
         self.acc = (self.acc.0 + d.0 * gain, self.acc.1 + d.1 * gain);
         let (mx, my) = (self.acc.0.trunc(), self.acc.1.trunc());
         self.acc = (self.acc.0 - mx, self.acc.1 - my);

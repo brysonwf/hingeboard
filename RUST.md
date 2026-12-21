@@ -31,6 +31,11 @@ Built natively on the Surface Duo 2 (OpenDuo, Debian 13, rustc 1.85: `cargo buil
   other panel the trackpad. Closing Hingeboard gives the touchscreen back (Bryson: "No 5 finger restore", "Hingeboard
   closing will resolve"). `session/hingeboard-dark PANEL COMMAND...` (root) keeps a panel dark while COMMAND runs.
   Not yet: real fingers on the dark panel.
+- On the phone's own screen (no monitor) the pointer goes at `phone_speed = 0.5`: at monitor speed one swipe crossed the
+  450-point panel nearly twice (real touchscreen, touches played in, 12-21).
+- **The system accelerated the pointer a second time** (12-21): compositors run every mouse through libinput, whose default
+  profile doubled fast moves (247 sent, 484 arrived), so the Mac curve was bent on every OS. Hingeboard divides that known
+  factor out (`system_accel = off` where the desktop's mouse acceleration is flat).
 - Speeds use the kernel's frame times on a thread of their own; taps hold the button 0.18 s so a tap-drag is one press
   (`tap_drag = off` in trackpad.conf: instant clicks, no tap-drag).
 - Works on the Duo: the three input devices (Hingeboard, Hingeboard trackpad, Hingeboard gamepad), the layer surface on

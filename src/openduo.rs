@@ -69,7 +69,7 @@ pub fn external_connected() -> bool {
         .into_iter()
         .flatten()
         .flatten()
-        .filter(|e| e.file_name().to_string_lossy().contains("-DP-"))
+        .filter(|e| ["-DP-", "-HDMI-"].iter().any(|c| e.file_name().to_string_lossy().contains(c)))
         .any(|e| std::fs::read_to_string(e.path().join("status")).map(|s| s.trim() == "connected").unwrap_or(false))
 }
 

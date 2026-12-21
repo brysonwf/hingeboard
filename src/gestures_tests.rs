@@ -129,7 +129,7 @@ fn a_tap_drag_is_one_press() {
     p.up(1);
     assert_eq!(p.buttons(), [PRESS, LET_GO]);
     assert_eq!((p.out[0], *p.out.last().unwrap()), (PRESS, LET_GO));
-    assert!(p.moved().0 > 100);
+    assert!(p.moved().0 > 60);
     // too late after the tap: only a pointer move
     let mut p = pad();
     p.tap(&[A]);
@@ -144,7 +144,7 @@ fn a_tap_drag_is_one_press() {
 #[test]
 fn faster_moves_go_further_at_any_touch_rate() {
     let dist = |n: usize| {
-        let mut p = pad();
+        let mut p = Pad::new(Config { system_accel: false, ..Config::default() });
         p.down(&[A]);
         p.slide(&[A], &[(30.0, 0.0)], n);
         p.moved().0
@@ -291,4 +291,7 @@ fn the_pointer_curve_rises_and_the_settings_file_counts() {
     assert!((f.px_per_mm - c.px_per_mm * 2.0).abs() < 1e-9);
     assert!(!f.natural && f.three_finger_drag && !f.tap_drag);
     assert!(Config::with_file("speed = fast").tap_drag);
+    let small = Config { screen: 0.5, ..Config::default() };
+    assert!((small.pointer_gain(100.0) * 2.0 - c.pointer_gain(100.0)).abs() < 1e-9);
+    assert_eq!(Config::with_file("phone_speed = 0.7").phone_speed, 0.7);
 }

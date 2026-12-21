@@ -45,6 +45,10 @@ fn run(mut dev: Devices, rx: Receiver<Frame>, mm: (f64, f64), rot: i32) {
             Ok(f) => {
                 // when the touch happened, not when we got to it (on our own clock: the wall clock may jump)
                 let age = SystemTime::now().duration_since(f.at).unwrap_or_default().as_secs_f64().min(0.05);
+                if f.fingers.iter().any(|f| matches!(f, Finger::Down(..))) {
+                    let monitor = crate::openduo::external_connected();
+                    engine.cfg.screen = if monitor { 1.0 } else { engine.cfg.phone_speed };
+                }
                 let changes: Vec<Change> = f.fingers.iter().map(|f| change(f, mm, rot)).collect();
                 engine.frame(&changes, now - age)
             }
