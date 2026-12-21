@@ -7,12 +7,17 @@ scroll, pinch to zoom).
 Built for the Microsoft Surface Duo (first generation) running mainline Linux with postmarketOS and Phosh. Screen
 names and touch devices are settings, so other dual-screen devices can use it.
 
-**Hingeboard 0.2 (Rust) on the Surface Duo 2** ([OpenDuo](https://github.com/OpenDuo), Debian 13): the keyboard is
-rewritten in Rust (`src/`, same design), and the laptop session runs as before: labwc + LXQt (file icons on the
-desktop, the menu bar at the bottom, apps in windows) with the keyboard on one screen and the touchpad on the other.
-Build `cargo build --release`, install the binary to /usr/local/bin and run `sh session/install.sh` (root,
-`HB_USER=<user>`); "Hingeboard" in the app grid switches to the desktop, Exit on the keyboard switches back.
+**Hingeboard 0.2 (Rust) on the Surface Duo 2** ([OpenDuo](https://github.com/OpenDuo), Debian 13, KDE Plasma): the
+keyboard is rewritten in Rust (`src/`, same design). The desktop is KDE Plasma; the labwc + LXQt laptop session of
+earlier versions is gone. Plug in a monitor and the dock watcher runs `hingeboard-plasma` inside the Plasma session:
+Plasma's desktop moves to the monitor, one panel becomes the keyboard and the other the trackpad. Unplug it and the
+phone is back. The keyboard's Swap and Flip buttons change the layout (`~/.config/hingeboard/layout`).
+Build `sh packaging/build-deb.sh` on the phone and `sudo apt install ./dist/hingeboard_*.deb` (or `cargo build
+--release`, the binary to /usr/local/bin, then `sh session/install.sh` as root with `HB_USER=<user>`).
 Status and what is left: [RUST.md](RUST.md).
+
+**Everything below is the original 0.1** (Python, first-generation Surface Duo on postmarketOS with Phosh; the files at
+the top of the repository). It is kept as it was and is not maintained; it still uses labwc + LXQt.
 
 ## What it does
 

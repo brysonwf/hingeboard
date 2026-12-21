@@ -3,8 +3,8 @@
 # Hingeboard under KDE Plasma Desktop with a monitor (Surface Duo 2, 2026-12-20): the desktop lives on the monitor,
 # the phone's panels are the keyboard and the trackpad. Run as the session user inside Plasma (duo2-plasma-session
 # starts it). Plasma's KWin has no wlr output management, so the screens are placed with kscreen-doctor.
-#   hingeboard-plasma [start|stop]
-# Layout as in hingeboard-session: ~/.config/hingeboard/layout = "<left|right> <0|1>" (which panel is the keyboard,
+#   hingeboard-plasma [start|stop|layout swap|layout flip]
+# Layout: ~/.config/hingeboard/layout = "<left|right> <0|1>" (which panel is the keyboard,
 # and flipped or not); screen A = DSI-1 (touch "...Left"), screen B = DSI-2 (touch "...Right").
 A=DSI-1 B=DSI-2 TA="Surface Duo 2 Touchscreen Left" TB="Surface Duo 2 Touchscreen Right"
 # started from the session script before Plasma has exported its Wayland socket and bus: find them ourselves, and
@@ -43,6 +43,15 @@ stop() { pkill -u "$(id -u)" -x hingeboard; }
 
 case "${1:-start}" in
 stop) stop; exit 0 ;;
+layout) # the keyboard's Swap / Flip buttons: change the layout, then start again (below) with it
+	SIDE=; FLIP=; [ -f "$LAYOUT" ] && read -r SIDE FLIP < "$LAYOUT"
+	[ "$SIDE" = right ] || SIDE=left; [ "$FLIP" = 1 ] || FLIP=0
+	case "$2" in
+	swap) [ "$SIDE" = left ] && SIDE=right || SIDE=left ;;
+	flip) FLIP=$((1 - FLIP)) ;;
+	*) log "layout: swap or flip"; exit 2 ;;
+	esac
+	mkdir -p "$(dirname "$LAYOUT")"; echo "$SIDE $FLIP" > "$LAYOUT"; log "layout now: $SIDE $FLIP" ;;
 esac
 M=$(monitor) || { log "no monitor: nothing to do"; exit 0; }
 SIDE=; FLIP=; [ -f "$LAYOUT" ] && read -r SIDE FLIP < "$LAYOUT"

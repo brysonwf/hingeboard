@@ -10,7 +10,6 @@ mod keys;
 mod layout;
 mod openduo;
 mod padtouch;
-mod popup;
 mod scene;
 mod vtouchpad;
 
@@ -87,9 +86,6 @@ fn main() -> glib::ExitCode {
                 glib::ExitCode::FAILURE
             }
         };
-    }
-    if let Some(what) = arg(&args, "--status") {
-        return popup::run(what);
     }
     let opts = Options {
         output: arg(&args, "--output")

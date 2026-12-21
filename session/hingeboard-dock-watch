@@ -3,11 +3,24 @@
 # Monitor plugged in -> Hingeboard takes over (Bryson 2026-12-18: "make sure hinge board boots as soon as this thing is
 # plugged in if hinge board is installed"; "remove the duplicity like the double taskbar"): ONE desktop, on the monitor
 # (screens mode tv: the phone's desktop screen off, its touch the touchpad), the keyboard on the other panel.
-# Unplugged -> back to the phone. System service (root) on OpenDuo; follows the DRM connectors through udev.
+# Unplugged -> back to the phone. System service (root); follows the DRM connectors through udev.
+# The desktop is KDE Plasma (2026-12-21, Bryson: "Replace lxqt"): on a monitor, hingeboard-plasma runs inside the
+# phone user's Plasma session (the monitor holds the desktop, the panels become keyboard + trackpad); unplugged, it
+# stops and Plasma has the panels back. The labwc + LXQt laptop session is gone.
 # Only edges switch: a monitor already connected at start switches once (Hingeboard is the UI with a monitor).
 # HINGEBOARD_DOCK_DRYRUN=1 only logs. Log: journalctl -u hingeboard-dock-watch
-S=/usr/local/bin/hingeboard-session
+P=/usr/local/bin/hingeboard-plasma
+U=${HB_USER:-$(id -nu 1000 2> /dev/null)}
 log() { echo "$*"; }
+# runs hingeboard-plasma as the user inside Plasma; waits up to 2 min for Plasma at boot (it starts after us)
+in_plasma() {
+	n=0; until pgrep -u "$U" -x plasmashell > /dev/null; do
+		n=$((n + 1)); [ $n -ge 120 ] && { log "no Plasma session for $U: nothing to do"; return 1; }; sleep 1
+	done
+	R=/run/user/$(id -u "$U")
+	runuser -u "$U" -- env XDG_RUNTIME_DIR="$R" WAYLAND_DISPLAY=wayland-0 DBUS_SESSION_BUS_ADDRESS="unix:path=$R/bus" \
+		HOME="$(getent passwd "$U" | cut -d: -f6)" PATH=/usr/local/bin:/usr/bin:/bin "$P" "$1"
+}
 # (the Duo's DP connector shows no EDID in sysfs even when the picture works, so connected is all there is)
 state() {
 	for s in /sys/class/drm/card*-DP-*/status /sys/class/drm/card*-HDMI-*/status; do
@@ -16,16 +29,14 @@ state() {
 	echo undocked
 }
 act() {
-	[ -x "$S" ] || { log "no $S: nothing to do"; return; }
+	[ -x "$P" ] && [ -n "$U" ] || { log "no $P or no user: nothing to do"; return; }
 	[ "${HINGEBOARD_DOCK_DRYRUN:-0}" = 1 ] && { log "dry run: would switch for $1"; return; }
-	if [ "$1" = docked ] && ! systemctl is-active --quiet hingeboard-desktop.service; then
-		log "monitor -> Hingeboard desktop on the monitor"
-		U=$(systemctl show -p User --value hingeboard-desktop.service); R=/run/user/$(id -u "${U:-duo}")
-		echo tv > "$R/hingeboard-screens"; chown "${U:-duo}:" "$R/hingeboard-screens" 2>/dev/null
-		"$S" desktop
-	elif [ "$1" = undocked ] && systemctl is-active --quiet hingeboard-desktop.service; then
+	if [ "$1" = docked ]; then
+		log "monitor -> keyboard + trackpad on the panels, Plasma on the monitor"
+		in_plasma start
+	else
 		log "no monitor -> the phone"
-		"$S" phone
+		in_plasma stop
 	fi
 }
 # A monitor asleep at plug-in never offers DisplayPort, and the Duo's USB-C firmware does not ask again when it wakes
@@ -52,7 +63,7 @@ udevadm monitor --udev --subsystem-match=typec 2> /dev/null | while read -r line
 	case "$line" in *" add "*port0-partner*) nudge & ;; esac
 done &
 
-last=$(state); log "start: $last"; act "$last"
+last=$(state); log "start: $last"; [ "$last" = docked ] && act docked
 udevadm monitor --udev --subsystem-match=drm 2>/dev/null | while read -r line; do
 	case "$line" in *change*|*add*|*remove*) ;; *) continue ;; esac
 	sleep 2                                  # let the connector settle (link training, EDID)

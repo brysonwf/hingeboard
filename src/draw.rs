@@ -63,7 +63,6 @@ pub fn bar(cr: &Context, sc: &Scene, pressed: &[Hit]) {
             Bar::Toggle => Icon::Pad, // the mode a tap goes TO
             Bar::Swap => Icon::Swap,
             Bar::Flip => Icon::Flip,
-            Bar::Screens => Icon::Screens,
             Bar::Exit => Icon::Phone,
         };
         icons::draw(cr, r.x, r.y, r.w, r.h, icon);

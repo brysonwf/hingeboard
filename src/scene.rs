@@ -30,12 +30,11 @@ pub enum Bar {
     Toggle,
     Swap,
     Flip,
-    Screens,
     Exit,
 }
 
-/// The icon row, as 0.1 had it: in the laptop desktop session also swap (keyboard <-> desktop screen) and flip (both
-/// upside down), and screens (mirror <-> TV only) while an external display is connected; Exit always last.
+/// The icon row: with a monitor (laptop mode under Plasma) also swap (keyboard <-> trackpad panel) and flip (both
+/// upside down); Exit always last.
 pub fn bar_items() -> Vec<Bar> {
     if trackpad_role() {
         return vec![]; // the whole panel tracks; right click pops up beside the finger (app.rs)
@@ -44,7 +43,7 @@ pub fn bar_items() -> Vec<Bar> {
     let mut v = vec![Bar::LeftClick, Bar::RightClick, Bar::Mic, Bar::Toggle];
     // swap and flip only with a monitor: unplugged the keyboard always sits below the desktop (Bryson 2026-12-18)
     if crate::openduo::in_desktop_session() && crate::openduo::external_connected() {
-        v.extend([Bar::Swap, Bar::Flip, Bar::Screens]);
+        v.extend([Bar::Swap, Bar::Flip]);
     }
     v.push(Bar::Exit);
     v
@@ -76,13 +75,13 @@ pub struct PadItem {
     pub square: bool,
 }
 
-/// This window is the trackpad panel (HINGEBOARD_ROLE=trackpad from hingeboard-session, monitor mode): an outlined
+/// This window is the trackpad panel (HINGEBOARD_ROLE=trackpad from hingeboard-plasma, monitor mode): an outlined
 /// tracking area plus a row of buttons along the hinge, instead of the keyboard.
 pub fn trackpad_role() -> bool {
     std::env::var("HINGEBOARD_ROLE").map(|v| v == "trackpad").unwrap_or(false)
 }
 
-/// The layout is flipped (HINGEBOARD_FLIP=1 from hingeboard-session): the hinge is at the bottom of the drawing.
+/// The layout is flipped (HINGEBOARD_FLIP=1 from hingeboard-plasma): the hinge is at the bottom of the drawing.
 fn flipped() -> bool {
     std::env::var("HINGEBOARD_FLIP").map(|v| v == "1").unwrap_or(false)
 }
@@ -110,7 +109,7 @@ impl Scene {
         let inner = h - top;
         let bar_h = if pad_mode { 0.0 } else { inner * 0.11 };
         let bar = bar_items();
-        // Flipped (hingeboard-session layout flip): the hinge is at the bottom of what we draw, so the icon row and the
+        // Flipped (hingeboard-plasma layout flip): the hinge is at the bottom of what we draw, so the icon row and the
         // dead strip move there, next to the hinge (Bryson 2026-12-18: "the button should be near the hinge").
         let mut sc = if flipped() && !pad_mode {
             let gap = inner * 0.02;

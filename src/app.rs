@@ -165,7 +165,6 @@ pub fn build(app: &gtk::Application, opts: Rc<Options>) {
             g.1.close();
             g.0.release();
         }
-        crate::openduo::back_to_phone();
         glib::Propagation::Proceed
     });
     let l = lock.clone();

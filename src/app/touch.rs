@@ -40,7 +40,6 @@ pub(crate) fn begin(
         Hit::Bar(Bar::Exit) => win.close(),
         Hit::Bar(Bar::Swap) => crate::openduo::session(&["layout", "swap"]),
         Hit::Bar(Bar::Flip) => crate::openduo::session(&["layout", "flip"]),
-        Hit::Bar(Bar::Screens) => crate::openduo::session(&["screens", "toggle"]),
         Hit::Key(r, c) => {
             let code = ROWS[r][c].code;
             s.stop_repeat();

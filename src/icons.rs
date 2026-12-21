@@ -15,7 +15,6 @@ pub enum Icon {
     Start,
     Swap,
     Flip,
-    Screens,
 }
 
 const FG: (f64, f64, f64) = (0.92, 0.93, 0.95);
@@ -86,16 +85,6 @@ pub fn draw(cr: &Context, x: f64, y: f64, w: f64, h: f64, what: Icon) {
             cr.move_to(ex - q * 0.5, ey - q * 0.05);
             cr.line_to(ex + q * 0.05, ey);
             cr.line_to(ex - q * 0.05, ey + q * 0.55);
-            let _ = cr.stroke();
-        }
-        Icon::Screens => {
-            // a monitor on its stand: mirror <-> TV only
-            let q = s * 0.42;
-            rrect(cr, cx - q, cy - q * 0.7, q * 2.0, q * 1.2, q * 0.1);
-            cr.move_to(cx, cy + q * 0.5);
-            cr.line_to(cx, cy + q * 0.8);
-            cr.move_to(cx - q * 0.45, cy + q * 0.8);
-            cr.line_to(cx + q * 0.45, cy + q * 0.8);
             let _ = cr.stroke();
         }
         Icon::Start => {

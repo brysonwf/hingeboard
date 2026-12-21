@@ -85,7 +85,7 @@ pub struct Desktop {
 impl Desktop {
     pub fn open(keys_output: &str) -> Self {
         if in_desktop_session() {
-            return Desktop { on: false, trackpad: false }; // our own labwc + LXQt desktop
+            return Desktop { on: false, trackpad: false }; // laptop mode under Plasma (hingeboard-plasma)
         }
         if Command::new("duoctl").arg("get_state").stdout(std::process::Stdio::null()).status().is_err() {
             return Desktop { on: false, trackpad: false }; // not OpenDuo
@@ -115,22 +115,15 @@ impl Drop for Desktop {
     }
 }
 
-/// Whether Hingeboard runs inside its own laptop session (hingeboard-session run: labwc + LXQt).
+/// Whether Hingeboard runs as the laptop-mode keyboard / trackpad (hingeboard-plasma sets HINGEBOARD_SESSION=desktop).
 pub fn in_desktop_session() -> bool {
     std::env::var("HINGEBOARD_SESSION").map(|v| v == "desktop").unwrap_or(false)
 }
 
-/// Exit in the laptop session: back to the phone (hingeboard-session phone, allowed by sudoers for the session user).
-pub fn back_to_phone() {
-    if in_desktop_session() {
-        let _ = Command::new("sudo").args(["-n", "/usr/local/bin/hingeboard-session", "phone"]).spawn();
-    }
-}
-
-/// The laptop session's layout and screens commands (0.1's buttons): swap, flip, screens toggle. The session restarts
-/// the keyboard for swap / flip (it moves to the other screen or turns over).
+/// Laptop mode's layout buttons: swap (keyboard <-> trackpad panel) and flip. hingeboard-plasma rewrites the layout
+/// and restarts the keyboard and the trackpad (it moves to the other panel or turns over).
 pub fn session(args: &[&str]) {
     if in_desktop_session() {
-        let _ = Command::new("/usr/local/bin/hingeboard-session").args(args).spawn();
+        let _ = Command::new("/usr/local/bin/hingeboard-plasma").args(args).spawn();
     }
 }
