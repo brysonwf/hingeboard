@@ -31,7 +31,10 @@ fn rrect(cr: &Context, x: f64, y: f64, w: f64, h: f64, r: f64) {
 }
 
 /// Centred text, shrunk to fit max_w, on one baseline per size.
-fn text(cr: &Context, s: &str, cx: f64, cy: f64, size: f64, max_w: f64, c: (f64, f64, f64), a: f64) {
+/// One thumbstick: (where the thumb landed, where it is now).
+pub type Stick = ((f64, f64), (f64, f64));
+
+fn text(cr: &Context, s: &str, (cx, cy): (f64, f64), size: f64, max_w: f64, c: (f64, f64, f64), a: f64) {
     cr.set_font_size(size);
     let size = match cr.text_extents(s) {
         Ok(e) if e.x_advance() > max_w && e.x_advance() > 0.0 => size * max_w / e.x_advance(),
@@ -84,7 +87,7 @@ pub fn keyboard(cr: &Context, sc: &Scene, st: &KeyState, pressed: &[Hit]) {
             rgb(cr, edge);
             cr.set_line_width(1.5);
             let _ = cr.stroke();
-            text(cr, &label(def, st.shift(), st.caps), x + w / 2.0, y + h / 2.0, h * 0.38, w * 0.8, FG, 1.0);
+            text(cr, &label(def, st.shift(), st.caps), (x + w / 2.0, y + h / 2.0), h * 0.38, w * 0.8, FG, 1.0);
         }
     }
 }
@@ -100,7 +103,7 @@ fn pad_colour(label: &str) -> Option<(f64, f64, f64)> {
 }
 
 /// sticks: each active thumbstick as (where the thumb landed, where it is now).
-pub fn gamepad(cr: &Context, sc: &Scene, pressed: &[Hit], sticks: &[((f64, f64), (f64, f64))]) {
+pub fn gamepad(cr: &Context, sc: &Scene, pressed: &[Hit], sticks: &[Stick]) {
     let zy = sc.stick_zone_y();                         // a dashed line where the two stick halves meet
     let _ = cr.save();
     rgb(cr, (0.30, 0.31, 0.36));
@@ -133,7 +136,7 @@ pub fn gamepad(cr: &Context, sc: &Scene, pressed: &[Hit], sticks: &[((f64, f64),
         cr.set_line_width(1.5);
         let _ = cr.stroke();
         let arrow = matches!(it.ctl, Hit::Pad(PadCtl::Arrow(_)));
-        text(cr, it.label, it.cx, it.cy, it.r * if arrow { 0.7 } else { 0.9 }, it.r * 1.6, FG, 1.0);
+        text(cr, it.label, (it.cx, it.cy), it.r * if arrow { 0.7 } else { 0.9 }, it.r * 1.6, FG, 1.0);
     }
     let r = sc.stick_radius();
     for &((sx, sy), (x, y)) in sticks {
@@ -157,6 +160,6 @@ pub fn splash(cr: &Context, w: f64, h: f64, alpha: f64) {
     cr.rectangle(0.0, 0.0, w, h);
     let _ = cr.fill();
     let a = alpha.clamp(0.0, 1.0);
-    text(cr, "Hingeboard", w / 2.0, h * 0.45, h * 0.09, w, (1.0, 1.0, 1.0), a);
-    text(cr, "altbryson.com", w / 2.0, h * 0.58, h * 0.045, w, (1.0, 1.0, 1.0), a * 0.7);
+    text(cr, "Hingeboard", (w / 2.0, h * 0.45), h * 0.09, w, (1.0, 1.0, 1.0), a);
+    text(cr, "altbryson.com", (w / 2.0, h * 0.58), h * 0.045, w, (1.0, 1.0, 1.0), a * 0.7);
 }
