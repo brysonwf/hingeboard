@@ -66,7 +66,7 @@ impl State {
     fn pressed(&self) -> Vec<Hit> {
         self.touches.values().map(|t| t.hit).collect()
     }
-    fn sticks(&self) -> Vec<((f64, f64), (f64, f64))> {
+    fn sticks(&self) -> Vec<crate::draw::Stick> {
         self.touches.values().filter(|t| matches!(t.hit, Hit::Stick(_))).map(|t| (t.start, t.last)).collect()
     }
     fn trackpad_fingers(&self) -> usize {
