@@ -19,6 +19,12 @@ Built natively on the Surface Duo 2 (OpenDuo, Debian 13, rustc 1.85: `cargo buil
   mouse (high-resolution wheels). No compositor touchpad settings: the same on every phone OS. The libinput virtual
   touchpad (vtouchpad.rs) and the KWin settings of branch trackpad-mac are superseded. `tools/gesture-e2e.py` tests it
   without hands (a fake touchscreen in, the mouse read back): all 5 gestures pass on a Duo 2.
+- **Mac feel (12-21, "exactly like the mac")**: a smooth acceleration curve (fine when slow, far when fast; finger speed
+  smoothed), a resting thumb ignored, scrolling 1:1 when slow and faster on flicks with a Mac-like glide (speeds per
+  touchscreen frame: the second finger of a frame came 0 ms after the first and made a flick glide 80 notches), and
+  three-finger drag. ~/.config/hingeboard/trackpad.conf: `speed = 1.0` (0.3-3), `natural = on`, `three_finger_drag =
+  off`. Not possible from a virtual mouse: smooth pinch and three-finger swipes (those need the compositor's pointer
+  gestures); pinch zooms in Ctrl + wheel steps. Still to do: Bryson's fingers on it at the LG.
 - Works on the Duo: the three input devices (Hingeboard, Hingeboard trackpad, Hingeboard gamepad), the layer surface on
   DSI-1, rotated for laptop posture (`--rotate 90`), over the whole panel (exclusive zone -1).
 - **OpenDuo gives the layer shell only to trusted clients** (duo-wc's trust factory: the session's shell, lock and

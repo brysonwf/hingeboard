@@ -15,7 +15,7 @@ use std::time::Instant;
 /// `rot` is the way the trackpad is drawn (90 or 270: held sideways). False if the touchscreen cannot be grabbed.
 pub fn attach(st: &Rc<RefCell<State>>, name: &str, rot: i32) -> bool {
     let Some((rx, (w_mm, h_mm))) = crate::padtouch::open(name) else { return false };
-    let mut engine = Engine::new(Config::default());
+    let mut engine = Engine::new(Config::load());
     let (st, t0, mut frac) = (st.clone(), Instant::now(), (0.0, 0.0));
     glib::timeout_add_local(std::time::Duration::from_millis(8), move || {
         let t = t0.elapsed().as_secs_f64();

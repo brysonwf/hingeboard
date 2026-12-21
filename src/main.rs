@@ -5,6 +5,7 @@ mod app;
 mod dictate;
 mod draw;
 mod gestures;
+mod gestures_cfg;
 mod icons;
 mod input;
 mod keys;

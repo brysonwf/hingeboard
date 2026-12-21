@@ -137,3 +137,109 @@ fn the_last_finger_of_a_scroll_does_not_move_the_pointer() {
     e.up(1, 0.1);
     assert!(slide(&mut e, 0, (20.0, 40.0), (10.0, 0.0), 5, 0.1).is_empty());
 }
+
+#[test]
+fn a_resting_thumb_is_ignored() {
+    let mut e = engine();
+    e.down(0, 20.0, 100.0, 0.0); // the thumb, still
+    e.down(1, 40.0, 40.0, 0.0);
+    let out = slide(&mut e, 1, (40.0, 40.0), (20.0, 0.0), 10, 0.0);
+    let right: i32 = out.iter().map(|o| if let Out::Move(x, _) = o { *x } else { 0 }).sum();
+    assert!(right > 60, "the moving finger points: {right} px");
+    assert!(!out.iter().any(|o| matches!(o, Out::Scroll(..) | Out::Zoom(_))));
+}
+
+#[test]
+fn three_fingers_drag_only_when_switched_on() {
+    let run = |on: bool| {
+        let mut e = Engine::new(Config { three_finger_drag: on, ..Config::default() });
+        for (i, x) in [20.0, 35.0, 50.0].into_iter().enumerate() {
+            e.down(i, x, 40.0, 0.0);
+        }
+        let mut out = Vec::new();
+        for s in 1..=10 {
+            for i in 0..3 {
+                let x = 20.0 + 15.0 * i as f64 + 2.0 * s as f64;
+                out.extend(e.moved(i, x, 40.0, 0.01 * s as f64));
+            }
+        }
+        for i in 0..3 {
+            out.extend(e.up(i, 0.2));
+        }
+        out
+    };
+    let on = run(true);
+    assert_eq!(on.first(), Some(&Out::Button(Btn::Left, true)));
+    assert_eq!(on.last(), Some(&Out::Button(Btn::Left, false)));
+    assert!(on.iter().any(|o| matches!(o, Out::Move(x, _) if *x > 0)));
+    assert!(run(false).is_empty(), "off: three moving fingers do nothing");
+}
+
+#[test]
+fn the_pointer_curve_is_precise_slow_and_far_fast() {
+    let c = Config::default();
+    assert!(c.pointer_gain(5.0) < c.px_per_mm * 0.6, "slow is fine-grained");
+    assert!(c.pointer_gain(500.0) > c.px_per_mm * 3.0, "fast goes far");
+    let mut last = 0.0;
+    for v in (0..60).map(|i| i as f64 * 10.0) {
+        let g = c.pointer_gain(v);
+        assert!(g >= last, "the gain never drops as the finger speeds up");
+        last = g;
+    }
+    assert!(c.scroll_gain(800.0) > c.scroll_gain(10.0) * 2.0, "a flick scrolls further");
+}
+
+#[test]
+fn the_owners_settings_file() {
+    let c = Config::with_file("speed = 2\nnatural = off  # like a mouse wheel\nthree_finger_drag = on\nbogus = 7\n");
+    assert!((c.px_per_mm - Config::default().px_per_mm * 2.0).abs() < 1e-9);
+    assert!(!c.natural && c.three_finger_drag);
+    assert!((Config::with_file("speed = 99").px_per_mm - Config::default().px_per_mm * 3.0).abs() < 1e-9);
+    assert_eq!(Config::with_file("").natural, Config::default().natural);
+}
+
+#[test]
+fn natural_off_scrolls_the_other_way() {
+    let mut e = Engine::new(Config { natural: false, ..Config::default() });
+    e.down(0, 20.0, 40.0, 0.0);
+    e.down(1, 40.0, 40.0, 0.0);
+    let mut v = 0.0;
+    for i in 1..=10 {
+        let y = 40.0 - 2.0 * i as f64;
+        for o in e.moved(0, 20.0, y, 0.01 * i as f64).into_iter().chain(e.moved(1, 40.0, y, 0.01 * i as f64)) {
+            if let Out::Scroll(_, dy) = o {
+                v += dy;
+            }
+        }
+    }
+    assert!(v > 200.0, "fingers up = wheel up without natural scrolling: {v}");
+}
+
+#[test]
+fn a_two_finger_flick_glides_a_sensible_distance() {
+    // both fingers of a frame arrive at the same time, as from a real touchscreen: 28 mm in 0.14 s
+    let mut e = engine();
+    e.down(0, 20.0, 60.0, 0.0);
+    e.down(1, 40.0, 60.0, 0.0);
+    let mut total = 0.0;
+    for i in 1..=14 {
+        let (y, t) = (60.0 - 2.0 * i as f64, 0.01 * i as f64);
+        for o in e.moved(0, 20.0, y, t).into_iter().chain(e.moved(1, 40.0, y, t)) {
+            if let Out::Scroll(_, dy) = o {
+                total += dy;
+            }
+        }
+    }
+    e.up(0, 0.15);
+    e.up(1, 0.15);
+    let swipe = total;
+    for i in 1..200 {
+        for o in e.tick(0.15 + 0.008 * i as f64) {
+            if let Out::Scroll(_, dy) = o {
+                total += dy;
+            }
+        }
+    }
+    let notches = -total / 120.0;
+    assert!(swipe < 0.0 && notches > 5.0 && notches < 30.0, "swipe {swipe}, with glide {notches} notches");
+}
