@@ -197,7 +197,7 @@ pub fn build(app: &gtk::Application, opts: Rc<Options>) {
         // the whole panel is Hingeboard's trackpad (trackpad.rs); without a touchscreen to grab, the window's touches
         let touch = std::env::var("HINGEBOARD_TOUCH").unwrap_or_default();
         let rot = st.borrow().rotate;
-        if touch.is_empty() || !crate::trackpad::attach(&st, &touch, rot) {
+        if touch.is_empty() || !crate::trackpad::start(&st.borrow().dev, &touch, rot) {
             crate::padtouch::attach(&st, &area, &win);
         }
     }

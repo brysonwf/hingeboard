@@ -14,6 +14,7 @@ mod openduo;
 mod padtouch;
 mod popup;
 mod scene;
+mod scroll;
 mod trackpad;
 
 use gtk::glib;

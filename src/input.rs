@@ -6,6 +6,7 @@ use evdev::{
     UinputAbsSetup,
 };
 use std::io;
+use std::sync::{Arc, Mutex};
 
 pub const PAD_BUTTONS: [Key; 8] = [
     Key::BTN_SOUTH,
@@ -21,10 +22,24 @@ pub const PAD_BUTTONS: [Key; 8] = [
 /// The longest pointer move sent as one event, in pixels (see Dev::motion).
 const MOTION_STEP: i32 = 60;
 
+/// One device, shared by the window and the trackpad's thread.
+#[derive(Clone)]
+struct Shared(Arc<Mutex<VirtualDevice>>);
+
+impl Shared {
+    fn new(d: VirtualDevice) -> Self {
+        Shared(Arc::new(Mutex::new(d)))
+    }
+    fn emit(&self, ev: &[InputEvent]) -> io::Result<()> {
+        self.0.lock().unwrap_or_else(|p| p.into_inner()).emit(ev)
+    }
+}
+
+#[derive(Clone)]
 pub struct Devices {
-    kbd: VirtualDevice,
-    mouse: VirtualDevice,
-    pad: VirtualDevice,
+    kbd: Shared,
+    mouse: Shared,
+    pad: Shared,
     /// High-resolution scroll sent but not yet a whole notch (horizontal, vertical; 120 = a notch).
     notch: (i32, i32),
 }
@@ -74,7 +89,12 @@ fn gamepad() -> io::Result<VirtualDevice> {
 
 impl Devices {
     pub fn new(keyboard_codes: impl IntoIterator<Item = Key>) -> io::Result<Self> {
-        Ok(Devices { kbd: keyboard(keyboard_codes)?, mouse: mouse()?, pad: gamepad()?, notch: (0, 0) })
+        Ok(Devices {
+            kbd: Shared::new(keyboard(keyboard_codes)?),
+            mouse: Shared::new(mouse()?),
+            pad: Shared::new(gamepad()?),
+            notch: (0, 0),
+        })
     }
 
     pub fn key(&mut self, code: Key, down: bool) {
