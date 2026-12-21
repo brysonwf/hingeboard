@@ -168,24 +168,17 @@ pub fn build(app: &gtk::Application, opts: Rc<Options>) {
         crate::openduo::back_to_phone();
         glib::Propagation::Proceed
     });
-    let l = lock.clone();
-    glib::unix_signal_add_local(15, move || {
-        {
-            let mut g = l.borrow_mut();
-            g.1.close();
-            g.0.release();
-        }
-        std::process::exit(0)
-    });
-    let l = lock;
-    glib::unix_signal_add_local(2, move || {
-        {
-            let mut g = l.borrow_mut();
-            g.1.close();
-            g.0.release();
-        }
-        std::process::exit(0)
-    });
+    for signal in [15, 2] {
+        let l = lock.clone();
+        glib::unix_signal_add_local(signal, move || {
+            {
+                let mut g = l.borrow_mut();
+                g.1.close();
+                g.0.release();
+            }
+            std::process::exit(0)
+        });
+    }
     let (s, a) = (st.clone(), area.clone());
     glib::timeout_add_local(std::time::Duration::from_millis(50), move || {
         a.queue_draw();
@@ -199,6 +192,11 @@ pub fn build(app: &gtk::Application, opts: Rc<Options>) {
         let rot = st.borrow().rotate;
         if touch.is_empty() || !crate::trackpad::start(&st.borrow().dev, &touch, rot) {
             crate::padtouch::attach(&st, &area, &win);
+        }
+    } else if let Ok(touch) = std::env::var("HINGEBOARD_PAD_TOUCH") {
+        // one program: the keyboard here, the other panel's touchscreen as its trackpad; closing gives both back
+        if !crate::trackpad::start(&st.borrow().dev, &touch, st.borrow().rotate) {
+            eprintln!("hingeboard: no trackpad on touchscreen {touch:?}");
         }
     }
     win.present();

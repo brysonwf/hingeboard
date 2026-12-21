@@ -1,0 +1,19 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Keeps a panel dark while a command runs (root); the light comes back when it ends, however it ends:
+#   hingeboard-dark DSI-2 hingeboard --hardware-trackpad --touch "Surface Duo 2 Touchscreen Right"
+# The compositor's own switch where it has one (OpenDuo), else HINGEBOARD_BACKLIGHT=/sys/class/backlight/...
+P=${1:?panel}; shift
+ADMIN=/run/duo-wc/admin.sock BL=${HINGEBOARD_BACKLIGHT:-/nonexistent}
+WAS=$(cat "$BL/brightness" 2> /dev/null)
+light() {
+	if [ -S "$ADMIN" ]; then DUO_WC_SOCKET=$ADMIN duoctl set_power "$P" "$1" > /dev/null
+	elif [ "$1" = off ]; then [ -z "$WAS" ] || echo 0 > "$BL/brightness"
+	else [ -z "$WAS" ] || echo "$WAS" > "$BL/brightness"; fi
+}
+"$@" &
+C=$!
+trap 'kill $C 2> /dev/null' INT TERM
+light off
+while kill -0 $C 2> /dev/null; do wait $C; done
+light on

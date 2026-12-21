@@ -4,8 +4,9 @@ stands in for the panel, Hingeboard runs as the trackpad on it (HINGEBOARD_TOUCH
 injected, and what Hingeboard's virtual mouse ("Hingeboard trackpad") sends is read back.
 
 usage (as a user in the input group, with a Wayland session or --windowed):
-    python3 tools/gesture-e2e.py /path/to/hingeboard [--hardware]
---hardware tests the window-less trackpad (hingeboard --hardware-trackpad) and its way out (five fingers held).
+    python3 tools/gesture-e2e.py /path/to/hingeboard [--hardware | --keyboard]
+--hardware tests the window-less trackpad (hingeboard --hardware-trackpad), --keyboard the keyboard with the other
+panel as its trackpad (HINGEBOARD_PAD_TOUCH). Always: closing Hingeboard gives the touchscreen back.
 Prints one line per gesture: PASS / FAIL and what the mouse sent.
 """
 import os
@@ -69,6 +70,17 @@ def record(dev, out, stop):
             out.append(("rel", e.REL[ev.code], ev.value))
 
 
+def taken():
+    """Whether the fake touchscreen is grabbed (the phone's interface cannot see its fingers)."""
+    dev = next(d for d in map(evdev.InputDevice, evdev.list_devices()) if d.name == NAME)
+    try:
+        dev.grab()
+        dev.ungrab()
+        return False
+    except OSError:
+        return True
+
+
 def gesture(f, name, steps):
     for changes, pause in steps:
         f.frame(changes)
@@ -86,8 +98,14 @@ def run(hb, log):
     ui = fake_screen()
     time.sleep(0.5)
     env = dict(os.environ, HINGEBOARD_ROLE="trackpad", HINGEBOARD_TOUCH=NAME, HINGEBOARD_ROTATE="0")
-    hard = "--hardware" in sys.argv
-    proc = subprocess.Popen([hb] + (["--hardware-trackpad"] if hard else ["--trackpad", "--windowed"]), env=env, stdout=subprocess.DEVNULL,
+    args = ["--trackpad", "--windowed"]
+    if "--hardware" in sys.argv:
+        args = ["--hardware-trackpad"]
+    elif "--keyboard" in sys.argv:
+        args = ["--windowed"]
+        del env["HINGEBOARD_ROLE"], env["HINGEBOARD_TOUCH"]
+        env["HINGEBOARD_PAD_TOUCH"] = NAME
+    proc = subprocess.Popen([hb] + args, env=env, stdout=subprocess.DEVNULL,
                             stderr=log)
     mouse = None
     for _ in range(50):
@@ -130,18 +148,13 @@ def run(hb, log):
             summary[a] = summary.get(a, 0) + (v if k == "rel" else 1)
         print(("PASS" if good else "FAIL") + f": {name}  {summary}")
         time.sleep(0.4)
-    if hard:
-        five = {i: (c[0] - 300 + 150 * i, c[1]) for i in range(5)}
-        f.frame(five)
-        time.sleep(0.5)
-        early = proc.poll() is not None
-        time.sleep(1.0)
-        good = not early and proc.poll() == 0
-        fails += not good
-        print(("PASS" if good else "FAIL") + f": 5 fingers held 1 s = the screen back (exit {proc.poll()})")
+    held = taken()
     stop.set()
     proc.terminate()
     proc.wait(timeout=5)
+    good = held and not taken()
+    fails += not good
+    print(("PASS" if good else "FAIL") + f": closing gives the touchscreen back (taken while open: {held})")
     ui.close()
     return 1 if fails else 0
 

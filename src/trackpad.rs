@@ -13,18 +13,14 @@ use std::time::{Duration, Instant, SystemTime};
 /// The glide's frame time: 125 steps a second, above the panels' and most monitors' refresh rate.
 const TICK: Duration = Duration::from_millis(8);
 
-/// The hardware trackpad's way out: this many fingers held this long give the screen back.
-const EXIT_FINGERS: usize = 5;
-const EXIT_HOLD: Duration = Duration::from_secs(1);
-
 /// The panel as a trackpad and nothing else (`hingeboard --hardware-trackpad`; Bryson 2026-12-21: "stop giving the os
 /// the screen and hardware convert it to a trackpad"): no window, no compositor, only the grabbed touchscreen and the
-/// virtual mouse. Returns when five fingers are held for a second; false if the touchscreen cannot be grabbed.
-pub fn hardware(dev: Devices, name: &str, rot: i32) -> bool {
-    let Some((rx, mm)) = crate::padtouch::open(name) else { return false };
-    eprintln!("hingeboard: {name} is a trackpad now; hold {EXIT_FINGERS} fingers for a second to give it back");
-    run(dev, rx, mm, rot, true);
-    true
+/// virtual mouse. Runs until Hingeboard is closed: the kernel then gives the touchscreen back, however it ended.
+/// Returns only if the touchscreen cannot be grabbed or goes away.
+pub fn hardware(dev: Devices, name: &str, rot: i32) {
+    let Some((rx, mm)) = crate::padtouch::open(name) else { return };
+    eprintln!("hingeboard: {name} is a trackpad until Hingeboard closes");
+    run(dev, rx, mm, rot);
 }
 
 /// Grabs the touchscreen `name` and runs the gestures on it. `rot` is the way the trackpad is drawn (90 or 270: held
@@ -32,27 +28,18 @@ pub fn hardware(dev: Devices, name: &str, rot: i32) -> bool {
 pub fn start(dev: &Devices, name: &str, rot: i32) -> bool {
     let Some((rx, mm)) = crate::padtouch::open(name) else { return false };
     let dev = dev.clone();
-    std::thread::spawn(move || run(dev, rx, mm, rot, false));
+    std::thread::spawn(move || run(dev, rx, mm, rot));
     true
 }
 
-fn run(mut dev: Devices, rx: Receiver<Frame>, mm: (f64, f64), rot: i32, can_exit: bool) {
-    let (mut down, mut hold) = (0usize, None::<Instant>);
+fn run(mut dev: Devices, rx: Receiver<Frame>, mm: (f64, f64), rot: i32) {
     let (mut engine, t0, mut frac) = (Engine::new(Config::load()), Instant::now(), (0.0, 0.0));
     loop {
-        let frame = if engine.busy() || hold.is_some() {
+        let frame = if engine.busy() {
             rx.recv_timeout(TICK)
         } else {
             rx.recv().map_err(|_| RecvTimeoutError::Disconnected) // nothing to do: sleep until a touch
         };
-        if let Ok(f) = &frame {
-            down += f.fingers.iter().filter(|f| matches!(f, Finger::Down(..))).count();
-            down = down.saturating_sub(f.fingers.iter().filter(|f| matches!(f, Finger::Up(_))).count());
-            hold = if can_exit && down >= EXIT_FINGERS { hold.or(Some(Instant::now())) } else { None };
-        }
-        if hold.is_some_and(|h| h.elapsed() >= EXIT_HOLD) {
-            return;
-        }
         let now = t0.elapsed().as_secs_f64();
         let out = match frame {
             Ok(f) => {

@@ -27,9 +27,10 @@ Built natively on the Surface Duo 2 (OpenDuo, Debian 13, rustc 1.85: `cargo buil
   gestures); pinch zooms in Ctrl + wheel steps. Still to do: Bryson's fingers on it at the LG.
 - **Hardware trackpad (12-21, "stop giving the os the screen and hardware convert it to a trackpad")**:
   `hingeboard --hardware-trackpad --touch NAME` takes the touchscreen from the kernel, draws nothing and needs no compositor
-  or layer shell (so it runs on OpenDuo); `session/hingeboard-trackpad PANEL NAME` (root) also darkens the panel. Five
-  fingers held for a second give the screen back. Checked on a Duo 2: right panel dark, its touchscreen exclusively
-  Hingeboard's, back on after the stop; gestures through a fake touchscreen. Not yet: real fingers on the dark panel.
+  or layer shell (so it runs on OpenDuo). With the keyboard it is one program: HINGEBOARD_PAD_TOUCH=NAME makes the
+  other panel the trackpad. Closing Hingeboard gives the touchscreen back (Bryson: "No 5 finger restore", "Hingeboard
+  closing will resolve"). `session/hingeboard-dark PANEL COMMAND...` (root) keeps a panel dark while COMMAND runs.
+  Not yet: real fingers on the dark panel.
 - Speeds use the kernel's frame times on a thread of their own; taps hold the button 0.18 s so a tap-drag is one press
   (`tap_drag = off` in trackpad.conf: instant clicks, no tap-drag).
 - Works on the Duo: the three input devices (Hingeboard, Hingeboard trackpad, Hingeboard gamepad), the layer surface on

@@ -82,15 +82,9 @@ fn hardware_trackpad(args: &[String]) -> glib::ExitCode {
     let touch = arg(args, "--touch").or_else(|| std::env::var("HINGEBOARD_TOUCH").ok()).unwrap_or_default();
     let rot = arg(args, "--rotate").or_else(|| std::env::var("HINGEBOARD_ROTATE").ok());
     let rot = rot.and_then(|r| r.parse().ok()).unwrap_or(90);
-    let done = match input::Devices::new([evdev::Key::KEY_LEFTCTRL]) {
+    match input::Devices::new([evdev::Key::KEY_LEFTCTRL]) {
         Ok(dev) => trackpad::hardware(dev, &touch, rot),
-        Err(e) => {
-            eprintln!("hingeboard: cannot create the virtual mouse (/dev/uinput): {e}");
-            false
-        }
-    };
-    if done {
-        return glib::ExitCode::SUCCESS;
+        Err(e) => eprintln!("hingeboard: cannot create the virtual mouse (/dev/uinput): {e}"),
     }
     eprintln!("hingeboard: no trackpad on touchscreen {touch:?} (--touch NAME, as in /proc/bus/input/devices)");
     glib::ExitCode::FAILURE
