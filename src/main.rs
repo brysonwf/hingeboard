@@ -16,6 +16,7 @@ mod popup;
 mod scene;
 mod scroll;
 mod trackpad;
+mod vtouchpad;
 
 use gtk::glib;
 use gtk::prelude::*;

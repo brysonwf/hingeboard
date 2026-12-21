@@ -33,7 +33,14 @@ pub fn start(dev: &Devices, name: &str, rot: i32) -> bool {
 }
 
 fn run(mut dev: Devices, rx: Receiver<Frame>, mm: (f64, f64), rot: i32) {
-    let (mut engine, t0, mut frac) = (Engine::new(Config::load()), Instant::now(), (0.0, 0.0));
+    let cfg = Config::load();
+    if cfg.touchpad {
+        match crate::vtouchpad::build(if rot == 0 { mm } else { (mm.1, mm.0) }) {
+            Ok(pad) => return crate::vtouchpad::run(pad, rx, |x, y| place(x, y, mm, rot)),
+            Err(e) => eprintln!("hingeboard: no touchpad device ({e}): the trackpad works as a mouse"),
+        }
+    }
+    let (mut engine, t0, mut frac) = (Engine::new(cfg), Instant::now(), (0.0, 0.0));
     loop {
         let frame = if engine.busy() {
             rx.recv_timeout(TICK)
@@ -59,13 +66,17 @@ fn run(mut dev: Devices, rx: Receiver<Frame>, mm: (f64, f64), rot: i32) {
     }
 }
 
-/// A finger's panel position (0..1, native) in millimetres, turned the way the trackpad is held (as app::unrotate).
-fn change(f: &Finger, (w, h): (f64, f64), rot: i32) -> Change {
-    let place = |x: f64, y: f64| match rot {
+/// A panel position (0..1, native) in millimetres, turned the way the trackpad is held (as app::unrotate).
+fn place(x: f64, y: f64, (w, h): (f64, f64), rot: i32) -> (f64, f64) {
+    match rot {
         90 => (y * h, (1.0 - x) * w),
         270 => ((1.0 - y) * h, x * w),
         _ => (x * w, y * h),
-    };
+    }
+}
+
+fn change(f: &Finger, mm: (f64, f64), rot: i32) -> Change {
+    let place = |x: f64, y: f64| place(x, y, mm, rot);
     match *f {
         Finger::Down(i, x, y) => {
             let (x, y) = place(x, y);

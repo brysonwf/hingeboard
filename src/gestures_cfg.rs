@@ -48,6 +48,8 @@ pub struct Config {
     pub natural: bool,
     pub tap_drag: bool,
     pub three_finger_drag: bool,
+    /// A real touchpad device instead of these gestures (vtouchpad.rs).
+    pub touchpad: bool,
 }
 
 impl Default for Config {
@@ -77,6 +79,7 @@ impl Default for Config {
             natural: true,
             tap_drag: true,
             three_finger_drag: false,
+            touchpad: false,
         }
     }
 }
@@ -126,6 +129,7 @@ impl Config {
                 "natural" => c.natural = on,
                 "tap_drag" => c.tap_drag = on,
                 "three_finger_drag" => c.three_finger_drag = on,
+                "device" => c.touchpad = v == "touchpad",
                 _ => {}
             }
         }
@@ -136,7 +140,9 @@ impl Config {
     pub fn load() -> Self {
         let base = std::env::var("XDG_CONFIG_HOME")
             .unwrap_or_else(|_| format!("{}/.config", std::env::var("HOME").unwrap_or_default()));
-        Config::with_file(&std::fs::read_to_string(format!("{base}/hingeboard/trackpad.conf")).unwrap_or_default())
+        let file = std::fs::read_to_string(format!("{base}/hingeboard/trackpad.conf")).unwrap_or_default();
+        let env = std::env::var("HINGEBOARD_PAD_DEVICE").map(|d| format!("device = {d}\n")).unwrap_or_default();
+        Config::with_file(&(env + &file)) // the owner's file has the last word
     }
 }
 

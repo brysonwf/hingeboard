@@ -19,6 +19,11 @@ Built natively on the Surface Duo 2 (OpenDuo, Debian 13, rustc 1.85: `cargo buil
   mouse (high-resolution wheels). No compositor touchpad settings: the same on every phone OS. The libinput virtual
   touchpad (vtouchpad.rs) and the KWin settings of branch trackpad-mac are superseded. `tools/gesture-e2e.py` tests it
   without hands (a fake touchscreen in, the mouse read back): all 5 gestures pass on a Duo 2.
+- **A real touchpad (12-21, "hardware as a trackpad and not emulated")**: `src/vtouchpad.rs` puts the panel's fingers
+  unchanged into a multitouch touchpad device ("Hingeboard touchpad", ID_INPUT_TOUCHPAD, the panel's true size), so the
+  system does what it does for a laptop's: glide, smooth pinch, three-finger swipes. `device = touchpad` in
+  trackpad.conf or HINGEBOARD_PAD_DEVICE=touchpad; it needs a compositor that sets touchpads up (GNOME, Plasma, and
+  duo-wc with OpenDuo branch duo-wc-touchpad). Without it the gestures below run, through a virtual mouse.
 - **Mac feel (12-21, "exactly like the mac")**: a smooth acceleration curve (fine when slow, far when fast; finger speed
   smoothed), a resting thumb ignored, scrolling 1:1 when slow and faster on flicks with a Mac-like glide (speeds per
   touchscreen frame: the second finger of a frame came 0 ms after the first and made a flick glide 80 notches), and
