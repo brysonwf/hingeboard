@@ -1,12 +1,22 @@
 //! The kernel input devices Hingeboard types and points with (uinput): a keyboard, a mouse and an Xbox-360-style
 //! gamepad (vendor 045e:028e, so games map it). Any compositor sees them as real devices, with no extra hop.
 use evdev::uinput::{VirtualDevice, VirtualDeviceBuilder};
-use evdev::{AbsInfo, AbsoluteAxisType, AttributeSet, BusType, EventType, InputEvent, InputId, Key,
-            RelativeAxisType, UinputAbsSetup};
+use evdev::{
+    AbsInfo, AbsoluteAxisType, AttributeSet, BusType, EventType, InputEvent, InputId, Key, RelativeAxisType,
+    UinputAbsSetup,
+};
 use std::io;
 
-pub const PAD_BUTTONS: [Key; 8] = [Key::BTN_SOUTH, Key::BTN_EAST, Key::BTN_NORTH, Key::BTN_WEST, Key::BTN_TL,
-                                   Key::BTN_TR, Key::BTN_SELECT, Key::BTN_START];
+pub const PAD_BUTTONS: [Key; 8] = [
+    Key::BTN_SOUTH,
+    Key::BTN_EAST,
+    Key::BTN_NORTH,
+    Key::BTN_WEST,
+    Key::BTN_TL,
+    Key::BTN_TR,
+    Key::BTN_SELECT,
+    Key::BTN_START,
+];
 
 /// The longest pointer move sent as one event, in pixels (see Dev::motion).
 const MOTION_STEP: i32 = 60;
@@ -31,18 +41,22 @@ fn keyboard(codes: impl IntoIterator<Item = Key>) -> io::Result<VirtualDevice> {
 
 fn mouse() -> io::Result<VirtualDevice> {
     let mut rel = AttributeSet::<RelativeAxisType>::new();
-    for a in [RelativeAxisType::REL_X, RelativeAxisType::REL_Y, RelativeAxisType::REL_WHEEL,
-              RelativeAxisType::REL_HWHEEL] {
+    for a in
+        [RelativeAxisType::REL_X, RelativeAxisType::REL_Y, RelativeAxisType::REL_WHEEL, RelativeAxisType::REL_HWHEEL]
+    {
         rel.insert(a);
     }
-    VirtualDeviceBuilder::new()?.name("Hingeboard trackpad")
+    VirtualDeviceBuilder::new()?
+        .name("Hingeboard trackpad")
         .with_keys(&keys([Key::BTN_LEFT, Key::BTN_RIGHT]))?
-        .with_relative_axes(&rel)?.build()
+        .with_relative_axes(&rel)?
+        .build()
 }
 
 fn gamepad() -> io::Result<VirtualDevice> {
     let stick = AbsInfo::new(0, -32768, 32767, 16, 128, 0);
-    let mut b = VirtualDeviceBuilder::new()?.name("Hingeboard gamepad")
+    let mut b = VirtualDeviceBuilder::new()?
+        .name("Hingeboard gamepad")
         .input_id(InputId::new(BusType::BUS_USB, 0x045e, 0x028e, 0x110))
         .with_keys(&keys(PAD_BUTTONS))?;
     for axis in [AbsoluteAxisType::ABS_X, AbsoluteAxisType::ABS_Y, AbsoluteAxisType::ABS_RX, AbsoluteAxisType::ABS_RY] {
@@ -81,23 +95,32 @@ impl Devices {
         for i in 1..=steps {
             let (x, y) = (dx * i / steps - sent_x, dy * i / steps - sent_y);
             (sent_x, sent_y) = (sent_x + x, sent_y + y);
-            let _ = self.mouse.emit(&[InputEvent::new(EventType::RELATIVE, RelativeAxisType::REL_X.0, x),
-                                      InputEvent::new(EventType::RELATIVE, RelativeAxisType::REL_Y.0, y)]);
+            let _ = self.mouse.emit(&[
+                InputEvent::new(EventType::RELATIVE, RelativeAxisType::REL_X.0, x),
+                InputEvent::new(EventType::RELATIVE, RelativeAxisType::REL_Y.0, y),
+            ]);
         }
     }
 
     pub fn scroll(&mut self, dx: i32, dy: i32) {
-        let _ = self.mouse.emit(&[InputEvent::new(EventType::RELATIVE, RelativeAxisType::REL_WHEEL.0, dy),
-                                  InputEvent::new(EventType::RELATIVE, RelativeAxisType::REL_HWHEEL.0, dx)]);
+        let _ = self.mouse.emit(&[
+            InputEvent::new(EventType::RELATIVE, RelativeAxisType::REL_WHEEL.0, dy),
+            InputEvent::new(EventType::RELATIVE, RelativeAxisType::REL_HWHEEL.0, dx),
+        ]);
     }
 
     /// A thumbstick position, each axis -1.0..1.0 (side 0 = left stick ABS_X/Y, 1 = right stick ABS_RX/RY).
     pub fn stick(&mut self, side: u8, x: f64, y: f64) {
-        let (ax, ay) = if side == 0 { (AbsoluteAxisType::ABS_X, AbsoluteAxisType::ABS_Y) }
-                       else { (AbsoluteAxisType::ABS_RX, AbsoluteAxisType::ABS_RY) };
+        let (ax, ay) = if side == 0 {
+            (AbsoluteAxisType::ABS_X, AbsoluteAxisType::ABS_Y)
+        } else {
+            (AbsoluteAxisType::ABS_RX, AbsoluteAxisType::ABS_RY)
+        };
         let v = |f: f64| (f.clamp(-1.0, 1.0) * 32767.0) as i32;
-        let _ = self.pad.emit(&[InputEvent::new(EventType::ABSOLUTE, ax.0, v(x)),
-                                InputEvent::new(EventType::ABSOLUTE, ay.0, v(y))]);
+        let _ = self.pad.emit(&[
+            InputEvent::new(EventType::ABSOLUTE, ax.0, v(x)),
+            InputEvent::new(EventType::ABSOLUTE, ay.0, v(y)),
+        ]);
     }
 
     pub fn pad_button(&mut self, code: Key, down: bool) {

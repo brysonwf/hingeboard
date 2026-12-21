@@ -18,8 +18,11 @@ fn auto_rotate_on() -> Option<bool> {
 fn set_auto_rotate(on: bool) {
     let arg = if on { "on" } else { "off" };
     let root = std::env::var("USER").map(|u| u == "root").unwrap_or(false);
-    let st = if root { Command::new(HELPER).args(["auto-rotate", arg]).status() }
-             else { Command::new("sudo").args(["-n", HELPER, "auto-rotate", arg]).status() };
+    let st = if root {
+        Command::new(HELPER).args(["auto-rotate", arg]).status()
+    } else {
+        Command::new("sudo").args(["-n", HELPER, "auto-rotate", arg]).status()
+    };
     if !matches!(st, Ok(s) if s.success()) {
         eprintln!("hingeboard: could not turn auto-rotate {arg}");
     }
@@ -53,7 +56,8 @@ impl Drop for RotationLock {
 }
 
 fn duoctl(args: &[&str]) -> bool {
-    let ok = matches!(Command::new("duoctl").args(args).stdout(std::process::Stdio::null()).status(), Ok(s) if s.success());
+    let ok =
+        matches!(Command::new("duoctl").args(args).stdout(std::process::Stdio::null()).status(), Ok(s) if s.success());
     if !ok {
         eprintln!("hingeboard: duoctl {} failed", args.join(" "));
     }
@@ -61,7 +65,10 @@ fn duoctl(args: &[&str]) -> bool {
 }
 
 pub fn external_connected() -> bool {
-    std::fs::read_dir("/sys/class/drm").into_iter().flatten().flatten()
+    std::fs::read_dir("/sys/class/drm")
+        .into_iter()
+        .flatten()
+        .flatten()
         .filter(|e| e.file_name().to_string_lossy().contains("-DP-"))
         .any(|e| std::fs::read_to_string(e.path().join("status")).map(|s| s.trim() == "connected").unwrap_or(false))
 }
@@ -78,10 +85,10 @@ pub struct Desktop {
 impl Desktop {
     pub fn open(keys_output: &str) -> Self {
         if in_desktop_session() {
-            return Desktop { on: false, trackpad: false };              // our own labwc + LXQt desktop
+            return Desktop { on: false, trackpad: false }; // our own labwc + LXQt desktop
         }
         if Command::new("duoctl").arg("get_state").stdout(std::process::Stdio::null()).status().is_err() {
-            return Desktop { on: false, trackpad: false };              // not OpenDuo
+            return Desktop { on: false, trackpad: false }; // not OpenDuo
         }
         let other = if keys_output == "DSI-1" { "DSI-2" } else { "DSI-1" };
         if external_connected() {

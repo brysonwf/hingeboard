@@ -4,8 +4,10 @@
 //! two-finger scrolling and three/four-finger gestures exactly as on any Linux laptop, tunable in the desktop's
 //! Touchpad settings. Hingeboard no longer moves the pointer itself in this mode.
 use evdev::uinput::{VirtualDevice, VirtualDeviceBuilder};
-use evdev::{AbsInfo, AbsoluteAxisType as A, AttributeSet, Device, EventType, InputEvent, InputEventKind as K, Key,
-            PropType, UinputAbsSetup};
+use evdev::{
+    AbsInfo, AbsoluteAxisType as A, AttributeSet, Device, EventType, InputEvent, InputEventKind as K, Key, PropType,
+    UinputAbsSetup,
+};
 
 const SLOTS: usize = 10;
 /// The Duo 2 panel (5.8", 1344 x 1892): 85.3 x 120.1 mm. Touchpad units: 100 per mm.
@@ -45,8 +47,15 @@ fn axis(a: A, max: i32, res: i32) -> UinputAbsSetup {
 }
 
 fn build(wmax: i32, hmax: i32) -> std::io::Result<VirtualDevice> {
-    let keys = AttributeSet::from_iter([Key::BTN_LEFT, Key::BTN_TOUCH, Key::BTN_TOOL_FINGER, Key::BTN_TOOL_DOUBLETAP,
-        Key::BTN_TOOL_TRIPLETAP, Key::BTN_TOOL_QUADTAP, Key::BTN_TOOL_QUINTTAP]);
+    let keys = AttributeSet::from_iter([
+        Key::BTN_LEFT,
+        Key::BTN_TOUCH,
+        Key::BTN_TOOL_FINGER,
+        Key::BTN_TOOL_DOUBLETAP,
+        Key::BTN_TOOL_TRIPLETAP,
+        Key::BTN_TOOL_QUADTAP,
+        Key::BTN_TOOL_QUINTTAP,
+    ]);
     let props = AttributeSet::from_iter([PropType::POINTER, PropType::BUTTONPAD]);
     VirtualDeviceBuilder::new()?
         .name("Hingeboard touchpad")
@@ -127,10 +136,21 @@ fn forward(mut dev: Device, mut pad: VirtualDevice, sx: (f64, f64), sy: (f64, f6
 }
 
 /// BTN_TOUCH, the one BTN_TOOL_* for the finger count, and the single-touch position of the first finger.
-fn tool_state(out: &mut Vec<InputEvent>, fingers: usize, down: &[bool; SLOTS], pos: &[(f64, f64); SLOTS], rot: i32,
-              size: (i32, i32)) {
-    let tools = [Key::BTN_TOOL_FINGER, Key::BTN_TOOL_DOUBLETAP, Key::BTN_TOOL_TRIPLETAP, Key::BTN_TOOL_QUADTAP,
-                 Key::BTN_TOOL_QUINTTAP];
+fn tool_state(
+    out: &mut Vec<InputEvent>,
+    fingers: usize,
+    down: &[bool; SLOTS],
+    pos: &[(f64, f64); SLOTS],
+    rot: i32,
+    size: (i32, i32),
+) {
+    let tools = [
+        Key::BTN_TOOL_FINGER,
+        Key::BTN_TOOL_DOUBLETAP,
+        Key::BTN_TOOL_TRIPLETAP,
+        Key::BTN_TOOL_QUADTAP,
+        Key::BTN_TOOL_QUINTTAP,
+    ];
     out.push(ev(EventType::KEY, Key::BTN_TOUCH.code(), (fingers > 0) as i32));
     for (n, k) in tools.iter().enumerate() {
         out.push(ev(EventType::KEY, k.code(), (fingers == n + 1 || (n == 4 && fingers > 5)) as i32));

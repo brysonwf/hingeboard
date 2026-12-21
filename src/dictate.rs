@@ -66,12 +66,46 @@ fn clean(text: &str) -> String {
 
 /// A character on a US keyboard: its key and whether Shift is needed. Other characters are skipped.
 pub fn key_for(ch: char) -> Option<(Key, bool)> {
-    const LETTERS: [Key; 26] = [Key::KEY_A, Key::KEY_B, Key::KEY_C, Key::KEY_D, Key::KEY_E, Key::KEY_F, Key::KEY_G,
-        Key::KEY_H, Key::KEY_I, Key::KEY_J, Key::KEY_K, Key::KEY_L, Key::KEY_M, Key::KEY_N, Key::KEY_O, Key::KEY_P,
-        Key::KEY_Q, Key::KEY_R, Key::KEY_S, Key::KEY_T, Key::KEY_U, Key::KEY_V, Key::KEY_W, Key::KEY_X, Key::KEY_Y,
-        Key::KEY_Z];
-    const DIGITS: [Key; 10] = [Key::KEY_0, Key::KEY_1, Key::KEY_2, Key::KEY_3, Key::KEY_4, Key::KEY_5, Key::KEY_6,
-        Key::KEY_7, Key::KEY_8, Key::KEY_9];
+    const LETTERS: [Key; 26] = [
+        Key::KEY_A,
+        Key::KEY_B,
+        Key::KEY_C,
+        Key::KEY_D,
+        Key::KEY_E,
+        Key::KEY_F,
+        Key::KEY_G,
+        Key::KEY_H,
+        Key::KEY_I,
+        Key::KEY_J,
+        Key::KEY_K,
+        Key::KEY_L,
+        Key::KEY_M,
+        Key::KEY_N,
+        Key::KEY_O,
+        Key::KEY_P,
+        Key::KEY_Q,
+        Key::KEY_R,
+        Key::KEY_S,
+        Key::KEY_T,
+        Key::KEY_U,
+        Key::KEY_V,
+        Key::KEY_W,
+        Key::KEY_X,
+        Key::KEY_Y,
+        Key::KEY_Z,
+    ];
+    const DIGITS: [Key; 10] = [
+        Key::KEY_0,
+        Key::KEY_1,
+        Key::KEY_2,
+        Key::KEY_3,
+        Key::KEY_4,
+        Key::KEY_5,
+        Key::KEY_6,
+        Key::KEY_7,
+        Key::KEY_8,
+        Key::KEY_9,
+    ];
     Some(match ch {
         'a'..='z' => (LETTERS[ch as usize - 'a' as usize], false),
         'A'..='Z' => (LETTERS[ch as usize - 'A' as usize], true),

@@ -22,7 +22,9 @@ impl KeyState {
     pub fn press(&mut self, dev: &mut Devices, code: Key) -> bool {
         if is_modifier(code) {
             match self.latched.iter().position(|k| *k == code) {
-                Some(i) => { self.latched.remove(i); }
+                Some(i) => {
+                    self.latched.remove(i);
+                }
                 None => self.latched.push(code),
             }
             return false;
