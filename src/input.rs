@@ -1,5 +1,6 @@
 //! The kernel input devices Hingeboard types and points with (uinput): a keyboard, a mouse and an Xbox-360-style
 //! gamepad (vendor 045e:028e, so games map it). Any compositor sees them as real devices, with no extra hop.
+use crate::usbhid::Usb;
 use evdev::uinput::{VirtualDevice, VirtualDeviceBuilder};
 use evdev::{
     AbsInfo, AbsoluteAxisType, AttributeSet, BusType, EventType, InputEvent, InputId, Key, RelativeAxisType,
@@ -24,14 +25,23 @@ const MOTION_STEP: i32 = 60;
 
 /// One device, shared by the window and the trackpad's thread.
 #[derive(Clone)]
-struct Shared(Arc<Mutex<VirtualDevice>>);
+struct Shared(Arc<Mutex<Sink>>);
+
+/// Where the events go: a device of this phone, or the computer it is plugged into.
+enum Sink {
+    Here(VirtualDevice),
+    Computer(Usb),
+}
 
 impl Shared {
-    fn new(d: VirtualDevice) -> Self {
-        Shared(Arc::new(Mutex::new(d)))
+    fn new(s: Sink) -> Self {
+        Shared(Arc::new(Mutex::new(s)))
     }
     fn emit(&self, ev: &[InputEvent]) -> io::Result<()> {
-        self.0.lock().unwrap_or_else(|p| p.into_inner()).emit(ev)
+        match &mut *self.0.lock().unwrap_or_else(|p| p.into_inner()) {
+            Sink::Here(d) => d.emit(ev),
+            Sink::Computer(u) => u.emit(ev),
+        }
     }
 }
 
@@ -89,10 +99,14 @@ fn gamepad() -> io::Result<VirtualDevice> {
 
 impl Devices {
     pub fn new(keyboard_codes: impl IntoIterator<Item = Key>) -> io::Result<Self> {
+        let (kbd, mouse) = match crate::usbhid::dir() {
+            Some(d) => (Sink::Computer(Usb::keyboard(&d)?), Sink::Computer(Usb::mouse(&d)?)),
+            None => (Sink::Here(keyboard(keyboard_codes)?), Sink::Here(mouse()?)),
+        };
         Ok(Devices {
-            kbd: Shared::new(keyboard(keyboard_codes)?),
-            mouse: Shared::new(mouse()?),
-            pad: Shared::new(gamepad()?),
+            kbd: Shared::new(kbd),
+            mouse: Shared::new(mouse),
+            pad: Shared::new(Sink::Here(gamepad()?)),
             notch: (0, 0),
         })
     }

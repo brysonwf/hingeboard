@@ -31,6 +31,8 @@ pub enum Bar {
     Swap,
     Flip,
     Screens,
+    /// the phone is the computer's keyboard and trackpad (peripheral), or its own (owner)
+    Peripheral,
     Exit,
 }
 
@@ -42,6 +44,13 @@ pub fn bar_items() -> Vec<Bar> {
     }
     // the keyboard keeps its click buttons; only the trackpad panel has none (Bryson 2026-12-18)
     let mut v = vec![Bar::LeftClick, Bar::RightClick, Bar::Mic, Bar::Toggle];
+    if crate::usbhid::dir().is_some() {
+        v.push(Bar::Peripheral); // lit; a tap is the way back, so no second exit button
+        return v;
+    }
+    if crate::usbhid::computer_there() {
+        v.push(Bar::Peripheral);
+    }
     // swap and flip only with a monitor: unplugged the keyboard always sits below the desktop (Bryson 2026-12-18)
     if crate::openduo::in_desktop_session() && crate::openduo::external_connected() {
         v.extend([Bar::Swap, Bar::Flip, Bar::Screens]);

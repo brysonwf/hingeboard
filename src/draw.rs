@@ -64,6 +64,8 @@ pub fn bar(cr: &Context, sc: &Scene, pressed: &[Hit]) {
             Bar::Swap => Icon::Swap,
             Bar::Flip => Icon::Flip,
             Bar::Screens => Icon::Screens,
+            Bar::Peripheral if crate::usbhid::dir().is_some() => Icon::ComputerOn,
+            Bar::Peripheral => Icon::Computer,
             Bar::Exit => Icon::Phone,
         };
         icons::draw(cr, r.x, r.y, r.w, r.h, icon);

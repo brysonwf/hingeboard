@@ -16,6 +16,8 @@ pub enum Icon {
     Swap,
     Flip,
     Screens,
+    Computer,
+    ComputerOn,
 }
 
 const FG: (f64, f64, f64) = (0.92, 0.93, 0.95);
@@ -97,6 +99,20 @@ pub fn draw(cr: &Context, x: f64, y: f64, w: f64, h: f64, what: Icon) {
             cr.move_to(cx - q * 0.45, cy + q * 0.8);
             cr.line_to(cx + q * 0.45, cy + q * 0.8);
             let _ = cr.stroke();
+        }
+        Icon::Computer | Icon::ComputerOn => {
+            // a laptop, its screen orange while the keys and the trackpad are the computer's
+            let q = s * 0.42;
+            rrect(cr, cx - q * 0.8, cy - q * 0.8, q * 1.6, q * 1.1, q * 0.1);
+            let _ = cr.stroke();
+            cr.move_to(cx - q * 1.2, cy + q * 0.65);
+            cr.line_to(cx + q * 1.2, cy + q * 0.65);
+            let _ = cr.stroke();
+            if what == Icon::ComputerOn {
+                rgb(cr, ORANGE);
+                cr.rectangle(cx - q * 0.6, cy - q * 0.6, q * 1.2, q * 0.7);
+                let _ = cr.fill();
+            }
         }
         Icon::Start => {
             let q = s * 0.42;

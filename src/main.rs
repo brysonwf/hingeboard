@@ -16,6 +16,7 @@ mod popup;
 mod scene;
 mod scroll;
 mod trackpad;
+mod usbhid;
 mod vtouchpad;
 
 use gtk::glib;

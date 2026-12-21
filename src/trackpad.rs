@@ -34,7 +34,8 @@ pub fn start(dev: &Devices, name: &str, rot: i32) -> bool {
 
 fn run(mut dev: Devices, rx: Receiver<Frame>, mm: (f64, f64), rot: i32) {
     let cfg = Config::load();
-    if cfg.touchpad {
+    let computer = crate::usbhid::dir().is_some();
+    if cfg.touchpad && !computer {
         match crate::vtouchpad::build(if rot == 0 { mm } else { (mm.1, mm.0) }) {
             Ok(pad) => return crate::vtouchpad::run(pad, rx, |x, y| place(x, y, mm, rot)),
             Err(e) => eprintln!("hingeboard: no touchpad device ({e}): the trackpad works as a mouse"),
@@ -53,7 +54,7 @@ fn run(mut dev: Devices, rx: Receiver<Frame>, mm: (f64, f64), rot: i32) {
                 // when the touch happened, not when we got to it (on our own clock: the wall clock may jump)
                 let age = SystemTime::now().duration_since(f.at).unwrap_or_default().as_secs_f64().min(0.05);
                 if f.fingers.iter().any(|f| matches!(f, Finger::Down(..))) {
-                    let monitor = crate::openduo::external_connected();
+                    let monitor = computer || crate::openduo::external_connected();
                     engine.cfg.screen = if monitor { 1.0 } else { engine.cfg.phone_speed };
                 }
                 let changes: Vec<Change> = f.fingers.iter().map(|f| change(f, mm, rot)).collect();

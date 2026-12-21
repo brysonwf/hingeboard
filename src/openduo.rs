@@ -55,6 +55,12 @@ impl Drop for RotationLock {
     }
 }
 
+/// Both panels become the plugged-in computer's keyboard and trackpad (on), or the phone's own again: the service behind
+/// the quick menu's Trackpad tile, which sees for itself that a computer is there.
+pub fn peripheral(on: bool) {
+    let _ = Command::new("sudo").args(["-n", HELPER, "trackpad", if on { "on" } else { "off" }]).spawn();
+}
+
 fn duoctl(args: &[&str]) -> bool {
     let ok =
         matches!(Command::new("duoctl").args(args).stdout(std::process::Stdio::null()).status(), Ok(s) if s.success());
@@ -89,6 +95,9 @@ impl Desktop {
         }
         if Command::new("duoctl").arg("get_state").stdout(std::process::Stdio::null()).status().is_err() {
             return Desktop { on: false, trackpad: false }; // not OpenDuo
+        }
+        if crate::usbhid::dir().is_some() {
+            return Desktop { on: false, trackpad: false }; // the computer has the desktop
         }
         let other = if keys_output == "DSI-1" { "DSI-2" } else { "DSI-1" };
         if external_connected() {

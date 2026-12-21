@@ -112,3 +112,13 @@ GPL-2.0-or-later (see [LICENSE](LICENSE) for the GPL version 2 text; each file h
 ## How this was made
 
 Written by Claude (Anthropic's AI) working on the phone end to end, with Bryson directing and testing.
+
+## The phone as a computer's keyboard and trackpad
+
+Plugged into a computer by USB, the keyboard's top row gets a laptop button. **Peripheral** (the laptop lit): both panels
+are the computer's, a USB keyboard on one and a USB mouse driven by the trackpad's gestures on the other; nothing to
+install there. **Owner** (tap it again, or unplug): the phone has its screens back.
+
+It needs the kernel's HID gadget (`usb_f_hid`); `packaging/usb-hid on` adds the keyboard and the mouse to the phone's USB
+gadget, and `HINGEBOARD_USB=/run/hingeboard-usb` sends Hingeboard's keys and pointer there.
+`tools/usb-e2e.py` tests it without a computer (`dummy_hcd`, a USB cable from the phone to itself).

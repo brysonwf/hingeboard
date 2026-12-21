@@ -40,6 +40,11 @@ pub(crate) fn begin(
         Hit::Bar(Bar::Exit) => win.close(),
         Hit::Bar(Bar::Swap) => crate::openduo::session(&["layout", "swap"]),
         Hit::Bar(Bar::Flip) => crate::openduo::session(&["layout", "flip"]),
+        Hit::Bar(Bar::Peripheral) => {
+            let on = crate::usbhid::dir().is_some();
+            crate::openduo::peripheral(!on);
+            win.close(); // the other mode has its own windows
+        }
         Hit::Bar(Bar::Screens) => crate::openduo::session(&["screens", "toggle"]),
         Hit::Key(r, c) => {
             let code = ROWS[r][c].code;
