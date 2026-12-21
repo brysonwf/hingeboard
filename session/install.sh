@@ -35,16 +35,18 @@ rm -rf "$R/usr/local/share/hingeboard/labwc"
 echo "installed: keyboard, touchpad, dictation"
 [ $DESKTOP = 1 ] || exit 0
 
-# the app launcher: the keyboard and trackpad on the panels now (a monitor must be connected)
-put /usr/local/share/applications/hingeboard.desktop <<EOF
+# the app launcher (one, with the app's id): the keyboard itself; on OpenDuo it turns the other panel into duo-wc's
+# laptop desk (duoctl set_laptop), with a monitor the panel into the trackpad. Older installs' launcher goes.
+rm -f "$R/usr/local/share/applications/hingeboard.desktop"
+put /usr/local/share/applications/io.github.brysonwf.Hingeboard.desktop <<EOF
 [Desktop Entry]
 Type=Application
 Name=Hingeboard
-Comment=Laptop mode on a monitor: the phone's panels become the keyboard and the trackpad
-Exec=/usr/local/bin/hingeboard-plasma start
+Comment=Laptop mode: a keyboard with a trackpad (or a gamepad) on one screen
+Exec=/usr/local/bin/hingeboard
 Icon=input-keyboard
 Categories=Utility;Accessibility;
-X-Purism-FormFactor=Workstation;Mobile;
+Keywords=keyboard;laptop;trackpad;gamepad;
 EOF
 # a monitor plugged in -> keyboard + trackpad on the panels; unplugged -> the phone
 tr -d '\r' < "$S/hingeboard-dock-watch" | put /usr/local/bin/hingeboard-dock-watch 755
