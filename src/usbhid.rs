@@ -1,6 +1,6 @@
 //! The phone as a USB keyboard and mouse for a computer it is plugged into (Bryson 2026-12-21: "plug this phone into a
 //! computer and use it as a keyboard mouse and USB key"). HINGEBOARD_USB=DIR: the keys and the pointer go to DIR/kbd and
-//! DIR/mouse (the kernel's HID gadget, /dev/hidg*, set up by packaging/usb-hid) instead of this phone's own system.
+//! DIR/mouse (the kernel's HID gadget, /dev/hidg*, set up by packaging/hingeboard-usb) instead of this phone's own system.
 //! Reports: keyboard = modifiers, 0, six keys (the boot layout); mouse = buttons, x, y (16 bit), wheel, sideways wheel.
 use evdev::{EventType, InputEvent, Key, RelativeAxisType};
 use std::fs::File;

@@ -1,0 +1,72 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The phone's panels as a keyboard and a trackpad (root; each window runs as the phone's user, with a trusted Wayland
+# connection from OpenDuo's compositor):
+#   hingeboard-panels desk   for a monitor: trackpad left, keyboard right (sideways, like a laptop)
+#   hingeboard-panels pad    trackpad on the right panel only (upright); with a computer on the cable: as desk, but its own
+# The trackpad's panel stays ON and shows black (OLED: dark): switched off, the Duo's touch service stops listening to it.
+# One of the two ends: both end, and the touchscreens are the phone's again.
+. /usr/lib/hingeboard/hingeboard-user
+ADMIN=/run/duo-wc/admin.sock
+D="env DUO_WC_SOCKET=$ADMIN duoctl"
+U="setpriv --reuid=$HB_USER --regid=$HB_USER --init-groups"
+run() {
+	$D exec-trusted --wayland -- $U /bin/sh -c '. /run/duo-wc/session.env; export HOME="$1" USER="$2"; cd ~; shift 2; exec "$@"' \
+		x "$HB_HOME" "$HB_USER" "$@" &
+}
+# window buttons while a monitor is there (OpenDuo hides them for the phone), the old setting back at the end
+buttons() {
+	$U env "XDG_RUNTIME_DIR=/run/user/$HB_UID" "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$HB_UID/bus" "HOME=$HB_HOME" \
+		gsettings "$1" org.gnome.desktop.wm.preferences button-layout ${2:+"$2"}
+}
+# the two panels together; the arguments go to both windows
+both() {
+	run env "$@" HINGEBOARD_ROLE=trackpad "HINGEBOARD_TOUCH=$PAD_TOUCH" "HINGEBOARD_OUTPUT=$PAD_OUTPUT" \
+		HINGEBOARD_ROTATE=90 HINGEBOARD_FLIP=1 hingeboard --trackpad --output "$PAD_OUTPUT" --rotate 90
+	P=$!
+	run env "$@" "HINGEBOARD_OUTPUT=$KEYS_OUTPUT" HINGEBOARD_ROTATE=90 HINGEBOARD_FLIP=0 \
+		hingeboard --output "$KEYS_OUTPUT" --rotate 90
+	K=$!
+}
+computer() { grep -qsx configured /sys/class/udc/*/state; }
+
+C=
+if [ "$1" = pad ] && computer && USB_GROUP=$HB_USER USB_FILES=$HB_HOME \
+	USB_NAME=$(tr -d '\0' < /sys/firmware/devicetree/base/model) hingeboard-usb on; then
+	C=1
+	both HINGEBOARD_USB=/run/hingeboard-usb
+elif [ "$1" = desk ]; then
+	buttons set ":minimize,maximize,close"
+	both HINGEBOARD_PAD_DEVICE=touchpad
+else
+	run env HINGEBOARD_ROLE=trackpad HINGEBOARD_PAD_DEVICE=touchpad "HINGEBOARD_TOUCH=$KEYS_TOUCH" \
+		"HINGEBOARD_OUTPUT=$KEYS_OUTPUT" HINGEBOARD_ROTATE=0 hingeboard --trackpad --output "$KEYS_OUTPUT" --rotate 0
+	P=$! K=$!
+fi
+trap 'kill $P $K 2> /dev/null' INT TERM
+
+# A computer's keyboard does not go dark under its user (fingers on the trackpad are not the phone's to count): the screens
+# stay on while the computer is awake, and get their timeout back when it sleeps and at the end.
+IDLE=$($D get_state | sed -n 's/.*"idle_timeout": *\([0-9]*\).*/\1/p' | head -n 1) NOW=$IDLE
+idle() { [ -z "$IDLE" ] || [ "$NOW" = "$1" ] || { $D set_idle_timeout "$1" > /dev/null && NOW=$1; }; }
+# the phone's interface restarted: its bar lands on top of these windows, so they start again on top of it
+shell() { pgrep -o -u "$HB_USER" -f '^/usr/bin/python3 -sE [^ ]*/duo-shell( |$)'; }
+S=$(shell) GONE=0
+while kill -0 $P 2> /dev/null && kill -0 $K 2> /dev/null; do
+	sleep 1
+	# unplugged for 5 s (plugging in takes a moment; suspended = the computer sleeps): the phone has its screens back
+	if [ -n "$C" ]; then
+		if grep -qsxE "configured|suspended" /sys/class/udc/*/state; then GONE=0; else GONE=$((GONE + 1)); fi
+		[ $GONE -lt 5 ] || break
+		if computer; then idle 0; else idle "$IDLE"; fi
+	fi
+	N=$(shell)
+	[ -z "$N" ] && continue
+	[ "$N" = "${S:=$N}" ] || { sleep 4; idle "$IDLE"; kill $P $K; wait; exec "$0" "$@"; }
+done
+idle "$IDLE"
+kill $P $K 2> /dev/null
+wait
+[ -z "$C" ] || hingeboard-usb off # the computer loses the keyboard, the trackpad and the files
+[ "$1" != desk ] || buttons reset
+exit 0

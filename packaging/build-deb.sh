@@ -1,21 +1,38 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Builds Hingeboard as ONE package: the Rust keyboard/trackpad app, the laptop session, the dock watcher, the taskbar's
-# status corner and the installer, with the desktop it needs as dependencies. Run on the target architecture (the
-# phone: cargo builds natively there). Output: dist/hingeboard_<version>_<arch>.deb; install: sudo apt install ./that.deb
-# The package's postinst runs session/install.sh for the phone's user (uid 1000, or HB_USER).
-set -e
+# Builds Hingeboard as ONE package: the keyboard and trackpad (Rust), the MATE desktop for the monitor with its dock, icons
+# and screensaver, and the services that bring them up when a monitor is plugged in. Everything it needs is a dependency.
+#   sh packaging/build-deb.sh        on the phone (or any arm64 Debian); needs cargo, libgtk-4-dev, libgtk4-layer-shell-dev
+#   HB_BIN=FILE HB_ARCH=arm64 sh packaging/build-deb.sh    with a hingeboard built elsewhere
+# Output: dist/hingeboard_<version>_<arch>.deb. Install: sudo apt install ./that.deb
+set -eu
 cd "$(dirname "$(readlink -f "$0")")/.."
-V=$(tr -d '\r' < Cargo.toml | sed -n 's/^version = "\(.*\)"/\1/p' | head -1)
-A=$(dpkg --print-architecture)
-cargo build --release
+V=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+A=${HB_ARCH:-$(dpkg --print-architecture)}
+if [ -z "${HB_BIN:-}" ]; then
+	cargo build --release
+	HB_BIN=${CARGO_TARGET_DIR:-target}/release/hingeboard
+fi
 D=$(mktemp -d)
 trap 'rm -rf "$D"' EXIT
-L=$D/usr/lib/hingeboard
-mkdir -p "$L" "$D/DEBIAN" "$D/usr/share/doc/hingeboard"
-install -m755 target/release/hingeboard "$L/"
-for f in session/*; do tr -d '\r' < "$f" > "$L/$(basename "$f")"; chmod 755 "$L/$(basename "$f")"; done
-cp LICENSE README.md "$D/usr/share/doc/hingeboard/"
+chmod 755 "$D"
+put() { mode=$1 to=$D/$2; shift 2; install -d "$to"; install -m "$mode" "$@" "$to/"; }
+
+put 755 usr/bin "$HB_BIN" session/hingeboard-panels session/hingeboard-monitor session/hingeboard-mate \
+	session/hingeboard-mate-setup session/hingeboard-warp session/hingeboard-dark dock/hingeboard-dock desktop/hingeboard-sim
+put 755 usr/sbin packaging/hingeboard-usb
+put 644 usr/lib/hingeboard session/hingeboard-user
+put 644 usr/lib/hingeboard/dock/hbdock dock/hbdock/*.py
+put 644 usr/lib/hingeboard/dock/wallpaper dock/wallpaper/*
+put 644 usr/lib/systemd/system packaging/systemd/*.service
+put 644 usr/lib/udev/rules.d packaging/udev/*.rules
+put 644 usr/share/icons/Hingeboard desktop/icons/Hingeboard/index.theme
+put 644 usr/share/icons/Hingeboard/scalable desktop/icons/Hingeboard/scalable/*.svg
+put 644 usr/share/applications/screensavers desktop/hingeboard-matrix.desktop
+put 644 usr/share/doc/hingeboard README.md
+install -m 644 LICENSE "$D/usr/share/doc/hingeboard/copyright"
+
+mkdir "$D/DEBIAN"
 cat > "$D/DEBIAN/control" <<CTL
 Package: hingeboard
 Version: $V
@@ -23,30 +40,57 @@ Architecture: $A
 Maintainer: brysonwf <10244083+brysonwf@users.noreply.github.com>
 Section: x11
 Priority: optional
-Depends: libgtk-4-1, libgtk4-layer-shell0, labwc, lxqt-panel, pcmanfm-qt, lxqt-notificationd, lxqt-powermanagement,
- wlr-randr, wayland-utils, qt6-svg-plugins, papirus-icon-theme, iw, python3-evdev
-Recommends: modemmanager, foot, alsa-utils
+Depends: libgtk-4-1, libgtk4-layer-shell0, python3, python3-evdev, python3-gi, python3-gi-cairo, python3-xlib,
+ gir1.2-gtk-3.0, gir1.2-gtk-4.0, gir1.2-adw-1, gir1.2-wnck-3.0, gir1.2-dbusmenu-gtk3-0.4, xwayland, xauth,
+ mate-session-manager, marco, caja, mate-settings-daemon, mate-control-center, mate-polkit, mate-terminal,
+ mate-notification-daemon, mate-screensaver, xscreensaver-data, xscreensaver-gl, mint-y-icons, arc-theme, fonts-inter
+Recommends: umtp-responder, modemmanager, firefox-esr
 Homepage: https://github.com/brysonwf/hingeboard
-Description: laptop mode for two-screen Linux phones
- One screen becomes a keyboard (with dictation and a gamepad mode), the other a trackpad or the desktop; plug in a
- monitor and a full LXQt desktop opens on it, with the phone's panels as keyboard and trackpad.
+Description: desktop on the monitor for two-screen Linux phones
+ Plug a monitor into the phone and a full MATE desktop with a dock opens on it; the
+ phone's two panels become its keyboard and a multitouch trackpad. Plugged into a
+ computer, the phone can be that computer's keyboard, trackpad and drive.
+ Made for OpenDuo on the Surface Duo 2.
 CTL
+cat > "$D/DEBIAN/preinst" <<'PRE'
+#!/bin/sh
+set -e
+# 0.2 wrote its files by script, where they would hide this package's: aside, not deleted
+if [ "$1" = upgrade ] || [ "$1" = install ]; then
+	B=/var/backups/hingeboard-0.2
+	for f in /usr/local/bin/hingeboard /usr/local/bin/hingeboard-* /usr/local/sbin/usb-hid /etc/systemd/system/hingeboard-*.service \
+		/etc/systemd/system/hingeboard-*.service.d /etc/udev/rules.d/7[01]-hingeboard-*.rules; do
+		[ -e "$f" ] || continue
+		dpkg -S "$f" > /dev/null 2>&1 && continue
+		mkdir -p "$B$(dirname "$f")"
+		rm -rf "${B:?}$f"
+		mv "$f" "$B$f"
+	done
+fi
+PRE
 cat > "$D/DEBIAN/postinst" <<'PI'
 #!/bin/sh
 set -e
 [ "$1" = configure ] || exit 0
-U=${HB_USER:-$(getent passwd 1000 | cut -d: -f1)}
-HB_USER=${U:-user} sh /usr/lib/hingeboard/install.sh
-command -v systemctl > /dev/null && systemctl daemon-reload || true
-command -v udevadm > /dev/null && udevadm trigger --subsystem-match=misc --sysname-match=uinput || true
+. /usr/lib/hingeboard/hingeboard-user
+[ -z "$HB_USER" ] || usermod -aG input "$HB_USER" # /dev/uinput: the keyboard and the trackpad are input devices
+find /etc/systemd/system -name "hingeboard-*" -xtype l -delete # links to units that 0.2 had there
+if [ -d /run/systemd/system ]; then
+	systemctl daemon-reload
+	udevadm control --reload
+	udevadm trigger --subsystem-match=misc --sysname-match=uinput || true
+fi
+systemctl enable --quiet hingeboard-monitor.service # a monitor plugged in brings the desktop up
 PI
 cat > "$D/DEBIAN/prerm" <<'PR'
 #!/bin/sh
 [ "$1" = remove ] || exit 0
-systemctl disable --now hingeboard-dock-watch.service 2> /dev/null || true
-rm -f /usr/local/bin/hingeboard /usr/local/bin/hingeboard-session /usr/local/bin/hingeboard-dock-watch \
-	/usr/local/bin/hingeboard-status /usr/local/bin/hingeboard-touchpad.py
+systemctl disable --now --quiet hingeboard-monitor.service hingeboard-desk.service hingeboard-trackpad.service 2> /dev/null || true
 PR
-chmod 755 "$D/DEBIAN/postinst" "$D/DEBIAN/prerm"
+cat > "$D/DEBIAN/postrm" <<'PO'
+#!/bin/sh
+[ ! -d /run/systemd/system ] || systemctl daemon-reload
+PO
+chmod 755 "$D"/DEBIAN/p*
 mkdir -p dist
 dpkg-deb --root-owner-group --build "$D" "dist/hingeboard_${V}_${A}.deb"

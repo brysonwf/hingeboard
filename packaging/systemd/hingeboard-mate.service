@@ -1,0 +1,12 @@
+[Unit]
+Description=MATE desktop on the monitor
+BindsTo=hingeboard-desk.service
+After=hingeboard-desk.service
+
+[Service]
+User=1000
+SupplementaryGroups=video render audio input
+ExecStart=/usr/bin/hingeboard-mate
+Restart=always
+RestartSec=2
+TimeoutStopSec=3

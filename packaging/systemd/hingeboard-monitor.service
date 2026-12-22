@@ -1,0 +1,10 @@
+[Unit]
+Description=Hingeboard: comes up when a monitor is plugged in, leaves when it is unplugged
+After=duo-wc.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/hingeboard-monitor
+
+[Install]
+WantedBy=multi-user.target

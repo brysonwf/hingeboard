@@ -1,0 +1,9 @@
+# shellcheck shell=sh disable=SC2034
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Read by Hingeboard's root scripts (". hingeboard-user"): whose phone it is, and which panel is which.
+# /etc/hingeboard.conf overrides any of it.
+HB_USER=$(getent passwd 1000 | cut -d: -f1)
+PAD_OUTPUT=DSI-1 PAD_TOUCH="Surface Duo 2 Touchscreen Left"      # the trackpad beside a monitor or a computer
+KEYS_OUTPUT=DSI-2 KEYS_TOUCH="Surface Duo 2 Touchscreen Right"   # the keyboard there; the trackpad when it is alone
+[ ! -r /etc/hingeboard.conf ] || . /etc/hingeboard.conf
+HB_UID=$(id -u "$HB_USER") HB_HOME=$(getent passwd "$HB_USER" | cut -d: -f6)

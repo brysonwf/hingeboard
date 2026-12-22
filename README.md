@@ -1,5 +1,20 @@
 # Hingeboard
 
+Plug a monitor into a two-screen Linux phone and get a desktop: MATE with a dock on the monitor, and the phone's two panels as
+its keyboard and a multitouch trackpad. Plug the phone into a computer instead, and it can be that computer's keyboard,
+trackpad and drive.
+
+## Set it up (Surface Duo 2 with [OpenDuo](https://github.com/OpenDuo))
+
+1. Get `hingeboard_<version>_arm64.deb`, or build it on the phone: `sh packaging/build-deb.sh`.
+2. `sudo apt install ./hingeboard_<version>_arm64.deb` - this brings MATE, the icons and the fonts along.
+3. Plug in a monitor. The desktop opens on it; unplug it and the phone is a phone again.
+
+For a computer: plug the phone into it and tap **Trackpad** in the phone's quick menu. Settings for other phones (which panel is
+which) go into `/etc/hingeboard.conf`, see `session/hingeboard-user`. To remove it all: `sudo apt remove hingeboard`.
+
+## The first version (Surface Duo 1, postmarketOS)
+
 Laptop mode for a two-screen phone. One screen becomes a permanent on-screen keyboard; the other becomes the
 desktop, driven like a laptop: its touchscreen turns into a touchpad (relative pointer, tap to click, two-finger
 scroll, pinch to zoom).
@@ -124,6 +139,6 @@ With `USB_FILES=/home/NAME` the computer also shows that folder by itself, the w
 uMTP-Responder; Windows and Linux have it built in, a Mac needs an app). Hidden files are not shown, and the folder is gone
 with Owner or when unplugged.
 
-It needs the kernel's HID gadget (`usb_f_hid`); `packaging/usb-hid on` adds the keyboard and the mouse to the phone's USB
+It needs the kernel's HID gadget (`usb_f_hid`); `packaging/hingeboard-usb on` adds the keyboard and the mouse to the phone's USB
 gadget, and `HINGEBOARD_USB=/run/hingeboard-usb` sends Hingeboard's keys and pointer there.
 `tools/usb-e2e.py` tests it without a computer (`dummy_hcd`, a USB cable from the phone to itself).

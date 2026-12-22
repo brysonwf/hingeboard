@@ -1,0 +1,15 @@
+[Unit]
+Description=Hingeboard: keyboard on the right panel, trackpad on the left one, for a monitor
+Conflicts=hingeboard-trackpad.service
+# when OpenDuo's compositor restarts, Hingeboard (and the desktop with it) comes back too
+PartOf=duo-wc.service
+After=duo-wc.service
+Wants=hingeboard-mate.service
+
+[Service]
+Type=exec
+# the phone's own dock stays off while this directory is there (OpenDuo's shell looks for it)
+RuntimeDirectory=hingeboard-panels
+ExecStart=/usr/bin/hingeboard-panels desk
+ExecStartPost=-/bin/sh -c "sleep 2; hingeboard-warp 0.5 0.5"
+TimeoutStopSec=5

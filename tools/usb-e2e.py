@@ -3,7 +3,7 @@
 from the phone to itself. A test gadget gets the HID functions, Hingeboard's trackpad runs on a fake touchscreen, and
 what the "computer" (this same system) receives from the USB mouse is read back.
 
-usage: usb-e2e.py /path/to/hingeboard /path/to/usb-hid      (usb_f_hid and dummy_hcd loaded)
+usage: usb-e2e.py /path/to/hingeboard /path/to/hingeboard-usb      (usb_f_hid and dummy_hcd loaded)
 """
 import contextlib
 import fcntl

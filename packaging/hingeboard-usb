@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# usb-hid on|off: this phone as a USB keyboard, mouse and touchpad for the computer it is plugged into (root). Adds them to
+# hingeboard-usb on|off: this phone as a USB keyboard, mouse and touchpad for the computer it is plugged into (root). Adds them to
 # the phone's USB gadget; the computer sees the phone unplugged and plugged in again for a moment. Hingeboard then types
 # into HINGEBOARD_USB=/run/hingeboard-usb (kbd, mouse, mouse2, touchpad). Needs the kernel's HID gadget (usb_f_hid).
 #   USB_GADGET=/sys/kernel/config/usb_gadget/NAME   the gadget to add to (default: the only one there)
@@ -15,12 +15,12 @@ PAD=hingeboard-usb-touchpad
 HB=${HINGEBOARD:-hingeboard}
 C=/sys/kernel/config/usb_gadget
 G=${USB_GADGET:-$(find $C -mindepth 1 -maxdepth 1 -type d | head -n 1)}
-[ -d "$G" ] || { echo "usb-hid: this phone has no USB gadget in $C" >&2; exit 1; }
+[ -d "$G" ] || { echo "hingeboard-usb: this phone has no USB gadget in $C" >&2; exit 1; }
 CFG=$(find "$G/configs" -mindepth 1 -maxdepth 1 -type d | head -n 1)
 
 # Plugged into a monitor, the phone is the USB host and its gadget has no controller to go back to: hands off.
 free() {
-	[ -z "$UDC" ] || [ -e "/sys/class/udc/$UDC" ] || { echo "usb-hid: the USB port is not plugged into a computer" >&2; exit 3; }
+	[ -z "$UDC" ] || [ -e "/sys/class/udc/$UDC" ] || { echo "hingeboard-usb: the USB port is not plugged into a computer" >&2; exit 3; }
 }
 
 # Out of the computer and straight into a monitor: taken away as soon as the port is a phone's again (a minute of waiting
@@ -141,7 +141,7 @@ on)
 		echo "$UDC" > $RUN/udc
 		{ keyboard | fn kbd 1 8 && mouse | fn mouse 2 7 && mouse | fn mouse2 2 7 && pad_on; } || rc=1
 		if [ -n "${USB_FILES:-}" ] && ! files_on; then
-			echo "usb-hid: no files, only the keyboard and the mouse" >&2
+			echo "hingeboard-usb: no files, only the keyboard and the mouse" >&2
 			files_off
 		fi
 		[ -z "$UDC" ] || echo "$UDC" > "$G/UDC"
@@ -154,7 +154,7 @@ on)
 		# the device is there once the gadget is on its controller
 		L=/dev/char/$(cat "$G/functions/hid.$n/dev") i=0
 		while [ ! -e "$L" ] && [ $i -lt 30 ]; do sleep 0.1; i=$((i + 1)); done
-		[ -e "$L" ] || { echo "usb-hid: no device for $n (is a USB controller there?)" >&2; "$0" off; exit 1; }
+		[ -e "$L" ] || { echo "hingeboard-usb: no device for $n (is a USB controller there?)" >&2; "$0" off; exit 1; }
 		D=$(readlink -f "$L")
 		chgrp "${USB_GROUP:-input}" "$D"
 		chmod 660 "$D"
@@ -179,12 +179,12 @@ off)
 	done
 	files_off
 	rm -f $RUN/touchpad.desc $RUN/touchpad-mode
-	[ -z "$UDC" ] || echo "$UDC" > "$G/UDC" || echo "usb-hid: the gadget has no other function" >&2
+	[ -z "$UDC" ] || echo "$UDC" > "$G/UDC" || echo "hingeboard-usb: the gadget has no other function" >&2
 	rm -f $RUN/udc
 	rmdir $RUN 2> /dev/null || true
 	;;
 *)
-	echo "usage: usb-hid on|off" >&2
+	echo "usage: hingeboard-usb on|off" >&2
 	exit 2
 	;;
 esac

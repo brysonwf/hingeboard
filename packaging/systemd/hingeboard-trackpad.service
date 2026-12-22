@@ -1,0 +1,13 @@
+[Unit]
+Description=Hingeboard: the right panel is a trackpad (black, its touchscreen Hingeboard's alone)
+Conflicts=hingeboard-desk.service
+# On and off: the quick menu's Trackpad tile. Stopping it gives the screen back.
+
+[Service]
+# exec: "started" only once it runs (the tile looks for the runtime folder right after)
+Type=exec
+RuntimeDirectory=hingeboard-trackpad
+ExecStart=/usr/bin/hingeboard-panels pad
+# however it ended: a computer on the cable loses the keyboard, the trackpad and the files
+ExecStopPost=-/bin/sh -c "[ ! -d /run/hingeboard-usb ] || hingeboard-usb off"
+TimeoutStopSec=5
