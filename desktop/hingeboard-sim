@@ -79,6 +79,17 @@ def about(bus):
     return facts(modem, found[1].get(CELL, {}), prop(bus, modem["Sim"], SIM), len(modem.get("SimSlots", [])))
 
 
+def title(objects):
+    """What the icon is called: the carrier and the number."""
+    faces = card(objects)[1]
+    number = (faces[MODEM].get("OwnNumbers") or [""])[0].lstrip("+")
+    if len(number) == 11 and number[0] == "1":
+        number = number[1:]
+    if len(number) == 10:
+        number = f"({number[:3]}) {number[3:6]}-{number[6:]}"
+    return " ".join(x for x in (faces.get(CELL, {}).get("OperatorName"), number) if x) or "SIM Card"
+
+
 class Desktop:
     """Keeps the icon on the desktop as long as there is a card."""
 
@@ -95,7 +106,7 @@ class Desktop:
         self.look()
 
     def _changed(self, _c, _s, _p, _i, _n, params):
-        if {"Sim", "State", "SimSlots"} & set(params.unpack()[1]):
+        if {"Sim", "State", "SimSlots", "OwnNumbers"} & set(params.unpack()[1]):
             self.soon()
 
     def soon(self, seconds=1):
@@ -104,13 +115,19 @@ class Desktop:
 
     def look(self, waited=0):
         self.waiting = 0
-        here = card(read(self.bus)) is not None
-        if not self.file or not os.path.isdir(os.path.dirname(self.file)) or here == os.path.exists(self.file):
+        objects = read(self.bus)
+        if not self.file or not os.path.isdir(os.path.dirname(self.file)):
             return False
-        if here:
+        there = os.path.exists(self.file)
+        if card(objects):
+            text = f"[Desktop Entry]\nType=Application\nName={title(objects)}\nIcon=sim-card\nExec=hingeboard-sim\n"
+            if there and (title(objects) == "SIM Card" or open(self.file).read() == text):
+                return False                                                # no new name yet: the old one stays
             with open(self.file, "w") as f:
-                f.write("[Desktop Entry]\nType=Application\nName=SIM Card\nIcon=sim-card\nExec=hingeboard-sim\n")
+                f.write(text)
             os.chmod(self.file, 0o755)
+        elif not there:
+            return False
         elif waited < GONE_AFTER:
             self.soon(GONE_AFTER)                                                   # look once more before it goes
         else:

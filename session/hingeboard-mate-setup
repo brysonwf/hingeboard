@@ -5,7 +5,19 @@ g() { gsettings set "$@" 2> /dev/null; }
 ART=/usr/lib/hingeboard/dock/wallpaper/aurora.jpg
 g org.mate.session required-components-list "['windowmanager', 'filemanager']"
 g org.mate.background picture-options zoom; g org.mate.background picture-filename "$ART"
-g org.mate.interface icon-theme Hingeboard; g org.mate.interface gtk-theme Arc-Dark; g org.mate.Marco.general theme Arc-Dark
+g org.mate.interface icon-theme Hingeboard; g org.mate.interface gtk-theme Arc-Dark
+# Arc's window edges are 1 px wide (about 11 px can be grabbed): the same look with wider ones, 17 px
+edges=$HOME/.themes/Hingeboard
+if [ -d /usr/share/themes/Arc-Dark/metacity-1 ]; then
+  mkdir -p "$edges"; rm -rf "$edges/metacity-1"; cp -r /usr/share/themes/Arc-Dark/metacity-1 "$edges/"
+  sed -i '/<frame_geometry name="normal" /,/<\/frame_geometry>/{s/\(left_width\|right_width\)" value="1"/\1" value="7"/;s/bottom_height" value="3"/bottom_height" value="7"/}' \
+    "$edges"/metacity-1/metacity-theme-*.xml
+  g org.mate.Marco.general theme Hingeboard
+fi
+g org.mate.peripherals-mouse cursor-size 48 # 24 is tiny on a 4K screen: the resize arrows went unseen
+for k in font-name document-font-name; do g org.mate.interface $k 'Inter 11'; done
+g org.mate.Marco.general titlebar-font 'Inter Semi-Bold 11'; g org.mate.caja.desktop font 'Inter Medium 15'
+g org.mate.font-rendering antialiasing grayscale # no coloured edges on letters
 g org.mate.interface enable-animations false; g org.mate.interface gtk-enable-animations false
 g org.mate.Marco.general compositing-manager true # the dock is see-through
 g org.mate.Marco.general num-workspaces 1
@@ -18,7 +30,7 @@ g org.mate.Marco.window-keybindings tile-to-side-e '<Mod4>Right'
 g org.mate.caja.desktop computer-icon-visible false; g org.mate.caja.desktop network-icon-visible false
 g org.mate.caja.desktop home-icon-visible false
 g org.mate.caja.desktop trash-icon-visible true; g org.mate.caja.desktop volumes-visible true
-g org.mate.caja.icon-view default-zoom-level largest; g org.mate.caja.desktop font 'Cantarell 16'
+g org.mate.caja.icon-view default-zoom-level largest
 g org.mate.session idle-delay 5; g org.mate.screensaver lock-enabled false # the stock screensaver, no password
 g org.mate.screensaver mode single; g org.mate.screensaver themes "['screensavers-hingeboard-matrix']"
 # the desktop: a hard drive, the trash, every drive that is plugged in, and the SIM card (Doorman's), in one column

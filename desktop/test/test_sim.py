@@ -14,7 +14,8 @@ sim = importlib.util.module_from_spec(importlib.util.spec_from_loader("sim", loa
 loader.exec_module(sim)
 
 WITH = {"/m": {sim.MODEM: {"Sim": "/sim/1", "State": 8, "SignalQuality": (71, True), "AccessTechnologies": 1 << 14,
-                           "UnlockRequired": 3, "OwnNumbers": ["5550100"], "PrimarySimSlot": 2, "SimSlots": ["/", "/sim/1"]},
+                           "UnlockRequired": 3, "OwnNumbers": ["15550100123"], "PrimarySimSlot": 2,
+                           "SimSlots": ["/", "/sim/1"]},
                sim.CELL: {"OperatorName": "Test Mobile", "RegistrationState": 1}}}
 WITHOUT = {"/m": {sim.MODEM: {"Sim": "/", "State": -1}}}
 
@@ -33,7 +34,8 @@ class SimTest(unittest.TestCase):
                 mock.patch.object(sim.GLib, "timeout_add_seconds", return_value=1) as later:
             read.return_value = WITH
             icon = sim.Desktop(mock.Mock(), desk)
-            self.assertTrue(os.path.exists(icon.file))
+            with open(icon.file) as f:
+                self.assertIn("Name=Test Mobile (555) 010-0123\n", f.read())
             read.return_value = WITHOUT
             icon.look(1)                                          # not at once: the modem may be starting again
             self.assertTrue(os.path.exists(icon.file))

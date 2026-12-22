@@ -1,19 +1,26 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""The dock's own icons: one flat tile, one colour, one white glyph; and other programs' icons from the icon theme."""
+"""The dock's own icons: a softly shaded tile with a white glyph (programs), or only the glyph (status);
+and other programs' icons from the icon theme."""
 import gi
 
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk  # noqa: E402
 
-SLATE, INDIGO, GREEN, ORANGE, AMBER, BLUE, DARK = (
-    "#3f3f5a", "#5b5bf0", "#12b75f", "#f2743b", "#e8a412", "#2f8cf0", "#1d1d26")
+# (top, bottom) of the tile; None: no tile
+SLATE, INDIGO, GREEN, ORANGE, AMBER, BLUE, DARK, BARE = (
+    ("#a4a9b6", "#5f6473"), ("#8f7bff", "#4a3fe0"), ("#5fe08a", "#0ea95a"), ("#ff9d5c", "#ee5a2a"),
+    ("#ffd257", "#f09a0a"), ("#5cc0ff", "#1670ee"), ("#4a4a58", "#15151c"), None)
 LINE = 'fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"'
 DOTS = "".join(f'<circle cx="{x}" cy="{y}" r="6.5"/>' for x in (29, 50, 71) for y in (29, 50, 71))
 TEETH = "".join(f'<rect x="44.5" y="17" width="11" height="15" rx="2.5" transform="rotate({i * 45} 50 50)"/>'
                 for i in range(8))
 PHONE = ("M36 26c3-1 6 0 7 3l4 10c1 3 0 5-2 7l-4 3c3 7 9 13 16 16l3-4c2-2 4-3 7-2l10 4c3 1 4 4 3 7l-2 6"
          "c-1 4-5 6-9 6-24-2-43-21-45-45 0-4 2-8 6-9z")
+# a speech bubble with a receiver in it
+VOICE = ('<path d="M50 21c18 0 32 11.5 32 26S68 73 50 73c-3.5 0-7-.4-10-1.2L25.5 80c-1.5.8-3-.5-2.5-2l3.5-11.5'
+         'C21 62 18 55 18 47c0-14.5 14-26 32-26z" fill="#fff"/>'
+         f'<path d="{PHONE}" transform="translate(28.5 26) scale(.43)" fill="#12a457"/>')
 
 GLYPHS = {
     "start": (INDIGO, f'<g fill="#fff">{DOTS}</g>'),
@@ -21,8 +28,8 @@ GLYPHS = {
               '<path d="M22 33a5 5 0 0 1 5-5h14l8 8h24a5 5 0 0 1 5 5v27a5 5 0 0 1-5 5H27a5 5 0 0 1-5-5z" fill="#fff"/>'),
     "terminal": (DARK, f'<path d="M26 34l16 15-16 15M50 68h24" {LINE}/>'),
     "doorman": (ORANGE, f'<path d="{PHONE}" fill="#fff"/>'),
-    "voice": (SLATE, '<circle cx="50" cy="50" r="21" fill="#fff"/>'),
-    "voice-new": (GREEN, '<circle cx="50" cy="50" r="21" fill="#fff"/>'),
+    "voice": (GREEN, VOICE),
+    "voice-new": (GREEN, VOICE + '<circle cx="80" cy="20" r="13" fill="#ff3b30" stroke="#fff" stroke-width="3"/>'),
     "porchlight": (AMBER, '<path d="M50 20l24 9v18c0 16-10 27-24 33-14-6-24-17-24-33V29z" fill="#fff"/>'),
     "settings": (SLATE, f'<g fill="#fff">{TEETH}</g><circle cx="50" cy="50" r="18" fill="none" stroke="#fff"'
                  ' stroke-width="10"/>'),
@@ -30,11 +37,6 @@ GLYPHS = {
               f'<path d="M25 27h50M42 20h16" {LINE}/>'),
     "app": (SLATE, '<rect x="27" y="27" width="46" height="46" rx="9" fill="#fff"/>'),
 }
-
-
-def number(text, y=86, size=25):
-    return (f'<text x="50" y="{y}" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="{size}" '
-            f'fill="#fff">{text}</text>')
 
 
 def waves(paths, level, width):
@@ -47,17 +49,17 @@ def wifi(percent):
     """None: not connected."""
     arcs = ("M39 62a15.5 15.5 0 0 1 22 0", "M27.5 50a32 32 0 0 1 45 0", "M16.5 38.5a47.5 47.5 0 0 1 67 0")
     dot = f'<circle cx="50" cy="75" r="6.5" fill="#fff" opacity="{.3 if percent is None else 1}"/>'
-    return SLATE, dot + waves(arcs, (percent or 0) / 100, 8)
+    return BARE, dot + waves(arcs, (percent or 0) / 100, 8)
 
 
 def sound(percent, muted):
     speaker = ('<path d="M20 43q0-4 4-4h9L45 28q5-4 5 2v40q0 6-5 2L33 61h-9q-4 0-4-4z" fill="#fff" '
                f'opacity="{.45 if muted else 1}"/>')
     if muted:
-        return SLATE, (speaker + '<path d="M63 41l18 18M81 41L63 59" fill="none" stroke="#fff" stroke-width="8" '
+        return BARE, (speaker + '<path d="M63 41l18 18M81 41L63 59" fill="none" stroke="#fff" stroke-width="8" '
                                'stroke-linecap="round"/>')
     arcs = ("M60 42.5a11 11 0 0 1 0 15", "M68.5 34a23 23 0 0 1 0 32", "M77 25.5a35 35 0 0 1 0 49")
-    return SLATE, speaker + waves(arcs, percent / 100, 7)
+    return BARE, speaker + waves(arcs, percent / 100, 7)
 
 
 def battery(percent, charging):
@@ -67,28 +69,34 @@ def battery(percent, charging):
     middle, size = (39, 32) if charging else (50, 36)
     if percent == 100:
         size -= 5
-    return SLATE, ('<clipPath id="pill"><rect x="7" y="27" width="86" height="46" rx="23"/></clipPath>'
+    return BARE, ('<clipPath id="pill"><rect x="7" y="27" width="86" height="46" rx="23"/></clipPath>'
                    '<g clip-path="url(#pill)">'
                    '<rect x="7" y="27" width="86" height="46" fill="#23233a"/>'
                    f'<rect x="7" y="27" width="{86 * percent / 100:.0f}" height="46" fill="{color}"/></g>{bolt}'
-                   f'<text x="{middle}" y="{50 + size * .36:.0f}" text-anchor="middle" font-family="sans-serif" '
-                   f'font-weight="700" font-size="{size}" fill="#fff">{percent}</text>')
+                   f'<text x="{middle}" y="{50 + size * .36:.0f}" text-anchor="middle" '
+                   'font-family="Inter Display, sans-serif" '
+                   f'font-weight="600" font-size="{size}" fill="#fff">{percent}</text>')
 
 
 def cpu(history):
-    """The processor's load as a moving graph, newest on the right, with the number under it."""
+    """The processor's load as a moving graph, newest on the right (the number is in the tile's name)."""
     step = 76 / max(1, len(history) - 1)
-    points = " ".join(f"{12 + i * step:.0f},{54 - v * .38:.0f}" for i, v in enumerate(history))
-    return DARK, (f'<polygon points="12,58 {points} 88,58" fill="#8f7bff" opacity=".45"/>'
+    points = " ".join(f"{12 + i * step:.0f},{74 - v * .48:.0f}" for i, v in enumerate(history))
+    return DARK, (f'<polygon points="12,80 {points} 88,80" fill="#5ee6c5" opacity=".28"/>'
                   f'<polyline points="{points}" fill="none" '
-                  f'stroke="#a898ff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>'
-                  + number(f"{history[-1]}%"))
+                  f'stroke="#5ee6c5" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>')
 
 
 def svg(glyph):
-    color, body = glyph
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="3" y="3" width="94" height="94" '
-            f'rx="22" fill="{color}"/>{body}</svg>')
+    colors, body = glyph
+    tile = "" if colors is None else (
+        f'<defs><linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{colors[0]}"/>'
+        f'<stop offset="1" stop-color="{colors[1]}"/></linearGradient>'
+        '<linearGradient id="e" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/>'
+        '<stop offset=".35" stop-color="#fff" stop-opacity=".08"/></linearGradient></defs>'
+        '<rect x="4" y="4" width="92" height="92" rx="22" fill="url(#t)"/>'
+        '<rect x="4.8" y="4.8" width="90.4" height="90.4" rx="21.2" fill="none" stroke="url(#e)" stroke-width="1.6"/>')
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">{tile}{body}</svg>'
 
 
 _cache = {}

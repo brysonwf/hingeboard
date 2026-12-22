@@ -74,6 +74,12 @@ class Apps:
                 return self.classes[name.lower()][1]
         return (window.get_class_group_name() or window.get_name() or "window").lower()
 
+    def pinned_twin(self, key, apps):
+        """A folder's window belongs to the file manager in the dock, though its .desktop file is another one."""
+        info = by_id(key) if key.endswith(".desktop") and key not in apps else None
+        program = info and info.get_executable()
+        return next((k for k, a in apps.items() if program and a.pinned and a.info.get_executable() == program), key)
+
     def refresh(self):
         apps = {}
         for key in self.pins:
@@ -86,7 +92,7 @@ class Apps:
                 continue
             if window.get_window_type() not in (Wnck.WindowType.NORMAL, Wnck.WindowType.DIALOG):
                 continue
-            key = self.key_of(window)
+            key = self.pinned_twin(self.key_of(window), apps)
             if key not in apps:
                 apps[key] = App(key, by_id(key) if key.endswith(".desktop") else None)
             apps[key].windows.append(window)

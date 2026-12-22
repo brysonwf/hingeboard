@@ -4,7 +4,7 @@ import math
 import time
 
 import cairo
-from gi.repository import Gdk, Gtk
+from gi.repository import Gdk, Gtk, Pango, PangoCairo
 
 from . import glass, layout
 from .layout import EDGE, PAD
@@ -158,14 +158,18 @@ class DockWindow(Gtk.Window):
         cr.paint()
         cr.restore()
 
+    def _words(self, cr, text, px, bold):
+        words = PangoCairo.create_layout(cr)
+        font = Pango.FontDescription.from_string("Inter Display, Noto Sans " + ("Semi-Bold" if bold else "Medium"))
+        font.set_absolute_size(px * Pango.SCALE)
+        words.set_font_description(font)
+        words.set_text(text, -1)
+        return words, *words.get_pixel_size()
+
     def _text(self, cr, text, x, middle, px, bold, centered=False):
-        cr.select_font_face("Noto Sans", cairo.FONT_SLANT_NORMAL,
-                            cairo.FONT_WEIGHT_BOLD if bold else cairo.FONT_WEIGHT_NORMAL)
-        cr.set_font_size(px)
-        e = cr.text_extents(text)
-        cr.move_to(x - (e.width / 2 + e.x_bearing if centered else 0), middle + px * .36)
-        cr.show_text(text)
-        return e.width
+        words, wide, tall = self._words(cr, text, px, bold)
+        cr.move_to(x - (wide / 2 if centered else 0), middle - tall / 2)
+        PangoCairo.show_layout(cr, words)
 
     def _name(self, cr, base):
         i = None if self.pointer is None or self.pressed and not self.pulled else layout.hit(self.places, self.pointer)
@@ -173,9 +177,7 @@ class DockWindow(Gtk.Window):
             return
         name = "Remove from Dock" if self.pulled else self.tiles[i].name
         x, w, scale = self.places[i]
-        cr.select_font_face("Noto Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
-        cr.set_font_size(15)
-        wide, y = cr.text_extents(name).width + 22, base - layout.SIZE * scale - 38
+        wide, y = self._words(cr, name, 15, False)[1] + 22, base - layout.SIZE * scale - 38
         rounded(cr, x + w / 2 - wide / 2, y, wide, 28, 9)
         cr.set_source_rgba(.14, .13, .2, .95)
         cr.fill()

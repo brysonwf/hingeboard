@@ -13,7 +13,7 @@ A stock MATE desktop with our own dock. Stock first: a setting before a program.
 | OpenDuo only: its interface makes room, and the desktop comes back with the compositor | `desktop/openduo/` |
 
 Packages: mate-desktop-environment-core, mate-screensaver, xscreensaver-data, xscreensaver-gl, xwayland, python3-xlib,
-python3-gi-cairo, gir1.2-wnck-3.0, gir1.2-adw-1, mint-y-icons, arc-theme.
+python3-gi-cairo, gir1.2-wnck-3.0, gir1.2-adw-1, mint-y-icons, arc-theme, fonts-inter.
 
 ## Learned
 - Caja's desktop has no automatic sorting, and its grid grows with the icons, so `hingeboard-mate-setup` sets the places.
@@ -22,3 +22,6 @@ python3-gi-cairo, gir1.2-wnck-3.0, gir1.2-adw-1, mint-y-icons, arc-theme.
 - mate-screensaver closes on a key, or when the pointer moves a tenth of the screen.
 - OpenDuo's `/usr/local/bin/duo-shell` is a link: install the patched one onto its target.
 - GTK 3 sends one right-click to the dock twice until the handler returns True.
+- "I can't resize windows": the edges worked, but only 11 px could be grabbed and the arrow was 24 px on a 4K screen.
+  `hingeboard-mate-setup` copies Arc-Dark's window theme with wider edges to `~/.themes/Hingeboard`; pointer size 48.
+- A window without its own .desktop file name (a caja folder) is matched to the pinned program that runs the same command.
