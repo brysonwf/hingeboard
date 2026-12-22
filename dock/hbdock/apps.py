@@ -39,7 +39,7 @@ class Apps:
         """hidden(window): it belongs to a tray tile, not to a program in the dock."""
         self.changed, self.hidden = changed, hidden
         self.apps, self.order, self.classes = {}, [], {}
-        self.settings = {"size": 56, "zoom": 1.7, "color": "Glass", "hidden": ["Doorman's number"], "hide": False}
+        self.settings = {"size": 84, "zoom": 1.7, "color": "Glass", "hidden": ["Doorman's number"], "hide": False}
         try:
             with open(CONFIG) as f:
                 saved = json.load(f)

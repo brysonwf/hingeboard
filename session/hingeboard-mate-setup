@@ -7,7 +7,6 @@ g org.mate.session required-components-list "['windowmanager', 'filemanager']"
 g org.mate.background picture-options zoom; g org.mate.background picture-filename "$ART"
 g org.mate.interface icon-theme Mint-Y; g org.mate.interface gtk-theme Arc-Dark; g org.mate.Marco.general theme Arc-Dark
 g org.mate.interface enable-animations false; g org.mate.interface gtk-enable-animations false
-g org.mate.Marco.general button-layout 'menu:minimize,maximize,close'
 g org.mate.Marco.general compositing-manager true # the dock is see-through
 g org.mate.Marco.general num-workspaces 1
 g org.mate.Marco.keybinding-commands command-1 'hingeboard-dock --menu'
@@ -18,4 +17,11 @@ g org.mate.Marco.window-keybindings tile-to-side-w '<Mod4>Left'
 g org.mate.Marco.window-keybindings tile-to-side-e '<Mod4>Right'
 g org.mate.caja.desktop computer-icon-visible false; g org.mate.caja.desktop network-icon-visible false
 g org.mate.caja.desktop home-icon-visible false
+g org.mate.caja.desktop trash-icon-visible true
+# the desktop: a hard drive and the trash
+desk=$(xdg-user-dir DESKTOP 2> /dev/null) || desk=$HOME/Desktop
+if [ -d "$desk" ] && [ ! -e "$desk/hard-drive.desktop" ]; then
+  printf "[Desktop Entry]\nType=Application\nName=Hard Drive\nIcon=drive-harddisk\nExec=caja /\n" > "$desk/hard-drive.desktop"
+  chmod 755 "$desk/hard-drive.desktop"
+fi
 mkdir -p "$HOME/.config/hingeboard" && : > "$HOME/.config/hingeboard/mate-set"

@@ -17,7 +17,8 @@ PHONE = ("M36 26c3-1 6 0 7 3l4 10c1 3 0 5-2 7l-4 3c3 7 9 13 16 16l3-4c2-2 4-3 7-
 
 GLYPHS = {
     "start": (INDIGO, f'<g fill="#fff">{DOTS}</g>'),
-    "files": (BLUE, '<path d="M22 33a5 5 0 0 1 5-5h14l8 8h24a5 5 0 0 1 5 5v27a5 5 0 0 1-5 5H27a5 5 0 0 1-5-5z" fill="#fff"/>'),
+    "files": (BLUE,
+              '<path d="M22 33a5 5 0 0 1 5-5h14l8 8h24a5 5 0 0 1 5 5v27a5 5 0 0 1-5 5H27a5 5 0 0 1-5-5z" fill="#fff"/>'),
     "terminal": (DARK, f'<path d="M26 34l16 15-16 15M50 68h24" {LINE}/>'),
     "doorman": (ORANGE, f'<path d="{PHONE}" fill="#fff"/>'),
     "voice": (SLATE, '<circle cx="50" cy="50" r="21" fill="#fff"/>'),
@@ -31,34 +32,50 @@ GLYPHS = {
 }
 
 
-def wifi(bars):
-    arcs = ("M39.5 64a15 15 0 0 1 21 0", "M28 52a31 31 0 0 1 44 0", "M17 40a47 47 0 0 1 66 0")
-    lines = "".join(f'<path d="{d}" {LINE} opacity="{1 if i < bars else .3}"/>' for i, d in enumerate(arcs))
-    return SLATE, lines + '<circle cx="50" cy="75" r="6" fill="#fff"/>'
+def number(text, y=86, size=25):
+    return (f'<text x="50" y="{y}" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="{size}" '
+            f'fill="#fff">{text}</text>')
+
+
+def wifi(percent):
+    """The arcs that light up are the signal; the number is its strength. None: not connected."""
+    arcs = ("M40 48a14 14 0 0 1 20 0", "M30 37.5a28.5 28.5 0 0 1 40 0", "M20 27a43 43 0 0 1 60 0")
+    bars = 0 if percent is None else 1 + (percent >= 40) + (percent >= 65)
+    lines = "".join(f'<path d="{d}" {LINE} opacity="{1 if i < bars else .25}"/>' for i, d in enumerate(arcs))
+    return SLATE, f'<circle cx="50" cy="57" r="5" fill="#fff"/>{lines}' + number("Off" if percent is None else f"{percent}%")
 
 
 def sound(percent, muted):
-    waves = ("M61 41a12 12 0 0 1 0 18", "M69 32a25 25 0 0 1 0 36")
     level = 0 if muted or not percent else 1 if percent < 50 else 2
-    right = f'<path d="M62 41l18 18M80 41L62 59" {LINE}/>' if not level else "".join(
+    waves = ("M60 32a11 11 0 0 1 0 16", "M69 24a23 23 0 0 1 0 32")
+    right = f'<path d="M62 32l16 16M78 32L62 48" {LINE}/>' if not level else "".join(
         f'<path d="{d}" {LINE}/>' for d in waves[:level])
-    return SLATE, '<path d="M19 41h13l18-15v48L32 59H19z" fill="#fff"/>' + right
+    return SLATE, f'<path d="M22 32h11l16-13v42L33 48H22z" fill="#fff"/>{right}' + number("Mute" if muted else f"{percent}%")
 
 
 def battery(percent, charging):
-    color = "#fff" if percent > 20 or charging else "#ff6b60"
-    body = (f'<rect x="17" y="33" width="60" height="34" rx="9" fill="none" stroke="#fff" stroke-width="6"/>'
-            f'<rect x="81" y="43" width="6" height="14" rx="3" fill="#fff"/>'
-            f'<rect x="23.5" y="39.5" width="{max(3, 47 * percent / 100):.1f}" height="21" rx="4" fill="{color}"/>')
-    bolt = '<path d="M50 24L34 53h13l-5 23 21-32H50z" fill="#fff" stroke="#3f3f5a" stroke-width="4"/>'
-    return SLATE, body + (bolt if charging else "")
+    """One pill that fills up, with the number inside, as on a Galaxy phone: green while it charges, red when low."""
+    color = "#1fb655" if charging else "#e5484d" if percent <= 20 else "#8a8aa6"
+    bolt = '<path d="M80 36L69 53h8l-4 13 12-18h-8z" fill="#fff"/>' if charging else ""
+    middle, size = (39, 32) if charging else (50, 36)
+    if percent == 100:
+        size -= 5
+    return SLATE, ('<clipPath id="pill"><rect x="7" y="27" width="86" height="46" rx="23"/></clipPath>'
+                   '<g clip-path="url(#pill)">'
+                   '<rect x="7" y="27" width="86" height="46" fill="#23233a"/>'
+                   f'<rect x="7" y="27" width="{86 * percent / 100:.0f}" height="46" fill="{color}"/></g>{bolt}'
+                   f'<text x="{middle}" y="{50 + size * .36:.0f}" text-anchor="middle" font-family="sans-serif" '
+                   f'font-weight="700" font-size="{size}" fill="#fff">{percent}</text>')
 
 
 def cpu(history):
-    """The processor's load as a moving graph, newest on the right, with the number on top."""
-    points = " ".join(f"{10 + i * 80 / max(1, len(history) - 1):.0f},{88 - v * .42:.0f}" for i, v in enumerate(history))
-    return DARK, (f'<polygon points="10,88 {points} 90,88" fill="#8f7bff"/><text x="50" y="40" text-anchor="middle" '
-                  f'font-family="sans-serif" font-weight="700" font-size="30" fill="#fff">{history[-1]}%</text>')
+    """The processor's load as a moving graph, newest on the right, with the number under it."""
+    step = 76 / max(1, len(history) - 1)
+    points = " ".join(f"{12 + i * step:.0f},{54 - v * .38:.0f}" for i, v in enumerate(history))
+    return DARK, (f'<polygon points="12,58 {points} 88,58" fill="#8f7bff" opacity=".45"/>'
+                  f'<polyline points="{points}" fill="none" '
+                  f'stroke="#a898ff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>'
+                  + number(f"{history[-1]}%"))
 
 
 def svg(glyph):

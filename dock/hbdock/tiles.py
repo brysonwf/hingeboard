@@ -24,7 +24,7 @@ class Tile:
         self.text, self.app, self.badge, self.live = text, app, badge, live
         self.wordy = glyph is None and icon is None               # only text: the clock
         # text: (big line, small line, width)
-        self.width = (0 if self.wordy else layout.SIZE + 8 * bool(text)) + (text[2] if text else 0)
+        self.width = (0 if self.wordy else layout.SIZE + 8 * bool(text)) + (text[2] * layout.SIZE / 56 if text else 0)
 
     def surface(self, size):
         return icons.tile(self.glyph, size, self.live) if self.glyph else icons.themed(self.icon, size)
@@ -131,13 +131,13 @@ class Tiles:
         s, d, now = self.dock.status, self.dock, time.localtime()
         out = []
         if d.shows("Network"):
-            out.append(Tile("network", s.ssid or "Wi-Fi is off", icons.wifi(s.bars), click=d.open_network))
+            out.append(Tile("network", s.ssid or "Wi-Fi is off", icons.wifi(s.signal), click=d.open_network, live="wifi"))
         if d.shows("Sound"):
             out.append(Tile("sound", f"Sound {s.volume}%" + (", muted" if s.muted else ""), icons.sound(s.volume, s.muted),
-                            click=d.open_volume))
+                            click=d.open_volume, live="sound"))
         if s.percent is not None and d.shows("Battery"):
-            out.append(Tile("battery", "Charging" if s.charging else "On battery", icons.battery(s.percent, s.charging),
-                            text=(f"{s.percent}%", "", 50)))
+            out.append(Tile("battery", f"Battery {s.percent}%" + (", charging" if s.charging else ""),
+                            icons.battery(s.percent, s.charging), live="battery"))
         if d.shows("Settings") and GLib.find_program_in_path("mate-control-center"):
             out.append(Tile("settings", "Settings", g["settings"], click=start_program("mate-control-center")))
         clock = time.strftime("%I:%M %p", now).lstrip("0")

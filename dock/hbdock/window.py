@@ -111,7 +111,8 @@ class DockWindow(Gtk.Window):
         held = self.pressed[0] if self.pressed and self.dragged else None
         for tile, (x, w, scale) in zip(self.tiles, self.places):
             if tile.key == held:              # in the hand: over the others, a little lifted
-                last = (tile, self.pointer - w / 2, w, scale, base - (layout.SIZE * .9 if self.pulled else 10))
+                lift = min(layout.SIZE * .9, base - layout.SIZE * scale) if self.pulled else 10     # inside the window
+                last = (tile, self.pointer - w / 2, w, scale, base - lift)
             else:
                 self._icon(cr, tile, x, w, scale, base - self._hop(tile.key))
         if held and any(t.key == held for t in self.tiles):
@@ -124,6 +125,7 @@ class DockWindow(Gtk.Window):
 
     def _icon(self, cr, tile, x, w, scale, base):
         size = layout.SIZE * scale
+        k = size / 56                         # words and badges grow with the icons
         # sharp at rest; one big picture, scaled, while it grows
         full = layout.SIZE if scale == 1 else int(layout.SIZE * layout.ZOOM)
         if not tile.wordy:
@@ -131,10 +133,10 @@ class DockWindow(Gtk.Window):
         if tile.text:
             big, small, _width = tile.text
             cr.set_source_rgb(1, 1, 1)
-            left = x if tile.wordy else x + size + 8 * scale
-            self._text(cr, big, left, base - size * (.62 if small else .5), 23 * scale, True)
+            left = x if tile.wordy else x + size + 8 * k
+            self._text(cr, big, left, base - size * (.62 if small else .5), 23 * k, True)
             if small:
-                self._text(cr, small, left, base - size * .22, 14 * scale, False)
+                self._text(cr, small, left, base - size * .22, 14 * k, False)
         if tile.app and tile.app.windows:
             cr.set_source_rgba(1, 1, 1, .95)
             cr.new_path()
@@ -143,10 +145,10 @@ class DockWindow(Gtk.Window):
         if tile.badge:
             cr.set_source_rgb(1, .23, .19)
             cr.new_path()
-            cr.arc(x + size - 6 * scale, base - size + 7 * scale, 10 * scale, 0, 7)
+            cr.arc(x + size - 6 * k, base - size + 7 * k, 10 * k, 0, 7)
             cr.fill()
             cr.set_source_rgb(1, 1, 1)
-            self._text(cr, str(min(tile.badge, 99)), x + size - 6 * scale, base - size + 7 * scale, 13 * scale, True, True)
+            self._text(cr, str(min(tile.badge, 99)), x + size - 6 * k, base - size + 7 * k, 13 * k, True, True)
 
     def _picture(self, cr, tile, x, y, size, full, scale):
         cr.save()

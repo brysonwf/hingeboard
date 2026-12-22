@@ -50,7 +50,8 @@ def dock_menu(menu, dock):
 
     if menu.get_children():
         menu.append(Gtk.SeparatorMenuItem())
-    choose(sub("Dock Size"), (("Small", 40), ("Medium", 48), ("Large", 56), ("Larger", 68), ("Huge", 84)), "size")
+    choose(sub("Dock Size"),
+           (("Small", 40), ("Medium", 48), ("Large", 56), ("Larger", 68), ("Huge", 84), ("Giant", 112)), "size")
     choose(sub("Magnification"), (("Off", 1.0), ("A little", 1.35), ("Normal", 1.7), ("A lot", 2.2)), "zoom")
     choose(sub("Dock Color"), [(c, c) for c in glass.TINTS], "color")
     hide = Gtk.CheckMenuItem(label="Hide Automatically", active=dock.settings["hide"])

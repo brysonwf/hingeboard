@@ -40,7 +40,7 @@ class Status:
     def __init__(self, changed):
         self.changed = changed
         self.percent, self.charging, self.volume, self.muted = None, False, 0, False
-        self.bars, self.ssid, self.cell = 0, "", ""
+        self.signal, self.ssid, self.cell = None, "", ""           # signal: percent, in steps of 5
         self.cpu, self.ticks = (0,) * 16, None
         for seconds, look in ((20, self.battery), (3, self.sound), (15, self.wifi), (30, self.phone),
                               (2, self.load)):
@@ -93,7 +93,8 @@ class Status:
             def got(text):
                 name, level = re.search(r"SSID: (.+)", text), re.search(r"signal: (-?\d+)", text)
                 dbm = int(level[1]) if level else -100
-                self._set(ssid=name[1] if name else "", bars=0 if not name else 3 if dbm > -60 else 2 if dbm > -72 else 1)
+                strong = 5 * round(max(0, min(100, 2 * (dbm + 100))) / 5)              # -50 dBm and better: 100 %
+                self._set(ssid=name[1] if name else "", signal=strong if name else None)
             run(["iw", "dev", card, "link"], got)
         return True
 
