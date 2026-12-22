@@ -5,7 +5,7 @@ g() { gsettings set "$@" 2> /dev/null; }
 ART=/usr/lib/hingeboard/dock/wallpaper/aurora.jpg
 g org.mate.session required-components-list "['windowmanager', 'filemanager']"
 g org.mate.background picture-options zoom; g org.mate.background picture-filename "$ART"
-g org.mate.interface icon-theme Mint-Y; g org.mate.interface gtk-theme Arc-Dark; g org.mate.Marco.general theme Arc-Dark
+g org.mate.interface icon-theme Hingeboard; g org.mate.interface gtk-theme Arc-Dark; g org.mate.Marco.general theme Arc-Dark
 g org.mate.interface enable-animations false; g org.mate.interface gtk-enable-animations false
 g org.mate.Marco.general compositing-manager true # the dock is see-through
 g org.mate.Marco.general num-workspaces 1
@@ -17,11 +17,18 @@ g org.mate.Marco.window-keybindings tile-to-side-w '<Mod4>Left'
 g org.mate.Marco.window-keybindings tile-to-side-e '<Mod4>Right'
 g org.mate.caja.desktop computer-icon-visible false; g org.mate.caja.desktop network-icon-visible false
 g org.mate.caja.desktop home-icon-visible false
-g org.mate.caja.desktop trash-icon-visible true
-# the desktop: a hard drive and the trash
+g org.mate.caja.desktop trash-icon-visible true; g org.mate.caja.desktop volumes-visible true
+g org.mate.caja.icon-view default-zoom-level largest; g org.mate.caja.desktop font 'Cantarell 16'
+g org.mate.session idle-delay 5; g org.mate.screensaver lock-enabled false # the stock screensaver, no password
+# the desktop: a hard drive, the trash, every drive that is plugged in, and the SIM card (Doorman's), in one column
 desk=$(xdg-user-dir DESKTOP 2> /dev/null) || desk=$HOME/Desktop
 if [ -d "$desk" ] && [ ! -e "$desk/hard-drive.desktop" ]; then
   printf "[Desktop Entry]\nType=Application\nName=Hard Drive\nIcon=drive-harddisk\nExec=caja /\n" > "$desk/hard-drive.desktop"
   chmod 755 "$desk/hard-drive.desktop"
+  gio set "$desk/hard-drive.desktop" metadata::caja-icon-position 16,10 2> /dev/null
+fi
+if [ ! -e "$HOME/.config/caja/desktop-metadata" ]; then
+  mkdir -p "$HOME/.config/caja"
+  printf '[directory]\ncaja-icon-view-keep-aligned=true\n\n[trash]\ncaja-icon-position=16,158\n' > "$HOME/.config/caja/desktop-metadata"
 fi
 mkdir -p "$HOME/.config/hingeboard" && : > "$HOME/.config/hingeboard/mate-set"

@@ -1,0 +1,12 @@
+[Icon Theme]
+Name=Hingeboard
+Comment=Drives, SIM card and trash for the desktop
+Inherits=Mint-Y,mate,gnome,hicolor
+Directories=scalable
+
+[scalable]
+Size=256
+MinSize=16
+MaxSize=512
+Type=Scalable
+Context=Devices
