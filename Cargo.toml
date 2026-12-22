@@ -4,7 +4,7 @@ version = "0.3.1"
 edition = "2021"
 rust-version = "1.85"
 description = "A desktop on the monitor for two-screen Linux phones, with the phone as its keyboard and trackpad"
-license = "GPL-3.0-or-later"
+license = "GPL-2.0-or-later"
 repository = "https://github.com/brysonwf/hingeboard"
 
 [dependencies]

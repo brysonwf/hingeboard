@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-2.0-or-later
 # hingeboard-usb on|off: this phone as a USB keyboard, mouse and touchpad for the computer it is plugged into (root). Adds them to
 # the phone's USB gadget; the computer sees the phone unplugged and plugged in again for a moment. Hingeboard then types
 # into HINGEBOARD_USB=/run/hingeboard-usb (kbd, mouse, mouse2, touchpad). Needs the kernel's HID gadget (usb_f_hid).
