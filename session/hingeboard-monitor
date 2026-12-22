@@ -2,8 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # A monitor is there: Hingeboard on the panels. It is gone: a phone again. Run by udev at a display change and at boot
 # (hingeboard-monitor.service); acts on the change only, so closing Hingeboard with the monitor plugged stays closed.
-# /run stays over "systemctl soft-reboot", what we started does not: a file for each round
-S=/run/hingeboard-monitor.$(systemctl show -p SoftRebootsCount --value 2> /dev/null)
+S=/run/hingeboard-monitor
 # Again until nothing changed: udev cannot start this while it runs, so a monitor back within seconds was missed.
 while sleep 3; do # link training, the compositor's new screen
 	now=no; for s in /sys/class/drm/card*-DP-*/status /sys/class/drm/card*-HDMI-*/status; do
