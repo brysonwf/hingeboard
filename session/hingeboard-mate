@@ -10,23 +10,18 @@ OUT=${OUT:-DP-1} DPY=:7
 XAUTHORITY=$XDG_RUNTIME_DIR/mate.xauth
 export XAUTHORITY SHELL="${SHELL:-/bin/bash}" # HOME and USER: from the service
 cd "$HOME" || exit 1
-WL=$WAYLAND_DISPLAY
-# the background apps with a window or a tray icon: on this desktop, and on the phone's again at the end
+# the background apps with a window or a tray icon: on this desktop (on the phone's again: hingeboard-env back)
+hingeboard-env keep
 to_mate() {
 	systemctl --user unset-environment WAYLAND_DISPLAY
 	systemctl --user set-environment DISPLAY=$DPY XAUTHORITY="$XAUTHORITY" XDG_SESSION_TYPE=x11
 	systemctl --user try-restart google-voice-tray.service
 }
-to_phone() {
-	systemctl --user unset-environment DISPLAY XAUTHORITY
-	systemctl --user set-environment WAYLAND_DISPLAY="$WL" XDG_SESSION_TYPE=wayland
-	systemctl --user --no-block try-restart google-voice-tray.service
-}
 rm -f "$XAUTHORITY"; xauth -q -f "$XAUTHORITY" add $DPY . "$(mcookie)" || exit 1
 SIZE=$(cat /sys/class/drm/card*-"$OUT"/modes | head -1)
 Xwayland $DPY -fullscreen -output "$OUT" -geometry "$SIZE" -auth "$XAUTHORITY" -noreset &
 X=$!
-trap 'to_phone; kill $X 2> /dev/null' EXIT
+trap 'kill $X 2> /dev/null' EXIT
 trap 'exit 0' TERM INT
 i=0; while [ ! -S /tmp/.X11-unix/X7 ] && [ $i -lt 50 ]; do sleep .1; i=$((i + 1)); done
 unset WAYLAND_DISPLAY DUO_WC_SOCKET

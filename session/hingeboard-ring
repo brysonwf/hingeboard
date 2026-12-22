@@ -1,0 +1,11 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# A phone call lights the monitor and the panels when they went dark (hingeboard-ring.service, root): OpenDuo's compositor
+# lets no ordinary program do that, and the phone's own interface, which does it otherwise, is away meanwhile.
+gdbus monitor --system --dest org.freedesktop.ModemManager1 | while read -r line; do
+	case $line in
+	*org.freedesktop.ModemManager1.Modem.Voice.CallAdded*)
+		DUO_WC_SOCKET=/run/duo-wc/admin.sock duoctl set_power all on > /dev/null
+		;;
+	esac
+done

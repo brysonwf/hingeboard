@@ -1,0 +1,10 @@
+[Unit]
+Description=Hingeboard: a phone call lights the dark monitor
+BindsTo=hingeboard-desk.service
+After=hingeboard-desk.service
+
+[Service]
+ExecStart=/usr/bin/hingeboard-ring
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=2

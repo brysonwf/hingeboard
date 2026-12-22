@@ -152,7 +152,8 @@ class Tiles:
             out.append(Tile("in-use", f"In use: {what}", icons.in_use(s.mic, s.camera)))
         out += self.bluetooth()
         if d.shows("Network"):
-            out.append(Tile("network", s.ssid or "Wi-Fi is off", icons.wifi(s.signal), click=d.open_quick("network"), live="wifi"))
+            out.append(Tile("network", s.ssid or "Wi-Fi is off", icons.wifi(s.signal),
+                            click=d.open_quick("network"), live="wifi"))
         if d.shows("Sound"):
             out.append(Tile("sound", f"Sound {s.volume}%" + (", muted" if s.muted else ""), icons.sound(s.volume, s.muted),
                             click=d.open_quick("sound"), live="sound"))

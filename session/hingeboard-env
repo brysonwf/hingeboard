@@ -1,0 +1,29 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# What the user's services know about the screen (DISPLAY, GDK_BACKEND, the desktop's name): kept before the monitor's
+# desktop starts, put back when it is gone (hingeboard-mate.service, also after a crash), so that a call or a
+# notification opens its window on the phone again.   hingeboard-env keep | back
+. /run/duo-wc/session.env
+F=$XDG_RUNTIME_DIR/hingeboard-env
+now() { systemctl --user show-environment; }
+case $1 in
+keep) [ -e "$F" ] || { now > "$F.new" && mv "$F.new" "$F"; } ;;
+back)
+	[ -e "$F" ] || exit 0
+	# programs that D-Bus starts have their own copy, where nothing can be taken out: "any" instead of X11
+	# (this sets them here too; the loop takes them out again)
+	GDK_BACKEND='*' QT_QPA_PLATFORM='wayland;xcb' XDG_CURRENT_DESKTOP='' dbus-update-activation-environment \
+		GDK_BACKEND QT_QPA_PLATFORM XDG_CURRENT_DESKTOP
+	for name in $(now | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p'); do
+		grep -q "^$name=" "$F" || systemctl --user unset-environment "$name"
+	done
+	# a value in $'...' has special characters in it; no screen setting does
+	grep -v "=\\$'" "$F" | while IFS= read -r line; do
+		systemctl --user set-environment "$line"
+		dbus-update-activation-environment "$line"
+	done
+	rm -f "$F"
+	systemctl --user --no-block try-restart google-voice-tray.service
+	;;
+*) echo "usage: hingeboard-env keep|back" >&2; exit 2 ;;
+esac
