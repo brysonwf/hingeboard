@@ -10,7 +10,8 @@ g org.mate.interface icon-theme Hingeboard; g org.mate.interface gtk-theme Arc-D
 edges=$HOME/.themes/Hingeboard
 if [ -d /usr/share/themes/Arc-Dark/metacity-1 ]; then
   mkdir -p "$edges"; rm -rf "$edges/metacity-1"; cp -r /usr/share/themes/Arc-Dark/metacity-1 "$edges/"
-  sed -i '/<frame_geometry name="normal" /,/<\/frame_geometry>/{s/\(left_width\|right_width\)" value="1"/\1" value="7"/;s/bottom_height" value="3"/bottom_height" value="7"/}' \
+  sed -i '/<frame_geometry name="normal" /,/<\/frame_geometry>/{s/\(left_width\|right_width\)" value="1"/\1" value="7"/
+   s/bottom_height" value="3"/bottom_height" value="7"/}' \
     "$edges"/metacity-1/metacity-theme-*.xml
   g org.mate.Marco.general theme Hingeboard
 fi
