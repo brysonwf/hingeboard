@@ -1,5 +1,5 @@
---- C:\Users\bryso\.claude\jobs\e2f31cc3/tmp/shmain.py	2026-12-21 20:51:34.717342700 -0500
-+++ duo2-drivers/mate-desktop/duoshell-main.py	2026-12-21 21:07:31.849020400 -0500
+--- a/shell/main.py
++++ b/shell/main.py
 @@ -63,6 +63,9 @@
  from .wallpaperview import WallpaperWatch  # noqa: E402
  from .weather import Weather  # noqa: E402
