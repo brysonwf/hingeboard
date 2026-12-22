@@ -20,6 +20,7 @@ g org.mate.caja.desktop home-icon-visible false
 g org.mate.caja.desktop trash-icon-visible true; g org.mate.caja.desktop volumes-visible true
 g org.mate.caja.icon-view default-zoom-level largest; g org.mate.caja.desktop font 'Cantarell 16'
 g org.mate.session idle-delay 5; g org.mate.screensaver lock-enabled false # the stock screensaver, no password
+g org.mate.screensaver mode single; g org.mate.screensaver themes "['screensavers-hingeboard-matrix']"
 # the desktop: a hard drive, the trash, every drive that is plugged in, and the SIM card (Doorman's), in one column
 desk=$(xdg-user-dir DESKTOP 2> /dev/null) || desk=$HOME/Desktop
 if [ -d "$desk" ] && [ ! -e "$desk/hard-drive.desktop" ]; then

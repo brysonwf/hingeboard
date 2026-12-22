@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Matrix, smooth
+Comment=The stock glmatrix without its pause between pictures
+Exec=/usr/libexec/xscreensaver/glmatrix --root --delay 0
+TryExec=/usr/libexec/xscreensaver/glmatrix
+Categories=Screensaver;
+OnlyShowIn=MATE;
