@@ -36,13 +36,22 @@ def run(argv, done=None):
     p.communicate_utf8_async(None, None, finish)
 
 
+def cameras():
+    """The video devices that are cameras (a phone's camera unit, or a USB one), not the video decoder."""
+    for d in glob.glob("/sys/class/video4linux/video*"):
+        driver = os.path.basename(os.path.realpath(d + "/device/driver"))
+        if "camss" in driver or driver == "uvcvideo":
+            yield d
+
+
 class Status:
     def __init__(self, changed):
         self.changed = changed
         self.percent, self.charging, self.volume, self.muted = None, False, 0, False
         self.signal, self.ssid, self.cell = None, "", ""           # signal: percent, in steps of 5
         self.cpu, self.ticks = (0,) * 16, None
-        for seconds, look in ((20, self.battery), (3, self.sound), (15, self.wifi), (30, self.phone),
+        self.mic = self.camera = False
+        for seconds, look in ((2, self.in_use), (20, self.battery), (3, self.sound), (15, self.wifi), (30, self.phone),
                               (2, self.load)):
             look()
             GLib.timeout_add_seconds(seconds, look)
@@ -58,6 +67,12 @@ class Status:
             if read(d + "/type") == "Battery" and read(d + "/scope") != "Device" and read(d + "/capacity"):
                 self._set(percent=int(read(d + "/capacity")), charging=read(d + "/status") in ("Charging", "Full"))
                 break
+        return True
+
+    def in_use(self):
+        """Whether anything records right now: asked of the hardware, so every program and a phone call count."""
+        mic = any("RUNNING" in read(p) for p in glob.glob("/proc/asound/card*/pcm*c/sub*/status"))
+        self._set(mic=mic, camera=any(read(d + "/device/power/runtime_status") == "active" for d in cameras()))
         return True
 
     def load(self):

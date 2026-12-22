@@ -1,4 +1,5 @@
-# scripts run on the phone: always LF (a CRLF checkout broke build-deb.sh: "set: Illegal option -")
-*.sh text eol=lf
-session/* text eol=lf
-packaging/* text eol=lf
+# always Linux line endings, also in a Windows checkout
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.wav binary

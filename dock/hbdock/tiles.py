@@ -127,9 +127,30 @@ class Tiles:
                 out.append(Tile(key, item.title, None, item.gicon(), click=lambda _e, i=item: i.activate(), menu=item.popup))
         return out
 
+    def bluetooth(self):
+        d, blue = self.dock, self.dock.blue
+        if not blue.adapter:
+            return []
+        out = []
+        if d.shows("Bluetooth devices") and blue.on:
+            for one in blue.devices():
+                state = "connecting..." if one["path"] in blue.busy else "connected" if one["on"] else "not connected"
+                level = f", battery {one['battery']}%" if one["battery"] is not None and one["on"] else ""
+                out.append(Tile("bt" + one["path"], f"{one['name']}: {state}{level}",
+                                icons.device(one["icon"], one["on"], one["battery"]),
+                                click=lambda _e, x=one: blue.switch(x)))
+        if d.shows("Bluetooth"):
+            out.append(Tile("bluetooth", "Bluetooth" if blue.on else "Bluetooth is off", icons.bluetooth(blue.on),
+                            click=d.open_bluetooth))
+        return out
+
     def system(self, g):
         s, d, now = self.dock.status, self.dock, time.localtime()
         out = []
+        if s.mic or s.camera:                               # always shown: it is a warning
+            what = " and ".join(n for n, on in (("microphone", s.mic), ("camera", s.camera)) if on)
+            out.append(Tile("in-use", f"In use: {what}", icons.in_use(s.mic, s.camera)))
+        out += self.bluetooth()
         if d.shows("Network"):
             out.append(Tile("network", s.ssid or "Wi-Fi is off", icons.wifi(s.signal), click=d.open_network, live="wifi"))
         if d.shows("Sound"):
@@ -140,6 +161,11 @@ class Tiles:
                             icons.battery(s.percent, s.charging), live="battery"))
         if d.shows("Settings") and GLib.find_program_in_path("mate-control-center"):
             out.append(Tile("settings", "Settings", g["settings"], click=start_program("mate-control-center")))
+        if d.shows("Notifications"):
+            new = d.notices.unseen
+            out.append(Tile("notices", f"Notifications: {new} new" if new else "Notifications", icons.bell(new),
+                            click=d.open_notices, badge=new))
         clock = time.strftime("%I:%M %p", now).lstrip("0")
-        out.append(Tile("clock", time.strftime("%A, %B %-d", now), text=(clock, time.strftime("%a %b %-d", now), 104)))
+        out.append(Tile("clock", time.strftime("%A, %B %-d", now), text=(clock, time.strftime("%a %b %-d", now), 104),
+                        click=d.open_calendar))
         return out

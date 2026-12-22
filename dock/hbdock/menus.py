@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The right-click menu of a program: the normal GTK menu, with what a Mac's dock has in it."""
-from gi.repository import Gdk, Gtk
+from gi.repository import Gdk, GLib, Gtk
 
 from . import glass
 
@@ -27,6 +27,25 @@ def app_menu(apps, app, launch):
         add("Remove from Dock" if app.pinned else "Keep in Dock", lambda: apps.pin(app.key, not app.pinned))
     if app.windows:
         add("Quit", lambda: [w.close(Gtk.get_current_event_time()) for w in app.windows])
+    return menu
+
+
+def bluetooth_menu(blue):
+    menu = Gtk.Menu()
+    power = Gtk.CheckMenuItem(label="Bluetooth", active=blue.on)
+    power.connect("toggled", lambda e: blue.power(e.get_active()))
+    menu.append(power)
+    for one in blue.devices() if blue.on else ():
+        entry = Gtk.CheckMenuItem(label=one["name"], active=one["on"])
+        entry.connect("toggled", lambda _e, d=one: blue.switch(d))
+        menu.append(entry)
+    manager = next((c for c in ("blueman-manager", "blueberry") if GLib.find_program_in_path(c)), None)
+    if manager:
+        menu.append(Gtk.SeparatorMenuItem())
+        entry = Gtk.MenuItem(label="Add a device...")
+        entry.connect("activate", lambda _e: GLib.spawn_command_line_async(manager))
+        menu.append(entry)
+    menu.show_all()
     return menu
 
 
@@ -58,7 +77,8 @@ def dock_menu(menu, dock):
     hide.connect("toggled", lambda e: dock.set(hide=e.get_active()))
     menu.append(hide)
     shown = sub("Show in Dock")
-    for name in ("Google Voice", "Doorman", "Doorman's number", "Porchlight", "Network", "Sound", "Battery", "Settings"):
+    for name in ("Google Voice", "Doorman", "Doorman's number", "Porchlight", "Bluetooth", "Bluetooth devices", "Network",
+                 "Sound", "Battery", "Notifications", "Settings"):
         entry = Gtk.CheckMenuItem(label=name, active=name not in dock.settings["hidden"])
         entry.connect("toggled", lambda _e, n=name: toggle(n))
         shown.append(entry)

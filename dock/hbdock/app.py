@@ -8,8 +8,9 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gio, GLib, Gtk  # noqa: E402
 
-from . import layout, panels  # noqa: E402
+from . import layout, menus, notices, panels  # noqa: E402
 from .apps import Apps  # noqa: E402
+from .bluetooth import Bluetooth  # noqa: E402
 from .status import Status  # noqa: E402
 from .tiles import Tiles, ours  # noqa: E402
 from .tray import Tray  # noqa: E402
@@ -21,6 +22,8 @@ class Dock:
         self.waiting = self.ready = False
         panels.style()
         self.status, self.tray = Status(self.changed), Tray(self.changed)
+        self.blue, self.notices = Bluetooth(self.changed), notices.Notices(self.changed)
+        self.notice_list, self.calendar = notices.NoticeList(self.notices), notices.Calendar()
         self.apps = Apps(self.changed, ours)
         self.settings = self.apps.settings
         layout.SIZE, layout.ZOOM = self.settings["size"], self.settings["zoom"]
@@ -72,6 +75,16 @@ class Dock:
         self.volume.update()
         self.volume.toggle(*self.above("sound"), event.time)
 
+    def open_notices(self, event):
+        self.notice_list.toggle(*self.above("notices"), event.time)
+
+    def open_calendar(self, event):
+        self.calendar.toggle(*self.above("clock"), event.time)
+
+    def open_bluetooth(self, event):
+        self.blue_menu = menus.bluetooth_menu(self.blue)     # kept: a menu nobody holds goes away
+        self.blue_menu.popup_at_pointer(event)
+
     def open_network(self, event):
         s = self.status
         self.note.say(f"Wi-Fi: {s.ssid or 'off'}\nPhone: {s.cell or 'no signal'}")
@@ -91,4 +104,5 @@ def main(argv):
         return 0
     app.connect("command-line", command)
     GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, app.quit)
+    app.connect("shutdown", lambda _a: "dock" in holder and holder["dock"].notices.stop())
     return app.run(argv)

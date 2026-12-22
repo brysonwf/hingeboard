@@ -39,6 +39,68 @@ GLYPHS = {
 }
 
 
+MIC = ('<rect x="38" y="16" width="24" height="42" rx="12" fill="#fff"/>'
+       f'<path d="M27 47a23 23 0 0 0 46 0M50 71v13" {LINE}/>')
+CAMERA = '<rect x="14" y="30" width="48" height="40" rx="10" fill="#fff"/><path d="M67 45l19-11v32L67 55z" fill="#fff"/>'
+BLUE_TOOTH = f'<path d="M32 34l36 32-18 17V17l18 17-36 32" {LINE}/>'
+# BlueZ's name for the kind of device -> its picture; anything else shows the Bluetooth sign
+KINDS = {
+    "audio-head": f'<path d="M21 62V50a29 29 0 0 1 58 0v12" {LINE}/>'
+                  f'<rect x="15" y="54" width="18" height="28" rx="8" fill="#fff"/>'
+                  '<rect x="67" y="54" width="18" height="28" rx="8" fill="#fff"/>',
+    "audio-card": '<rect x="28" y="14" width="44" height="72" rx="10" fill="#fff"/>'
+                  '<circle cx="50" cy="60" r="14" fill="#5a5a72"/>'
+                  '<circle cx="50" cy="32" r="6" fill="#5a5a72"/>',
+    "input-keyboard": '<rect x="10" y="30" width="80" height="42" rx="9" fill="#fff"/>'
+                      '<path d="M22 42h56M22 52h56M34 62h32" stroke="#5a5a72" stroke-width="5" stroke-dasharray="6 5"/>',
+    "input-mouse": '<rect x="31" y="14" width="38" height="72" rx="19" fill="#fff"/>'
+                   '<path d="M50 25v14" stroke="#5a5a72" stroke-width="6" stroke-linecap="round"/>',
+    "input-gaming": '<path d="M32 32h36c14 0 20 38 12 42-7 3-11-10-18-10H38c-7 0-11 13-18 10-8-4-2-42 12-42z" fill="#fff"/>'
+                    '<path d="M34 42v14M27 49h14" stroke="#5a5a72" stroke-width="5"/>'
+                    '<circle cx="66" cy="49" r="5" fill="#5a5a72"/>',
+    "input-tablet": f'<path d="M24 78l5-19 41-41 14 14-41 41z" {LINE}/>',
+    "phone": f'<rect x="31" y="13" width="38" height="74" rx="9" {LINE}/><path d="M46 75h8" {LINE}/>',
+    "computer": f'<rect x="19" y="24" width="62" height="42" rx="6" {LINE}/><path d="M10 78h80" {LINE}/>',
+}
+
+
+def faded(body, on):
+    return body if on else f'<g opacity=".4">{body}</g>'
+
+
+def in_use(mic, camera):
+    """The sign that something listens (orange) or watches (green), as on a phone."""
+    if mic and camera:
+        body = (f'<g transform="translate(-7 19) scale(.62)">{MIC}</g>'
+                f'<g transform="translate(40 24) scale(.52)">{CAMERA}</g>')
+    else:
+        body = f'<g transform="translate(15 15) scale(.7)">{CAMERA if camera else MIC}</g>'
+    return GREEN if camera else ORANGE, body
+
+
+def bluetooth(on):
+    return BARE, faded(BLUE_TOOTH, on)
+
+
+def device(kind, on, battery):
+    """A paired device: pale while it is not connected, its battery as a line under it."""
+    body = next((picture for name, picture in KINDS.items() if kind.startswith(name)), BLUE_TOOTH)
+    level = ""
+    if battery is not None and on:
+        color, wide = "#e5484d" if battery <= 20 else "#5fe08a", max(7, .6 * battery)
+        level = ('<rect x="20" y="91" width="60" height="7" rx="3.5" fill="#fff" opacity=".3"/>'
+                 f'<rect x="20" y="91" width="{wide:.0f}" height="7" rx="3.5" fill="{color}"/>')
+    return BARE, faded(f'<g transform="translate(5 1) scale(.9)">{body}</g>', on) + level
+
+
+def bell(new):
+    return BARE, ('<path d="M50 14c-16 0-25 11-25 26v15l-8 12c-1 2 0 4 3 4h60c3 0 4-2 '
+                  '3-4l-8-12V40c0-15-9-26-25-26z" fill="#fff"/>'
+                  '<path d="M41 77a9.5 9.5 0 0 0 18 0z" fill="#fff"/>' if new else
+                  f'<path d="M50 17c-14 0-22 10-22 24v14l-7 12h58l-7-12V41c0-14-8-24-22-24z" {LINE}/>'
+                  f'<path d="M42 80h16" {LINE}/>')
+
+
 def waves(paths, level, width):
     """Lines that light up one after the other, each softly, as the level (0 to 1) rises through them."""
     return "".join(f'<path d="{d}" fill="none" stroke="#fff" stroke-width="{width}" stroke-linecap="round" '
