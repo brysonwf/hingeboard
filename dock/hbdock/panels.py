@@ -2,6 +2,17 @@
 """What opens above the dock: the start menu, the volume slider, small notes."""
 from gi.repository import Gdk, Gio, GLib, Gtk
 
+from . import icons
+
+OWN = {"doorman.desktop": "doorman", "porchlight.desktop": "porchlight", "org.altbryson.Porchlight.desktop": "porchlight",
+       "mate-terminal.desktop": "terminal", "caja-browser.desktop": "files"}          # as they look in the dock
+CENTERS = ("matecc.desktop", "org.duo2os.Settings.desktop")
+
+
+def belongs(info):
+    """Pages of the control center are found there, not in Start."""
+    return info.should_show() and ("Settings" not in (info.get_categories() or "").split(";") or info.get_id() in CENTERS)
+
 CSS = b"""
 window.hb { background: transparent; }
 .hb-card { background: rgba(38,36,58,.97); border: 1px solid rgba(200,190,255,.35); border-radius: 16px; padding: 14px; }
@@ -125,10 +136,11 @@ class Start(Card):
         for child in self.flow.get_children():
             child.destroy()
         for info in sorted(Gio.AppInfo.get_all(), key=lambda a: a.get_display_name().lower()):
-            if not info.should_show():
+            if not belongs(info):
                 continue
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-            image = Gtk.Image(gicon=info.get_icon(), pixel_size=48)
+            glyph = icons.GLYPHS.get(OWN.get(info.get_id()))
+            image = Gtk.Image(surface=icons.tile(glyph, 48)) if glyph else Gtk.Image(gicon=info.get_icon(), pixel_size=48)
             label = Gtk.Label(label=info.get_display_name(), width_chars=13, max_width_chars=13, ellipsize=3)
             box.add(image)
             box.add(label)
