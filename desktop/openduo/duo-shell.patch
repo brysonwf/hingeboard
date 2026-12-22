@@ -1,0 +1,28 @@
+--- /home/duo2admin/shell-bak-1221b/duo-shell
++++ /usr/local/lib/duo-shell/duo-shell
+@@ -15,15 +15,24 @@
+ import ctypes
+ import os
+ import sys
++import time
+ 
+ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+ from duoshell import trust  # noqa: E402
+ 
+ trust.make_undumpable()
+ trust.take()
++# Another desktop has the screens (hingeboard-desk.service): wait until it is gone.
++while os.path.exists("/run/hingeboard-panels"):
++    time.sleep(1)
+ ctypes.CDLL("libgtk4-layer-shell.so.0")
+ 
+ from duoshell.main import main  # noqa: E402
+ 
+ if __name__ == "__main__":
+-    sys.exit(main())
++    code = main()
++    if os.path.exists("/run/hingeboard-panels"):
++        # Wait as a small program: ending at once makes the session wait longer each time.
++        wait = "while [ -e /run/hingeboard-panels ]; do sleep 1; done"
++        os.execv("/bin/sh", ["duo-shell-waits", "-c", wait])
++    sys.exit(code)

@@ -1,0 +1,25 @@
+--- C:\Users\bryso\.claude\jobs\e2f31cc3/tmp/shmain.py	2026-12-21 20:51:34.717342700 -0500
++++ duo2-drivers/mate-desktop/duoshell-main.py	2026-12-21 21:07:31.849020400 -0500
+@@ -63,6 +63,9 @@
+ from .wallpaperview import WallpaperWatch  # noqa: E402
+ from .weather import Weather  # noqa: E402
+ 
++# There while another desktop has the screens (hingeboard-desk.service): the shell leaves
++# (bin/duo-shell waits until it is gone).
++PANELS_TAKEN = "/run/hingeboard-panels"
+ APP_ID = "org.duo2os.Shell"
+ BATTERY_EVERY_S = 30
+ WIFI_EVERY_S = 10
+@@ -76,6 +79,12 @@
+     def __init__(self, app):
+         self.app = app
+         self.bars = {}
++        self.panels_taken = Gio.File.new_for_path(PANELS_TAKEN).monitor(
++            Gio.FileMonitorFlags.NONE, None
++        )
++        self.panels_taken.connect(
++            "changed", lambda *_a: os.path.exists(PANELS_TAKEN) and app.quit()
++        )
+         self.grids = {}
+         self.quicks = {}
+         self.docks = {}

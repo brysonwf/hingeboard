@@ -1,0 +1,171 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""The SIM card on the desktop.
+
+  hingeboard-sim           a window with all about the card
+  hingeboard-sim --watch   keeps its icon on the desktop while a card is in the phone, like a USB stick
+"""
+import os
+import signal
+import sys
+
+import gi
+from gi.repository import Gio, GLib
+
+MM, ROOT = "org.freedesktop.ModemManager1", "/org/freedesktop/ModemManager1"
+MODEM, SIM, CELL = MM + ".Modem", MM + ".Sim", MM + ".Modem.Modem3gpp"
+STATES = {-1: "Not working", 1: "Starting", 2: "Locked", 3: "Off", 4: "Turning off", 5: "Turning on", 6: "On, no network",
+          7: "Looking for a network", 8: "On the network", 9: "Disconnecting", 10: "Connecting", 11: "Connected, with data"}
+LOCKS = {0: "Unknown", 1: "None", 2: "PIN needed", 4: "PUK needed"}                  # PIN2 and others do not stop anything
+ROAMING = {0: "Not on a network", 1: "At home", 2: "Looking", 3: "Refused", 5: "Roaming", 6: "At home, texts only",
+           7: "Roaming, texts only"}
+TECH = ((1 << 15, "5G"), (1 << 14, "LTE"), (0x3E0, "3G"), (0x1E, "2G"))
+GONE_AFTER = 6  # s: the modem may only be starting again
+
+
+def read(bus):
+    """Everything ModemManager knows: {path: {interface: {name: value}}}."""
+    try:
+        return bus.call_sync(MM, ROOT, "org.freedesktop.DBus.ObjectManager", "GetManagedObjects", None, None,
+                             Gio.DBusCallFlags.NONE, 5000, None).unpack()[0]
+    except GLib.Error as e:
+        print(f"hingeboard-sim: {e.message}", file=sys.stderr)
+        return {}
+
+
+def card(objects):
+    """The modem that has a SIM card in it, or None."""
+    for path, faces in objects.items():
+        if faces.get(MODEM, {}).get("Sim", "/") != "/":
+            return path, faces
+    return None
+
+
+def prop(bus, path, face):
+    try:
+        return bus.call_sync(MM, path, "org.freedesktop.DBus.Properties", "GetAll", GLib.Variant("(s)", (face,)), None,
+                             Gio.DBusCallFlags.NONE, 5000, None).unpack()[0]
+    except GLib.Error:
+        return {}
+
+
+def facts(modem, cell, sim, slot_count=0):
+    """[(group, [(title, value)])], only what is known."""
+    tech = next((name for bits, name in TECH if modem.get("AccessTechnologies", 0) & bits), "")
+    lock = modem.get("UnlockRequired", 0)
+    slot = modem.get("PrimarySimSlot", 0)
+    groups = [
+        ("SIM card", [("Carrier", cell.get("OperatorName") or sim.get("OperatorName")),
+                      ("Phone number", ", ".join(modem.get("OwnNumbers", []))),
+                      ("Lock", LOCKS.get(lock, "None")),
+                      ("Slot", f"{slot} of {slot_count}" if slot and slot_count else ""),
+                      ("Kind", {1: "Plastic card", 2: "eSIM"}.get(sim.get("SimType"), ""))]),
+        ("Network", [("State", STATES.get(modem.get("State"), "")), ("Signal", f"{modem.get('SignalQuality', (0,))[0]} %"),
+                     ("Type", tech), ("Roaming", ROAMING.get(cell.get("RegistrationState"), "")),
+                     ("Network code", cell.get("OperatorCode"))]),
+        ("Numbers a carrier may ask for", [("ICCID (the card)", sim.get("SimIdentifier")),
+                                           ("IMSI (the subscriber)", sim.get("Imsi")),
+                                           ("EID (for eSIMs)", sim.get("Eid")),
+                                           ("IMEI (this phone)", cell.get("Imei") or modem.get("EquipmentIdentifier"))]),
+    ]
+    return [(name, [(k, v) for k, v in rows if v]) for name, rows in groups]
+
+
+def about(bus):
+    found = card(read(bus))
+    if not found:
+        return []
+    modem = found[1][MODEM]
+    return facts(modem, found[1].get(CELL, {}), prop(bus, modem["Sim"], SIM), len(modem.get("SimSlots", [])))
+
+
+class Desktop:
+    """Keeps the icon on the desktop as long as there is a card."""
+
+    def __init__(self, bus, folder=None):
+        self.bus, self.waiting = bus, 0
+        folder = folder or GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DESKTOP)
+        self.file = os.path.join(folder, "sim-card.desktop") if folder else None
+        flags = Gio.DBusSignalFlags.NONE
+        bus.signal_subscribe(MM, "org.freedesktop.DBus.Properties", "PropertiesChanged", None, MODEM, flags, self._changed)
+        for name in ("InterfacesAdded", "InterfacesRemoved"):
+            bus.signal_subscribe(MM, "org.freedesktop.DBus.ObjectManager", name, None, None, flags, lambda *_: self.soon())
+        bus.signal_subscribe("org.freedesktop.DBus", "org.freedesktop.DBus", "NameOwnerChanged", None, MM, flags,
+                             lambda *_: self.soon())
+        self.look()
+
+    def _changed(self, _c, _s, _p, _i, _n, params):
+        if {"Sim", "State", "SimSlots"} & set(params.unpack()[1]):
+            self.soon()
+
+    def soon(self, seconds=1):
+        if not self.waiting:
+            self.waiting = GLib.timeout_add_seconds(seconds, self.look, seconds)
+
+    def look(self, waited=0):
+        self.waiting = 0
+        here = card(read(self.bus)) is not None
+        if not self.file or not os.path.isdir(os.path.dirname(self.file)) or here == os.path.exists(self.file):
+            return False
+        if here:
+            with open(self.file, "w") as f:
+                f.write("[Desktop Entry]\nType=Application\nName=SIM Card\nIcon=sim-card\nExec=hingeboard-sim\n")
+            os.chmod(self.file, 0o755)
+        elif waited < GONE_AFTER:
+            self.soon(GONE_AFTER)                                                   # look once more before it goes
+        else:
+            os.remove(self.file)
+        return False
+
+
+def window(app):
+    from gi.repository import Adw
+
+    bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+    win = Adw.PreferencesWindow(application=app, title="SIM Card", default_width=460, default_height=780,
+                                search_enabled=False)
+    shown = {}
+
+    def fill():
+        now = about(bus)
+        shape = [(name, [k for k, _v in rows]) for name, rows in now]
+        if shape != shown.get("shape"):
+            if "page" in shown:
+                win.remove(shown["page"])
+            page = Adw.PreferencesPage()
+            shown.update(shape=shape, page=page, rows={})
+            for name, rows in now or [("No SIM card in the phone", [])]:
+                group = Adw.PreferencesGroup(title=name)
+                for key, _value in rows:
+                    row = shown["rows"][key] = Adw.ActionRow(title=key, subtitle_selectable=True)
+                    row.add_css_class("property")
+                    group.add(row)
+                page.add(group)
+            win.add(page)
+        for _name, rows in now:
+            for key, value in rows:
+                shown["rows"][key].set_subtitle(GLib.markup_escape_text(str(value)))
+        return True
+    fill()
+    timer = GLib.timeout_add_seconds(3, fill)
+    win.connect("close-request", lambda *_: GLib.source_remove(timer) and False)
+    win.present()
+    return win
+
+
+def main(argv):
+    if argv[:1] == ["--watch"]:
+        desk = Desktop(Gio.bus_get_sync(Gio.BusType.SYSTEM, None))
+        loop = GLib.MainLoop()
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, loop.quit)
+        loop.run()
+        return 0 if desk.file else 1
+    gi.require_version("Adw", "1")
+    from gi.repository import Adw
+    app = Adw.Application(application_id="org.hingeboard.Sim")
+    app.connect("activate", lambda a: a.get_active_window().present() if a.get_active_window() else window(a))
+    return app.run([])
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
