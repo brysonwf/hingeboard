@@ -37,20 +37,27 @@ def number(text, y=86, size=25):
             f'fill="#fff">{text}</text>')
 
 
+def waves(paths, level, width):
+    """Lines that light up one after the other, each softly, as the level (0 to 1) rises through them."""
+    return "".join(f'<path d="{d}" fill="none" stroke="#fff" stroke-width="{width}" stroke-linecap="round" '
+                   f'opacity="{.2 + .8 * max(0, min(1, level * len(paths) - i)):.2f}"/>' for i, d in enumerate(paths))
+
+
 def wifi(percent):
-    """The arcs that light up are the signal; the number is its strength. None: not connected."""
-    arcs = ("M40 48a14 14 0 0 1 20 0", "M30 37.5a28.5 28.5 0 0 1 40 0", "M20 27a43 43 0 0 1 60 0")
-    bars = 0 if percent is None else 1 + (percent >= 40) + (percent >= 65)
-    lines = "".join(f'<path d="{d}" {LINE} opacity="{1 if i < bars else .25}"/>' for i, d in enumerate(arcs))
-    return SLATE, f'<circle cx="50" cy="57" r="5" fill="#fff"/>{lines}' + number("Off" if percent is None else f"{percent}%")
+    """None: not connected."""
+    arcs = ("M39 62a15.5 15.5 0 0 1 22 0", "M27.5 50a32 32 0 0 1 45 0", "M16.5 38.5a47.5 47.5 0 0 1 67 0")
+    dot = f'<circle cx="50" cy="75" r="6.5" fill="#fff" opacity="{.3 if percent is None else 1}"/>'
+    return SLATE, dot + waves(arcs, (percent or 0) / 100, 8)
 
 
 def sound(percent, muted):
-    level = 0 if muted or not percent else 1 if percent < 50 else 2
-    waves = ("M60 32a11 11 0 0 1 0 16", "M69 24a23 23 0 0 1 0 32")
-    right = f'<path d="M62 32l16 16M78 32L62 48" {LINE}/>' if not level else "".join(
-        f'<path d="{d}" {LINE}/>' for d in waves[:level])
-    return SLATE, f'<path d="M22 32h11l16-13v42L33 48H22z" fill="#fff"/>{right}' + number("Mute" if muted else f"{percent}%")
+    speaker = ('<path d="M20 43q0-4 4-4h9L45 28q5-4 5 2v40q0 6-5 2L33 61h-9q-4 0-4-4z" fill="#fff" '
+               f'opacity="{.45 if muted else 1}"/>')
+    if muted:
+        return SLATE, (speaker + '<path d="M63 41l18 18M81 41L63 59" fill="none" stroke="#fff" stroke-width="8" '
+                               'stroke-linecap="round"/>')
+    arcs = ("M60 42.5a11 11 0 0 1 0 15", "M68.5 34a23 23 0 0 1 0 32", "M77 25.5a35 35 0 0 1 0 49")
+    return SLATE, speaker + waves(arcs, percent / 100, 7)
 
 
 def battery(percent, charging):

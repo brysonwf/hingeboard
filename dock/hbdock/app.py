@@ -32,6 +32,7 @@ class Dock:
         self.window.show()
         self.window.reserve()
         self.window._place()
+        self.window.animate()                 # away at once if it hides itself
         GLib.timeout_add_seconds(5, lambda: self.changed() or True)          # the clock, new messages
 
     @property

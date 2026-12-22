@@ -10,6 +10,6 @@ SupplementaryGroups=video render audio input
 ExecStart=/usr/local/bin/hingeboard-mate DP-1
 Restart=always
 RestartSec=2
-TimeoutStopSec=8
+TimeoutStopSec=3
 [Install]
 WantedBy=hingeboard-desk.service

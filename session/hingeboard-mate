@@ -30,7 +30,7 @@ unset WAYLAND_DISPLAY DUO_WC_SOCKET
 export DISPLAY=$DPY XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=MATE XDG_SESSION_DESKTOP=mate GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb
 # this desktop has the dock instead of MATE's panel; its look and keys are set once (hingeboard-mate-setup)
 [ -e "$HOME/.config/hingeboard/mate-set" ] || hingeboard-mate-setup
-(sleep 3; hingeboard-dock) &
+(sleep 1; hingeboard-dock) &
 (sleep 6; to_mate) & # once the dock's tray is there
 mate-session &
 wait $!
