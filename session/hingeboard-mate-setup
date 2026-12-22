@@ -10,7 +10,7 @@ g org.mate.interface enable-animations false; g org.mate.interface gtk-enable-an
 g org.mate.Marco.general compositing-manager true # the dock is see-through
 g org.mate.Marco.general num-workspaces 1
 g org.mate.Marco.keybinding-commands command-1 'hingeboard-dock --menu'
-g org.mate.Marco.global-keybindings run-command-1 '<Mod4>Super_L'
+g org.mate.Marco.global-keybindings run-command-1 'Super_L'
 g org.mate.Marco.global-keybindings show-desktop '<Mod4>d'
 g org.mate.Marco.window-keybindings maximize '<Mod4>Up'
 g org.mate.Marco.window-keybindings tile-to-side-w '<Mod4>Left'
