@@ -7,7 +7,8 @@ OUT=${1:-$(grep -lx connected /sys/class/drm/card*-DP-*/status /sys/class/drm/ca
 	sed "s|.*/card[0-9]*-||; s|/status||")}
 OUT=${OUT:-DP-1} DPY=:7
 . /run/duo-wc/session.env
-XAUTHORITY=$XDG_RUNTIME_DIR/mate.xauth
+# a name Debian's AppArmor rules allow (abstractions/X): Papers and others cannot open a window otherwise
+XAUTHORITY=$XDG_RUNTIME_DIR/xauth_mate
 export XAUTHORITY SHELL="${SHELL:-/bin/bash}" # HOME and USER: from the service
 cd "$HOME" || exit 1
 # the background apps with a window or a tray icon: on this desktop (on the phone's again: hingeboard-env back)
