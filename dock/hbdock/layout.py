@@ -38,6 +38,13 @@ def place(widths, middle, pointer, amount):
     return [(left + shift, w * s, s) for left, (a, w), s in zip(lefts, rest, scales)], shift, shift + x - GAP
 
 
+def fitting(widths, room, wanted):
+    """The icon size at which all fit into the room: the wanted one, or smaller. widths are at the size of now."""
+    icons = sum(widths) / SIZE
+    free = room - GAP * (len(widths) - 1) - 2 * PAD - 16
+    return max(24, min(wanted, int(free / icons))) if icons else wanted
+
+
 def hit(places, x):
     for i, (left, width, _s) in enumerate(places):
         if left - GAP / 2 <= x < left + width + GAP / 2:

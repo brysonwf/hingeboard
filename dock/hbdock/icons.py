@@ -93,12 +93,14 @@ def device(kind, on, battery):
     return BARE, faded(f'<g transform="translate(5 1) scale(.9)">{body}</g>', on) + level
 
 
-def bell(new):
-    return BARE, ('<path d="M50 14c-16 0-25 11-25 26v15l-8 12c-1 2 0 4 3 4h60c3 0 4-2 '
+def bell(new, quiet=False):
+    """Full while there is something new; pale while programs are kept quiet."""
+    body = ('<path d="M50 14c-16 0-25 11-25 26v15l-8 12c-1 2 0 4 3 4h60c3 0 4-2 '
                   '3-4l-8-12V40c0-15-9-26-25-26z" fill="#fff"/>'
                   '<path d="M41 77a9.5 9.5 0 0 0 18 0z" fill="#fff"/>' if new else
                   f'<path d="M50 17c-14 0-22 10-22 24v14l-7 12h58l-7-12V41c0-14-8-24-22-24z" {LINE}/>'
                   f'<path d="M42 80h16" {LINE}/>')
+    return BARE, faded(body, not quiet)
 
 
 def waves(paths, level, width):

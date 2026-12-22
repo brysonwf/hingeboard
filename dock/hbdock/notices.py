@@ -105,7 +105,7 @@ class Calendar(Card):
     def __init__(self):
         super().__init__()
         self.calendar = Gtk.Calendar()
-        self.calendar.set_size_request(340, 260)
+        self.calendar.set_size_request(340, -1)
         self.card.add(self.calendar)
 
     def toggle(self, x, bottom, stamp=0):

@@ -3,6 +3,8 @@
 
 MATE's window manager cannot blur what is behind a window, so the dock blurs the wallpaper itself: once, not per frame.
 """
+import math
+
 import cairo
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib
 
@@ -72,3 +74,10 @@ class Glass:
         cr.set_source_rgba(0, 0, 0, .28)
         cr.set_line_width(1)
         cr.stroke()
+
+
+def rounded(cr, x, y, w, h, r):
+    cr.new_path()                             # text leaves a point behind, and a line would be drawn from it
+    for cx, cy, a in ((x + w - r, y + r, -1), (x + w - r, y + h - r, 0), (x + r, y + h - r, 1), (x + r, y + r, 2)):
+        cr.arc(cx, cy, r, a * math.pi / 2, (a + 1) * math.pi / 2)
+    cr.close_path()

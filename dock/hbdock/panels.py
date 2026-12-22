@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""What opens above the dock: the start menu, the volume slider, small notes."""
+"""What opens above the dock: a card, and the start menu."""
 from gi.repository import Gdk, Gio, GLib, Gtk
 
 from . import icons
+from .files import Files
 
 OWN = {"doorman.desktop": "doorman", "porchlight.desktop": "porchlight", "org.altbryson.Porchlight.desktop": "porchlight",
        "mate-terminal.desktop": "terminal", "caja-browser.desktop": "files"}          # as they look in the dock
@@ -22,6 +23,10 @@ window.hb { background: transparent; }
 .hb-card button { background: transparent; border: none; box-shadow: none; border-radius: 12px; padding: 8px; }
 .hb-card button:hover, .hb-card flowboxchild:selected button { background: rgba(255,255,255,.14); }
 .hb-card flowboxchild, .hb-card flowbox, .hb-card scrolledwindow, .hb-card viewport { background: transparent; }
+.hb-card button.hb-switch { background: rgba(255,255,255,.12); padding: 12px; }
+.hb-card button.hb-switch:checked { background: #6d5df0; }
+.hb-card calendar { background: transparent; color: #fff; border: none; font-size: 15px; padding: 4px; }
+.hb-card calendar:selected { background: #6d5df0; border-radius: 8px; }
 .hb-card scale trough { background: rgba(255,255,255,.2); border-radius: 4px; min-height: 8px; }
 .hb-card scale highlight { background: #8f7bff; border-radius: 4px; }
 """
@@ -68,59 +73,25 @@ class Card(Gtk.Window):
         self.present_with_time(stamp or Gdk.CURRENT_TIME)
 
 
-class Volume(Card):
-    def __init__(self, status):
-        super().__init__()
-        self.status, self.busy = status, False
-        row = Gtk.Box(spacing=12)
-        self.mute = Gtk.Button(label="Mute")
-        self.mute.connect("clicked", lambda *_: (status.toggle_mute(), self.update()))
-        self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
-        self.scale.set_size_request(280, -1)
-        self.scale.set_draw_value(False)
-        self.scale.connect("value-changed", self._moved)
-        self.number = Gtk.Label(width_chars=5)
-        for child in (self.mute, self.scale, self.number):
-            row.pack_start(child, False, False, 0)
-        self.card.add(row)
-
-    def _moved(self, scale):
-        if not self.busy:
-            self.status.set_volume(scale.get_value())
-            self.number.set_text(f"{self.status.volume}%")
-
-    def update(self):
-        self.busy = True
-        self.scale.set_value(self.status.volume)
-        self.busy = False
-        self.number.set_text(f"{self.status.volume}%")
-        self.mute.set_label("Unmute" if self.status.muted else "Mute")
-
-
-class Note(Card):
-    def __init__(self):
-        super().__init__()
-        self.label = Gtk.Label(xalign=0)
-        self.card.add(self.label)
-
-    def say(self, text):
-        self.label.set_text(text)
-
-
 class Start(Card):
-    """Every program, with a search box; Enter opens the first one found."""
+    """Every program, with a search box that finds files too; Enter opens the first program found."""
 
     def __init__(self, apps):
         super().__init__()
         self.apps = apps
         self.search = Gtk.SearchEntry(placeholder_text="Search")
-        self.search.connect("search-changed", lambda *_: self.flow.invalidate_filter())
+        self.search.connect("search-changed", lambda *_: self._search())
         self.search.connect("activate", lambda *_: self._first())
         self.flow = Gtk.FlowBox(homogeneous=True, min_children_per_line=7, max_children_per_line=7,
                                 selection_mode=Gtk.SelectionMode.NONE, valign=Gtk.Align.START)
         self.flow.set_filter_func(self._match)
         view = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, min_content_height=620, min_content_width=940)
-        view.add(self.flow)
+        self.files = Files(self.put_away)
+        found = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        found.add(self.flow)
+        found.add(self.files)
+        view.set_size_request(940, -1)                       # also when only a few are found
+        view.add(found)
         foot = Gtk.Box(spacing=8, halign=Gtk.Align.END)
         for text, command in (("Settings", "mate-control-center"), ("Lock", "duo-lock"),
                               ("Restart or shut down", "mate-session-save --shutdown-dialog")):
@@ -163,6 +134,10 @@ class Start(Card):
         self.menu.show_all()
         self.menu.popup_at_pointer(event)
         return True
+
+    def _search(self):
+        self.flow.invalidate_filter()
+        self.files.look(self.search.get_text())
 
     def _match(self, child):
         info, text = child.get_child().info, self.search.get_text().lower().strip()

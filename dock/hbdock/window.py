@@ -7,18 +7,12 @@ import cairo
 from gi.repository import Gdk, Gtk, Pango, PangoCairo
 
 from . import glass, layout
+from .glass import rounded
 from .layout import EDGE, PAD
 from .menus import app_menu, dock_menu
 
 WIDTH, NAME = 2400, 46                        # NAME: room above the biggest icon for its name
 BOUNCE = .55                                  # seconds per hop of a starting program
-
-
-def rounded(cr, x, y, w, h, r):
-    cr.new_path()                             # text leaves a point behind, and a line would be drawn from it
-    for cx, cy, a in ((x + w - r, y + r, -1), (x + w - r, y + h - r, 0), (x + r, y + h - r, 1), (x + r, y + r, 2)):
-        cr.arc(cx, cy, r, a * math.pi / 2, (a + 1) * math.pi / 2)
-    cr.close_path()
 
 
 class DockWindow(Gtk.Window):
@@ -70,6 +64,16 @@ class DockWindow(Gtk.Window):
         d.sync()
         d.close()
 
+    def fit(self, tiles):
+        """A narrow screen, or many programs: the icons get smaller until all of them fit. True: they changed size."""
+        room = min(WIDTH, self.get_screen().get_width())
+        size = layout.fitting([t.width for t in tiles], room, self.dock.settings["size"])
+        if size == layout.SIZE:
+            return False
+        layout.SIZE = size
+        self.put()
+        return True
+
     def update(self, tiles):
         self.tiles = tiles
         for tile in tiles:
@@ -97,7 +101,6 @@ class DockWindow(Gtk.Window):
         return self.left + WIDTH / 2
 
     # drawing
-
     def _draw(self, _w, cr):
         cr.set_operator(cairo.OPERATOR_SOURCE)
         cr.set_source_rgba(0, 0, 0, 0)

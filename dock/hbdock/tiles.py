@@ -152,18 +152,21 @@ class Tiles:
             out.append(Tile("in-use", f"In use: {what}", icons.in_use(s.mic, s.camera)))
         out += self.bluetooth()
         if d.shows("Network"):
-            out.append(Tile("network", s.ssid or "Wi-Fi is off", icons.wifi(s.signal), click=d.open_network, live="wifi"))
+            out.append(Tile("network", s.ssid or "Wi-Fi is off", icons.wifi(s.signal), click=d.open_quick("network"), live="wifi"))
         if d.shows("Sound"):
             out.append(Tile("sound", f"Sound {s.volume}%" + (", muted" if s.muted else ""), icons.sound(s.volume, s.muted),
-                            click=d.open_volume, live="sound"))
+                            click=d.open_quick("sound"), live="sound"))
         if s.percent is not None and d.shows("Battery"):
             out.append(Tile("battery", f"Battery {s.percent}%" + (", charging" if s.charging else ""),
-                            icons.battery(s.percent, s.charging), live="battery"))
+                            icons.battery(s.percent, s.charging),
+                            click=d.open_quick("battery"), live="battery"))
         if d.shows("Settings") and GLib.find_program_in_path("mate-control-center"):
             out.append(Tile("settings", "Settings", g["settings"], click=start_program("mate-control-center")))
         if d.shows("Notifications"):
-            new = d.notices.unseen
-            out.append(Tile("notices", f"Notifications: {new} new" if new else "Notifications", icons.bell(new),
+            new, quiet = d.notices.unseen, d.quick.quiet and d.quick.quiet.get_boolean("do-not-disturb")
+            name = f"Notifications: {new} new" if new else "Do Not Disturb is on" if quiet \
+                else "Notifications"
+            out.append(Tile("notices", name, icons.bell(new, quiet),
                             click=d.open_notices, badge=new))
         clock = time.strftime("%I:%M %p", now).lstrip("0")
         out.append(Tile("clock", time.strftime("%A, %B %-d", now), text=(clock, time.strftime("%a %b %-d", now), 104),

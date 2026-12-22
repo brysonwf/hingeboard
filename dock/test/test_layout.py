@@ -36,6 +36,12 @@ class Layout(unittest.TestCase):
         self.assertAlmostEqual(places[4][2], layout.ZOOM, 2)
         self.assertEqual(places[0][2], 1)
 
+    def test_a_narrow_screen_gets_smaller_icons(self):
+        size = layout.fitting(WIDTHS, 700, 56)
+        self.assertLess(size, 56)
+        self.assertLessEqual(sum(w * size / layout.SIZE for w in WIDTHS) + layout.GAP * (len(WIDTHS) - 1), 700)
+        self.assertEqual(layout.fitting(WIDTHS, 3840, 56), 56)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,6 +3,7 @@
 from gi.repository import Gdk, GLib, Gtk
 
 from . import glass
+from .quick import settings_page
 
 
 def app_menu(apps, app, launch):
@@ -39,7 +40,7 @@ def bluetooth_menu(blue):
         entry = Gtk.CheckMenuItem(label=one["name"], active=one["on"])
         entry.connect("toggled", lambda _e, d=one: blue.switch(d))
         menu.append(entry)
-    manager = next((c for c in ("blueman-manager", "blueberry") if GLib.find_program_in_path(c)), None)
+    manager = settings_page("bluetooth")
     if manager:
         menu.append(Gtk.SeparatorMenuItem())
         entry = Gtk.MenuItem(label="Add a device...")

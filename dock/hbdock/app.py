@@ -2,19 +2,16 @@
 """Puts the parts together, and answers `hingeboard-dock --menu`."""
 import signal
 
-import gi
+from gi.repository import Gio, GLib, Gtk
 
-gi.require_version("Gtk", "3.0")
-gi.require_version("Gdk", "3.0")
-from gi.repository import Gio, GLib, Gtk  # noqa: E402
-
-from . import layout, menus, notices, panels  # noqa: E402
-from .apps import Apps  # noqa: E402
-from .bluetooth import Bluetooth  # noqa: E402
-from .status import Status  # noqa: E402
-from .tiles import Tiles, ours  # noqa: E402
-from .tray import Tray  # noqa: E402
-from .window import DockWindow  # noqa: E402
+from . import layout, menus, notices, panels
+from .apps import Apps
+from .bluetooth import Bluetooth
+from .quick import Quick
+from .status import Status
+from .tiles import Tiles, ours
+from .tray import Tray
+from .window import DockWindow
 
 
 class Dock:
@@ -28,11 +25,11 @@ class Dock:
         self.settings = self.apps.settings
         layout.SIZE, layout.ZOOM = self.settings["size"], self.settings["zoom"]
         self.tiles, self.window = Tiles(self), DockWindow(self)
-        self.start, self.volume, self.note = panels.Start(self.apps), panels.Volume(self.status), panels.Note()
+        self.start, self.quick = panels.Start(self.apps), Quick(self)
         Gio.AppInfoMonitor.get().connect("changed", lambda *_: self.start.fill())
         self.ready = True
-        self.window.update(self.tiles.all())
         self.window.show()
+        self._update()
         self.window.reserve()
         self.window._place()
         self.window.animate()                 # away at once if it hides itself
@@ -62,7 +59,8 @@ class Dock:
 
     def _update(self):
         self.waiting = False
-        self.window.update(self.tiles.all())
+        tiles = self.tiles.all()
+        self.window.update(self.tiles.all() if self.window.fit(tiles) else tiles)
         return False
 
     def above(self, key):
@@ -71,9 +69,8 @@ class Dock:
     def open_start(self, event=None):
         self.start.toggle(*self.above("start"), event.time if event else 0)
 
-    def open_volume(self, event):
-        self.volume.update()
-        self.volume.toggle(*self.above("sound"), event.time)
+    def open_quick(self, key):
+        return lambda event: self.quick.toggle(*self.above(key), event.time)
 
     def open_notices(self, event):
         self.notice_list.toggle(*self.above("notices"), event.time)
@@ -84,11 +81,6 @@ class Dock:
     def open_bluetooth(self, event):
         self.blue_menu = menus.bluetooth_menu(self.blue)     # kept: a menu nobody holds goes away
         self.blue_menu.popup_at_pointer(event)
-
-    def open_network(self, event):
-        s = self.status
-        self.note.say(f"Wi-Fi: {s.ssid or 'off'}\nPhone: {s.cell or 'no signal'}")
-        self.note.toggle(*self.above("network"), event.time)
 
 
 def main(argv):

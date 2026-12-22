@@ -1,15 +1,17 @@
 """Bluetooth devices, notifications and the mic sign: python3 -m unittest discover -s dock/test"""
 import json
 import os
+import subprocess
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 try:
-    from hbdock import bluetooth, icons, notices, status
-except (ImportError, ValueError) as e:
-    raise unittest.SkipTest(f"needs GTK 3: {e}") from e
+    from hbdock import bluetooth, files, icons, media, notices, quick, status
+except (ImportError, ValueError) as e:             # no GTK 3 here
+    raise unittest.SkipTest(str(e)) from e
 
 DEVICE = bluetooth.DEVICE
 
@@ -32,9 +34,38 @@ class Parts(unittest.TestCase):
         self.assertIsNone(notices.parse(self.line("Volume", "", {"value": {"type": "i", "data": 40}})))
         self.assertIsNone(notices.parse("not json"))
 
+    def test_what_plays(self):
+        song = {"Metadata": {"xesam:title": "Song", "xesam:artist": ["A", "B"]}, "PlaybackStatus": "Paused"}
+        self.assertEqual(media.describe(song), ("Song", "A, B", False))
+        self.assertEqual(media.describe({}), ("", "", False))
+        m = media.Media.__new__(media.Media)
+        m.players = {"a": ("One", "", False), "b": ("Two", "", True), "c": ("", "", True)}
+        self.assertEqual(m.now[:2], ("b", "Two"))
+
+    def test_finding_files(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("Report [1].txt", "report 2.txt", ".hidden/report 3.txt", "other.txt"):
+                os.makedirs(os.path.dirname(os.path.join(d, name)), exist_ok=True)
+                with open(os.path.join(d, name), "w"):
+                    pass
+
+            def found(text):
+                out = subprocess.run(files.command(text, d), capture_output=True, text=True, check=True).stdout
+                return sorted(map(os.path.basename, out.splitlines()))
+            self.assertEqual(found("REPORT"), ["Report [1].txt", "report 2.txt"])
+            self.assertEqual(found("[1]"), ["Report [1].txt"])
+
+    def test_brightness(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(quick, "HELPER", d):
+            os.mkdir(d + "/panel")
+            for name, value in (("max_brightness", "2047"), ("brightness", "480")):
+                with open(f"{d}/panel/{name}", "w") as f:
+                    f.write(value)
+            self.assertEqual(quick.brightness(d), 23)
+
     def test_every_picture_draws(self):
         pictures = [icons.in_use(m, c) for m, c in ((1, 0), (0, 1), (1, 1))]
-        pictures += [icons.bluetooth(True), icons.bell(0), icons.bell(2)]
+        pictures += [icons.bluetooth(True), icons.bell(0), icons.bell(2), icons.bell(0, True)]
         pictures += [icons.device(k, on, 50) for k in (*icons.KINDS, "unknown") for on in (True, False)]
         for picture in pictures:
             self.assertGreater(icons._draw(picture, 64).get_width(), 0)
