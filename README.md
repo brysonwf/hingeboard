@@ -51,7 +51,7 @@ unplug the cable and plug it in again.
 
 | File | What it sets |
 |---|---|
-| `/etc/hingeboard.conf` | whose phone it is (`HB_USER`) and which panel is which (`PAD_OUTPUT`, `PAD_TOUCH`, `KEYS_OUTPUT`, `KEYS_TOUCH`); the defaults are the Duo 2's, see `session/hingeboard-user` |
+| `/etc/hingeboard.conf` | the user (`HB_USER`) and which panel is which; the defaults are the Duo 2's, see `session/hingeboard-user` |
 | `~/.config/hingeboard/trackpad.conf` | `speed` (0.3 to 3), `phone_speed`, `natural`, `tap_drag`, `three_finger_drag`, `system_accel`, `device` |
 | `~/.config/hingeboard/dock.json` | the pinned programs, size and zoom (the dock writes it) |
 
