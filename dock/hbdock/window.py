@@ -1,0 +1,293 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""The dock's window: drawing, the pointer, menus."""
+import math
+import time
+
+import cairo
+from gi.repository import Gdk, Gtk
+
+from . import glass, layout
+from .layout import EDGE, PAD
+from .menus import app_menu, dock_menu
+
+WIDTH, NAME = 2400, 46                        # NAME: room above the biggest icon for its name
+BOUNCE = .55                                  # seconds per hop of a starting program
+
+
+def rounded(cr, x, y, w, h, r):
+    cr.new_path()                             # text leaves a point behind, and a line would be drawn from it
+    for cx, cy, a in ((x + w - r, y + r, -1), (x + w - r, y + h - r, 0), (x + r, y + h - r, 1), (x + r, y + r, 2)):
+        cr.arc(cx, cy, r, a * math.pi / 2, (a + 1) * math.pi / 2)
+    cr.close_path()
+
+
+class DockWindow(Gtk.Window):
+    def __init__(self, dock):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL, type_hint=Gdk.WindowTypeHint.DOCK, decorated=False,
+                         app_paintable=True, title="Hingeboard dock", resizable=False, accept_focus=False)
+        self.dock, self.tiles, self.places, self.bar = dock, [], [], (0, 0)
+        self.pointer, self.amount, self.ticking, self.pressed, self.dragged = None, 0.0, False, None, False
+        self.starting, self.gone, self.pulled = {}, 0.0, False        # gone: 0 shown .. 1 hidden; pulled: off the dock
+        self.measure()
+        self.glass = glass.Glass(self.queue_draw)
+        self.set_visual(self.get_screen().get_rgba_visual())
+        self.stick()
+        self.set_keep_above(True)
+        self.add_events(Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK | Gdk.EventMask.SCROLL_MASK
+                        | Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK)
+        self.connect("draw", self._draw)
+        self.connect("motion-notify-event", self._motion)
+        self.connect("leave-notify-event", self._leave)
+        self.connect("button-press-event", self._press)
+        self.connect("button-release-event", self._release)
+        self.connect("scroll-event", self._scroll)
+        self.get_screen().connect("size-changed", lambda *_: self.put())
+        self.put()
+
+    def measure(self):
+        self.tall = layout.SIZE + 2 * PAD
+        self.height = int(layout.SIZE * layout.ZOOM) + PAD + EDGE + NAME
+
+    def put(self):
+        self.measure()
+        self.set_size_request(WIDTH, self.height)
+        screen = self.get_screen()
+        self.left, self.top = (screen.get_width() - WIDTH) // 2, screen.get_height() - self.height
+        self.move(self.left, self.top)
+        self.glass.place(self.left, self.top, WIDTH, self.height)
+        if self.get_realized():
+            self.reserve()
+
+    def reserve(self):
+        """Maximized windows end above the bar (a "strut"; GDK cannot set one from Python, so Xlib does)."""
+        from Xlib import Xatom, display
+        room = 0 if self.dock.settings["hide"] else self.tall + EDGE
+        d = display.Display()
+        w = d.create_resource_object("window", self.get_window().get_xid())
+        spans = [max(0, self.left), min(self.get_screen().get_width(), self.left + WIDTH) - 1]
+        w.change_property(d.intern_atom("_NET_WM_STRUT_PARTIAL"), Xatom.CARDINAL, 32, [0, 0, 0, room] + [0] * 6 + spans)
+        w.change_property(d.intern_atom("_NET_WM_STRUT"), Xatom.CARDINAL, 32, [0, 0, 0, room])
+        d.sync()
+        d.close()
+
+    def update(self, tiles):
+        self.tiles = tiles
+        for tile in tiles:
+            if tile.app and tile.app.windows:
+                self.starting.pop(tile.key, None)
+        self._place()
+        self.queue_draw()
+
+    def _place(self):
+        old = self.bar
+        self.places, a, b = layout.place([t.width for t in self.tiles], WIDTH / 2, self.pointer, self.amount)
+        self.bar = (a - PAD - 4, b + PAD + 4)
+        if self.get_realized() and (old != self.bar):
+            tall = 3 if self.gone == 1 else self.height - NAME if self.amount else self.tall + EDGE
+            box = cairo.RectangleInt(int(self.bar[0]), self.height - tall, int(self.bar[1] - self.bar[0]) + 1, tall)
+            self.input_shape_combine_region(cairo.Region(box))
+            for tile, (x, w, _s) in zip(self.tiles, self.places):
+                for window in tile.app.windows if tile.app else ():   # where the window shrinks to when minimized
+                    window.set_icon_geometry(int(self.left + x), self.top + self.height - self.tall, int(w), layout.SIZE)
+
+    def middle(self, key):
+        for tile, (x, w, _s) in zip(self.tiles, self.places):
+            if tile.key == key:
+                return self.left + x + w / 2
+        return self.left + WIDTH / 2
+
+    # drawing
+
+    def _draw(self, _w, cr):
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_rgba(0, 0, 0, 0)
+        cr.paint()
+        cr.set_operator(cairo.OPERATOR_OVER)
+        cr.translate(0, self.gone * (self.tall + EDGE + 2))
+        (a, b), top = self.bar, self.height - EDGE - self.tall
+        self.glass.paint(cr, lambda inset: rounded(cr, a + inset, top + inset, b - a - 2 * inset, self.tall - 2 * inset,
+                                                   self.tall * .29 - inset), top, self.tall, self.dock.settings["color"])
+        base = self.height - EDGE - PAD
+        held = self.pressed[0] if self.pressed and self.dragged else None
+        for tile, (x, w, scale) in zip(self.tiles, self.places):
+            if tile.key == held:              # in the hand: over the others, a little lifted
+                last = (tile, self.pointer - w / 2, w, scale, base - (layout.SIZE * .9 if self.pulled else 10))
+            else:
+                self._icon(cr, tile, x, w, scale, base - self._hop(tile.key))
+        if held and any(t.key == held for t in self.tiles):
+            self._icon(cr, *last)
+        self._name(cr, base)
+
+    def _hop(self, key):
+        t = (time.monotonic() - self.starting.get(key, 0)) / BOUNCE
+        return abs(math.sin(t * math.pi)) * layout.SIZE * .4 if key in self.starting else 0
+
+    def _icon(self, cr, tile, x, w, scale, base):
+        size = layout.SIZE * scale
+        # sharp at rest; one big picture, scaled, while it grows
+        full = layout.SIZE if scale == 1 else int(layout.SIZE * layout.ZOOM)
+        if not tile.wordy:
+            self._picture(cr, tile, x, base - size, size, full, scale)
+        if tile.text:
+            big, small, _width = tile.text
+            cr.set_source_rgb(1, 1, 1)
+            left = x if tile.wordy else x + size + 8 * scale
+            self._text(cr, big, left, base - size * (.62 if small else .5), 23 * scale, True)
+            if small:
+                self._text(cr, small, left, base - size * .22, 14 * scale, False)
+        if tile.app and tile.app.windows:
+            cr.set_source_rgba(1, 1, 1, .95)
+            cr.new_path()
+            cr.arc(x + w / 2, self.height - EDGE - PAD / 2 + .5, 2.5, 0, 7)
+            cr.fill()
+        if tile.badge:
+            cr.set_source_rgb(1, .23, .19)
+            cr.new_path()
+            cr.arc(x + size - 6 * scale, base - size + 7 * scale, 10 * scale, 0, 7)
+            cr.fill()
+            cr.set_source_rgb(1, 1, 1)
+            self._text(cr, str(min(tile.badge, 99)), x + size - 6 * scale, base - size + 7 * scale, 13 * scale, True, True)
+
+    def _picture(self, cr, tile, x, y, size, full, scale):
+        cr.save()
+        cr.translate(x if scale != 1 else round(x), y)
+        cr.scale(size / full, size / full)
+        cr.set_source_surface(tile.surface(full), 0, 0)
+        cr.paint()
+        cr.restore()
+
+    def _text(self, cr, text, x, middle, px, bold, centered=False):
+        cr.select_font_face("Noto Sans", cairo.FONT_SLANT_NORMAL,
+                            cairo.FONT_WEIGHT_BOLD if bold else cairo.FONT_WEIGHT_NORMAL)
+        cr.set_font_size(px)
+        e = cr.text_extents(text)
+        cr.move_to(x - (e.width / 2 + e.x_bearing if centered else 0), middle + px * .36)
+        cr.show_text(text)
+        return e.width
+
+    def _name(self, cr, base):
+        i = None if self.pointer is None or self.pressed and not self.pulled else layout.hit(self.places, self.pointer)
+        if i is None or self.amount < .5:
+            return
+        name = "Remove from Dock" if self.pulled else self.tiles[i].name
+        x, w, scale = self.places[i]
+        cr.select_font_face("Noto Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+        cr.set_font_size(15)
+        wide, y = cr.text_extents(name).width + 22, base - layout.SIZE * scale - 38
+        rounded(cr, x + w / 2 - wide / 2, y, wide, 28, 9)
+        cr.set_source_rgba(.14, .13, .2, .95)
+        cr.fill()
+        cr.set_source_rgb(1, 1, 1)
+        self._text(cr, name, x + w / 2, y + 14, 15, False, True)
+
+    # movement
+
+    def animate(self):
+        if not self.ticking:
+            self.ticking, self.last = True, time.monotonic()
+            self.add_tick_callback(self._tick)
+
+    def _tick(self, *_):
+        now = time.monotonic()
+        step, self.last = (now - self.last) / .11, now
+        goal = 0.0 if self.pointer is None else 1.0
+        self.amount = min(goal, self.amount + step) if goal else max(0.0, self.amount - step)
+        away = float(self.dock.settings["hide"] and self.pointer is None)
+        self.gone = max(away, self.gone - step) if self.gone > away else min(away, self.gone + step / 2)
+        self.starting = {k: t for k, t in self.starting.items() if now - t < 8 * BOUNCE}
+        if self.pointer is None and self.amount:
+            self.places, a, b = layout.place([t.width for t in self.tiles], WIDTH / 2, self.leaving, self.amount)
+            self.bar = (a - PAD - 4, b + PAD + 4)
+        else:
+            self._place()
+        self.queue_draw()
+        self.ticking = self.amount != goal or self.gone != away or bool(self.starting)
+        if self.gone in (0, 1) and not self.ticking:
+            self.bar = (0, 0)                 # the part that takes clicks changed: set it again
+            self._place()
+        return self.ticking
+
+    def _motion(self, _w, event):
+        self.pointer = event.x
+        over = layout.hit(self.places, event.x)
+        held = self.pressed and next((t for t in self.tiles if t.key == self.pressed[0] and t.app and t.app.info), None)
+        if held and (self.dragged or max(abs(event.x - self.pressed[1]), abs(event.y - self.pressed[2])) > 9):
+            self.dragged = True
+            self.pulled = held.app.pinned and event.y < self.height - self.tall - layout.SIZE * 1.3
+            if over is not None and not self.pulled and self.tiles[over].app:
+                self.dock.apps.move(held.key, self.tiles[over].key)
+        if self.amount < 1:
+            self.animate()
+        self._place()
+        self.queue_draw()
+
+    def _leave(self, _w, event):
+        if event.mode == Gdk.CrossingMode.NORMAL and not self.dragged:
+            self.pointer, self.leaving, self.pressed = None, event.x, None
+            self.animate()
+
+    # clicks
+
+    def _tile(self, event):
+        i = layout.hit(self.places, event.x)
+        return None if i is None else self.tiles[i]
+
+    def _press(self, _w, event):
+        tile = self._tile(event)
+        if tile and event.button == 1:
+            self.pressed, self.dragged, self.pulled = (tile.key, event.x, event.y), False, False
+        elif event.button == 3:
+            self._menu(tile, event)
+        return True                           # handled: GTK would send it here a second time
+
+    def _release(self, _w, event):
+        pressed, self.pressed = self.pressed, None
+        if self.dragged:
+            if self.pulled:
+                self.dock.apps.pin(pressed[0], False)
+            self.dragged = self.pulled = False
+            self.queue_draw()
+            return True
+        tile = self._tile(event)
+        if not tile:
+            return True
+        if event.button == 1 and pressed and pressed[0] == tile.key:
+            if tile.app and tile.app.windows:
+                self.dock.apps.show(tile.app, event.time)
+            elif tile.app:
+                self._launch(tile.app)
+            elif tile.click:
+                tile.click(event)
+        elif event.button == 2 and tile.app and tile.app.info:
+            self._launch(tile.app)
+        return True
+
+    def _launch(self, app):
+        self.starting[app.key] = time.monotonic()
+        app.launch()
+        self.animate()
+
+    def _scroll(self, _w, event):
+        tile = self._tile(event)
+        if tile and tile.key == "sound" and event.direction in (Gdk.ScrollDirection.UP, Gdk.ScrollDirection.DOWN):
+            self.dock.status.set_volume(self.dock.status.volume + (5 if event.direction == Gdk.ScrollDirection.UP else -5))
+
+    def _menu(self, tile, event):
+        if tile and tile.app:
+            self.shown = app_menu(self.dock.apps, tile.app, self._launch)
+        elif tile and tile.menu:
+            self.shown = tile.menu(event)            # a tray program shows its own menu itself: None
+        else:
+            self.shown = Gtk.Menu()
+        if self.shown:
+            dock_menu(self.shown, self.dock)
+            self.shown.show_all()
+            self.shown.connect("deactivate", self._after_menu)
+            self.shown.popup_at_pointer(event)
+
+    def _after_menu(self, _menu):
+        """The pointer left while the menu had it: shrink back."""
+        _screen, x, y = Gdk.Display.get_default().get_default_seat().get_pointer().get_position()
+        if y < self.top + self.height - self.tall or layout.hit(self.places, x - self.left) is None:
+            self.pointer, self.leaving, self.pressed = None, self.pointer or 0, None
+            self.animate()

@@ -1,0 +1,36 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# A whole MATE desktop, full screen on the monitor, while Hingeboard has the phone's panels (hingeboard-mate.service).
+# Its X server is one full-screen window of the compositor; the phone's own shell is away meanwhile.
+OUT=${1:-DP-1} DPY=:7
+. /run/duo-wc/session.env
+XAUTHORITY=$XDG_RUNTIME_DIR/mate.xauth
+export XAUTHORITY HOME=/home/duo USER=duo LOGNAME=duo SHELL=/bin/bash
+cd "$HOME" || exit 1
+WL=$WAYLAND_DISPLAY
+# the background apps with a window or a tray icon: on this desktop, and on the phone's again at the end
+to_mate() {
+	systemctl --user unset-environment WAYLAND_DISPLAY
+	systemctl --user set-environment DISPLAY=$DPY XAUTHORITY="$XAUTHORITY" XDG_SESSION_TYPE=x11
+	systemctl --user try-restart google-voice-tray.service
+}
+to_phone() {
+	systemctl --user unset-environment DISPLAY XAUTHORITY
+	systemctl --user set-environment WAYLAND_DISPLAY="$WL" XDG_SESSION_TYPE=wayland
+	systemctl --user --no-block try-restart google-voice-tray.service
+}
+rm -f "$XAUTHORITY"; xauth -q -f "$XAUTHORITY" add $DPY . "$(mcookie)" || exit 1
+SIZE=$(cat /sys/class/drm/card*-"$OUT"/modes | head -1)
+Xwayland $DPY -fullscreen -output "$OUT" -geometry "$SIZE" -auth "$XAUTHORITY" -noreset &
+X=$!
+trap 'to_phone; kill $X 2> /dev/null' EXIT
+trap 'exit 0' TERM INT
+i=0; while [ ! -S /tmp/.X11-unix/X7 ] && [ $i -lt 50 ]; do sleep .1; i=$((i + 1)); done
+unset WAYLAND_DISPLAY DUO_WC_SOCKET
+export DISPLAY=$DPY XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=MATE XDG_SESSION_DESKTOP=mate GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb
+# this desktop has the dock instead of MATE's panel; its look and keys are set once (hingeboard-mate-setup)
+[ -e "$HOME/.config/hingeboard/mate-set" ] || hingeboard-mate-setup
+(sleep 3; hingeboard-dock) &
+(sleep 6; to_mate) & # once the dock's tray is there
+mate-session &
+wait $!

@@ -1,0 +1,15 @@
+# A whole MATE desktop on the monitor while Hingeboard has the phone's panels.
+[Unit]
+Description=MATE desktop on the monitor
+BindsTo=hingeboard-desk.service
+After=hingeboard-desk.service
+[Service]
+User=duo
+Group=duo
+SupplementaryGroups=video render audio input
+ExecStart=/usr/local/bin/hingeboard-mate DP-1
+Restart=always
+RestartSec=2
+TimeoutStopSec=8
+[Install]
+WantedBy=hingeboard-desk.service

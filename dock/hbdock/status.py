@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Battery, sound, Wi-Fi and phone signal, read from the system's own files and tools (never blocking the dock)."""
+import glob
+import os
+import re
+
+from gi.repository import Gio, GLib
+
+SINK = "@DEFAULT_AUDIO_SINK@"
+
+
+def read(path, default=""):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+
+def run(argv, done=None):
+    """Run a program; done(its output) later, also when it is missing or fails (then the output is empty)."""
+    try:
+        p = Gio.Subprocess.new(argv, Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE)
+    except GLib.Error:
+        if done:
+            done("")
+        return
+
+    def finish(proc, result):
+        try:
+            text = proc.communicate_utf8_finish(result)[1] or ""
+        except GLib.Error:
+            text = ""
+        if done:
+            done(text)
+    p.communicate_utf8_async(None, None, finish)
+
+
+class Status:
+    def __init__(self, changed):
+        self.changed = changed
+        self.percent, self.charging, self.volume, self.muted = None, False, 0, False
+        self.bars, self.ssid, self.cell = 0, "", ""
+        self.cpu, self.ticks = (0,) * 16, None
+        for seconds, look in ((20, self.battery), (3, self.sound), (15, self.wifi), (30, self.phone),
+                              (2, self.load)):
+            look()
+            GLib.timeout_add_seconds(seconds, look)
+
+    def _set(self, **values):
+        if any(getattr(self, k) != v for k, v in values.items()):
+            self.__dict__.update(values)
+            self.changed()
+
+    def battery(self):
+        """The first real battery; a computer without one has percent None."""
+        for d in sorted(glob.glob("/sys/class/power_supply/*")):
+            if read(d + "/type") == "Battery" and read(d + "/scope") != "Device" and read(d + "/capacity"):
+                self._set(percent=int(read(d + "/capacity")), charging=read(d + "/status") in ("Charging", "Full"))
+                break
+        return True
+
+    def load(self):
+        values = [int(v) for v in read("/proc/stat").split("\n")[0].split()[1:9]]
+        total, idle = sum(values), values[3] + values[4]
+        if self.ticks and total > self.ticks[0]:
+            busy = 100 - round(100 * (idle - self.ticks[1]) / (total - self.ticks[0]))
+            self._set(cpu=(*self.cpu[1:], max(0, min(100, busy))))
+        self.ticks = total, idle
+        return True
+
+    def sound(self):
+        def got(text):
+            m = re.search(r"Volume:\s*([\d.]+)", text)
+            if m:
+                self._set(volume=round(float(m[1]) * 100), muted="MUTED" in text)
+        run(["wpctl", "get-volume", SINK], got)
+        return True
+
+    def set_volume(self, percent):
+        percent = max(0, min(100, round(percent)))
+        self._set(volume=percent, muted=False)
+        run(["wpctl", "set-mute", SINK, "0"])
+        run(["wpctl", "set-volume", SINK, f"{percent}%"])
+
+    def toggle_mute(self):
+        self._set(muted=not self.muted)
+        run(["wpctl", "set-mute", SINK, "toggle"])
+
+    def wifi(self):
+        card = next((os.path.basename(os.path.dirname(p)) for p in glob.glob("/sys/class/net/*/wireless")), None)
+        if card:
+            def got(text):
+                name, level = re.search(r"SSID: (.+)", text), re.search(r"signal: (-?\d+)", text)
+                dbm = int(level[1]) if level else -100
+                self._set(ssid=name[1] if name else "", bars=0 if not name else 3 if dbm > -60 else 2 if dbm > -72 else 1)
+            run(["iw", "dev", card, "link"], got)
+        return True
+
+    def phone(self):
+        def got(text):
+            def field(key):
+                m = re.search(rf"^{re.escape(key)}\s*: (.+)$", text, re.M)
+                return m[1].strip() if m and m[1].strip() != "--" else ""
+            name = field("modem.3gpp.operator-name")
+            kind = field("modem.generic.access-technologies.value[1]").upper()
+            level = field("modem.generic.signal-quality.value")
+            self._set(cell=f"{name} {kind}, {level}%" if name else "")
+        run(["mmcli", "-m", "any", "-K"], got)
+        return True

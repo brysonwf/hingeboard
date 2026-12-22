@@ -1,0 +1,21 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The look and the keys of the MATE desktop on the monitor, set once per user (delete ~/.config/hingeboard/mate-set for a reset).
+g() { gsettings set "$@" 2> /dev/null; }
+ART=/usr/lib/hingeboard/dock/wallpaper/aurora.jpg
+g org.mate.session required-components-list "['windowmanager', 'filemanager']"
+g org.mate.background picture-options zoom; g org.mate.background picture-filename "$ART"
+g org.mate.interface icon-theme Mint-Y; g org.mate.interface gtk-theme Arc-Dark; g org.mate.Marco.general theme Arc-Dark
+g org.mate.interface enable-animations false; g org.mate.interface gtk-enable-animations false
+g org.mate.Marco.general button-layout 'menu:minimize,maximize,close'
+g org.mate.Marco.general compositing-manager true # the dock is see-through
+g org.mate.Marco.general num-workspaces 1
+g org.mate.Marco.keybinding-commands command-1 'hingeboard-dock --menu'
+g org.mate.Marco.global-keybindings run-command-1 '<Mod4>Super_L'
+g org.mate.Marco.global-keybindings show-desktop '<Mod4>d'
+g org.mate.Marco.window-keybindings maximize '<Mod4>Up'
+g org.mate.Marco.window-keybindings tile-to-side-w '<Mod4>Left'
+g org.mate.Marco.window-keybindings tile-to-side-e '<Mod4>Right'
+g org.mate.caja.desktop computer-icon-visible false; g org.mate.caja.desktop network-icon-visible false
+g org.mate.caja.desktop home-icon-visible false
+mkdir -p "$HOME/.config/hingeboard" && : > "$HOME/.config/hingeboard/mate-set"

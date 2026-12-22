@@ -1,0 +1,14 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""hingeboard-dock: one bar for the desktop on the monitor (start, apps, tray, status, clock).
+
+  hingeboard-dock          run the dock (one per desktop)
+  hingeboard-dock --menu   open or close the start menu of the running dock
+"""
+import os
+import sys
+
+sys.path.insert(0, os.environ.get("HINGEBOARD_DOCK_LIB", "/usr/lib/hingeboard/dock"))
+from hbdock.app import main  # noqa: E402
+
+sys.exit(main(sys.argv))

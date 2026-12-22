@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""What is in the dock, left to right, and what a click on each does."""
+import json
+import os
+import time
+
+from gi.repository import Gio, GLib, Gtk, Wnck
+
+from . import icons, layout
+
+DOORMAN, SEEN = "doorman-window", os.path.join(GLib.get_user_config_dir(), "hingeboard", "doorman-seen")
+MESSAGES = os.path.expanduser("~/Voicemail")
+CLASSES = (DOORMAN, "app.doorman.window", "google-voice-tray", "org.altbryson.porchlight", "porchlight", "opensnitch-ui")
+
+
+def ours(window):
+    """Windows that belong to a tray tile."""
+    return (window.get_class_group_name() or "").lower() in CLASSES
+
+
+class Tile:
+    def __init__(self, key, name, glyph=None, icon=None, click=None, menu=None, text=None, app=None, badge=0, live=None):
+        self.key, self.name, self.glyph, self.icon, self.click, self.menu = key, name, glyph, icon, click, menu
+        self.text, self.app, self.badge, self.live = text, app, badge, live
+        self.wordy = glyph is None and icon is None               # only text: the clock
+        # text: (big line, small line, width)
+        self.width = (0 if self.wordy else layout.SIZE + 8 * bool(text)) + (text[2] if text else 0)
+
+    def surface(self, size):
+        return icons.tile(self.glyph, size, self.live) if self.glyph else icons.themed(self.icon, size)
+
+
+def new_messages():
+    """Voice messages and texts since Doorman was last opened from here."""
+    seen = os.path.getmtime(SEEN) if os.path.exists(SEEN) else 0
+    count = 0
+    try:
+        for name in os.listdir(MESSAGES):
+            path = os.path.join(MESSAGES, name)
+            if name.endswith(".json") and os.path.getmtime(path) > seen:
+                with open(path) as f:
+                    count += bool(json.load(f).get("seconds", 1))
+        with open(os.path.join(MESSAGES, "texts.log")) as f:
+            for line in f:
+                when, way, _number, text = line.rstrip("\n").split("\t", 3)
+                if way == "in" and not text.startswith("//VVM"):
+                    count += time.mktime(time.strptime(when, "%Y-%m-%d %H:%M:%S")) > seen
+    except (OSError, ValueError, AttributeError):
+        pass
+    return count
+
+
+def start_program(command):
+    def click(_event):
+        GLib.spawn_command_line_async(command)
+    return click
+
+
+class Tiles:
+    def __init__(self, dock):
+        self.dock = dock
+        dock.apps.screen.connect("window-opened", lambda _s, w: self.attach(w))
+
+    def find(self, name):
+        windows = self.dock.apps.screen.get_windows()
+        return next((w for w in windows if (w.get_class_group_name() or "").lower() == name), None)
+
+    def attach(self, window):
+        """Doorman opens on its tile, like a tray program's window."""
+        if (window.get_class_group_name() or "").lower() != DOORMAN:
+            return
+        x, bottom = self.dock.above("doorman")
+        _x, _y, width, height = window.get_geometry()
+        left = max(0, min(x - width // 2, self.dock.screen_width - width))
+        window.set_skip_tasklist(True)
+        window.set_geometry(Wnck.WindowGravity.STATIC, Wnck.WindowMoveResizeMask.X | Wnck.WindowMoveResizeMask.Y,
+                            int(left), int(bottom - height - 8), width, height)
+
+    def doorman(self, event):
+        os.makedirs(os.path.dirname(SEEN), exist_ok=True)
+        with open(SEEN, "w"):
+            pass
+        window = self.find(DOORMAN)
+        if window is None:
+            GLib.spawn_command_line_async(DOORMAN)
+        elif window.is_active() or not window.is_minimized() and window.get_workspace() is None:
+            window.close(event.time)
+        else:
+            self.attach(window)
+            window.activate(event.time)
+
+    def voice_menu(self, items):
+        def build(_event):
+            menu = Gtk.Menu()
+            for item in items:
+                entry = Gtk.MenuItem(label=item.title.replace("Google Voice - ", ""))
+                entry.connect("activate", lambda _m, i=item: i.activate())
+                menu.append(entry)
+            return menu
+        return build
+
+    def all(self):
+        d, g = self.dock, icons.GLYPHS
+        out = [Tile("start", "Start", g["start"], click=d.open_start)]
+        for app in d.apps.items():
+            glyph, live = (icons.cpu(d.status.cpu), "cpu") if app.glyph == "monitor" else (g.get(app.glyph), None)
+            name = f"Activity: processor {d.status.cpu[-1]}%" if live else app.name
+            icon = app.info.get_icon() if app.info else Gio.ThemedIcon.new(app.key)
+            out.append(Tile(app.key, name, glyph, icon, app=app, live=live))
+        out += self.tray(g) + self.system(g)
+        return out
+
+    def tray(self, g):
+        d, out = self.dock, []
+        voice = d.tray.named("google voice", "google chat")
+        if voice and d.shows("Google Voice"):
+            new = any(i.colourful() for i in voice)
+            out.append(Tile("voice", "Google Voice" + (": something new" if new else ""), g["voice-new" if new else "voice"],
+                            click=lambda _e: voice[0].activate(), menu=self.voice_menu(voice)))
+        if d.shows("Doorman") and GLib.find_program_in_path(DOORMAN):
+            out.append(Tile("doorman", "Doorman", g["doorman"], click=self.doorman,
+                            badge=new_messages() if d.shows("Doorman's number") else 0))
+        if d.shows("Porchlight") and GLib.find_program_in_path("porchlight"):
+            out.append(Tile("porchlight", "Porchlight", g["porchlight"], click=start_program("porchlight")))
+        for key, item in list(d.tray.items.items()):
+            if item not in voice and item.props and "opensnitch" not in str(item.props.get("Id")):
+                out.append(Tile(key, item.title, None, item.gicon(), click=lambda _e, i=item: i.activate(), menu=item.popup))
+        return out
+
+    def system(self, g):
+        s, d, now = self.dock.status, self.dock, time.localtime()
+        out = []
+        if d.shows("Network"):
+            out.append(Tile("network", s.ssid or "Wi-Fi is off", icons.wifi(s.bars), click=d.open_network))
+        if d.shows("Sound"):
+            out.append(Tile("sound", f"Sound {s.volume}%" + (", muted" if s.muted else ""), icons.sound(s.volume, s.muted),
+                            click=d.open_volume))
+        if s.percent is not None and d.shows("Battery"):
+            out.append(Tile("battery", "Charging" if s.charging else "On battery", icons.battery(s.percent, s.charging),
+                            text=(f"{s.percent}%", "", 50)))
+        if d.shows("Settings") and GLib.find_program_in_path("mate-control-center"):
+            out.append(Tile("settings", "Settings", g["settings"], click=start_program("mate-control-center")))
+        clock = time.strftime("%I:%M %p", now).lstrip("0")
+        out.append(Tile("clock", time.strftime("%A, %B %-d", now), text=(clock, time.strftime("%a %b %-d", now), 104)))
+        return out
