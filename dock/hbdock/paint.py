@@ -61,10 +61,10 @@ class Paint:
         for tile, (x, _w, _s) in self.under:
             cr.set_source_surface(tile.surface(layout.SIZE), round(x), layout.PAD)
             cr.paint()
-        out = blurred(Gdk.pixbuf_get_from_surface(picture, 0, 0, self.wide, tall), max(2, round(layout.SIZE * .11)))
+        out = blurred(Gdk.pixbuf_get_from_surface(picture, 0, 0, self.wide, tall), max(2, round(layout.SIZE * .2)))
         cr = cairo.Context(out)
         cr.set_operator(cairo.OPERATOR_ATOP)
-        cr.set_source_rgba(0, 0, 0, .4)
+        cr.set_source_rgba(0, 0, 0, .5)
         cr.paint()
         return out
 

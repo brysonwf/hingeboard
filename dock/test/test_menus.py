@@ -45,11 +45,19 @@ class Menus(unittest.TestCase):
 
     def test_a_program(self):
         found = labels(menus.app_menu(self.apps, an_app(a_window("One", True), a_window("Two")), mock.Mock(), mock.Mock()))
-        self.assertEqual(found, ["One", "Two", "New Window", "New Private Window", "Remove from Dock",
+        self.assertEqual(found, ["One", "Two", "New Window", "New Private Window", "Keep in Dock",
                                  "Show All Windows", "Hide", "Quit"])
         found = labels(menus.app_menu(self.apps, an_app(pinned=False), mock.Mock()))
         self.assertEqual(found, ["Open", "New Private Window", "Keep in Dock"])
         self.assertIn("Show", labels(menus.app_menu(self.apps, an_app(a_window("One", small=True)), mock.Mock())))
+
+    def test_keep_in_dock_is_a_check_mark(self):
+        for pinned in (True, False):
+            menu = menus.app_menu(self.apps, an_app(pinned=pinned), mock.Mock())
+            entry = next(e for e in menu.get_children() if e.get_label() == "Keep in Dock")
+            self.assertEqual(entry.get_active(), pinned)
+            entry.emit("activate")
+            self.apps.pin.assert_called_with("firefox.desktop", not pinned)
 
     def test_hide_and_quit_do_it(self):
         one = a_window("One")

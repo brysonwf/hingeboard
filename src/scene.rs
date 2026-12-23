@@ -201,9 +201,9 @@ impl Scene {
             add(Hit::Pad(PadCtl::Arrow(k)), l, dcx + hx * arm, fcy + hy * arm, rb, false);
         }
         for (k, l, ox, oy) in [
-            (Key::BTN_NORTH, "Y", 0.0, -1.0),
+            (Key::BTN_WEST, "Y", 0.0, -1.0), // an Xbox pad sends X as NORTH and Y as WEST (the kernel's xpad)
             (Key::BTN_SOUTH, "A", 0.0, 1.0),
-            (Key::BTN_WEST, "X", -1.0, 0.0),
+            (Key::BTN_NORTH, "X", -1.0, 0.0),
             (Key::BTN_EAST, "B", 1.0, 0.0),
         ] {
             add(Hit::Pad(PadCtl::Button(k)), l, fcx + ox * arm, fcy + oy * arm, rb, false);

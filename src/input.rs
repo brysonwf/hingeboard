@@ -9,7 +9,9 @@ use evdev::{
 use std::io;
 use std::sync::{Arc, Mutex};
 
-pub const PAD_BUTTONS: [Key; 8] = [
+/// All of an Xbox 360 controller's buttons, also the three the panel does not show: games find a button by its place
+/// in this list.
+pub const PAD_BUTTONS: [Key; 11] = [
     Key::BTN_SOUTH,
     Key::BTN_EAST,
     Key::BTN_NORTH,
@@ -18,6 +20,9 @@ pub const PAD_BUTTONS: [Key; 8] = [
     Key::BTN_TR,
     Key::BTN_SELECT,
     Key::BTN_START,
+    Key::BTN_MODE,
+    Key::BTN_THUMBL,
+    Key::BTN_THUMBR,
 ];
 
 /// The longest pointer move sent as one event, in pixels (see Dev::motion).
@@ -49,7 +54,8 @@ impl Shared {
 pub struct Devices {
     kbd: Shared,
     mouse: Shared,
-    pad: Shared,
+    /// None on the trackpad's panel, which has no buttons: a game would take that one and hear nothing.
+    pad: Option<Shared>,
     /// High-resolution scroll sent but not yet a whole notch (horizontal, vertical; 120 = a notch).
     notch: (i32, i32),
 }
@@ -85,14 +91,31 @@ fn mouse() -> io::Result<VirtualDevice> {
         .build()
 }
 
-fn gamepad() -> io::Result<VirtualDevice> {
+/// Every axis of the real controller, in its order, also the triggers and the hat that nothing here moves: games find the
+/// right stick by its number, and without the triggers it was taken for one.
+fn pad_axes() -> [(AbsoluteAxisType, AbsInfo); 8] {
     let stick = AbsInfo::new(0, -32768, 32767, 16, 128, 0);
+    let trigger = AbsInfo::new(0, 0, 255, 0, 0, 0);
+    let hat = AbsInfo::new(0, -1, 1, 0, 0, 0);
+    [
+        (AbsoluteAxisType::ABS_X, stick),
+        (AbsoluteAxisType::ABS_Y, stick),
+        (AbsoluteAxisType::ABS_Z, trigger),
+        (AbsoluteAxisType::ABS_RX, stick),
+        (AbsoluteAxisType::ABS_RY, stick),
+        (AbsoluteAxisType::ABS_RZ, trigger),
+        (AbsoluteAxisType::ABS_HAT0X, hat),
+        (AbsoluteAxisType::ABS_HAT0Y, hat),
+    ]
+}
+
+fn gamepad() -> io::Result<VirtualDevice> {
     let mut b = VirtualDeviceBuilder::new()?
         .name("Hingeboard gamepad")
         .input_id(InputId::new(BusType::BUS_USB, 0x045e, 0x028e, 0x110))
         .with_keys(&keys(PAD_BUTTONS))?;
-    for axis in [AbsoluteAxisType::ABS_X, AbsoluteAxisType::ABS_Y, AbsoluteAxisType::ABS_RX, AbsoluteAxisType::ABS_RY] {
-        b = b.with_absolute_axis(&UinputAbsSetup::new(axis, stick))?;
+    for (axis, info) in pad_axes() {
+        b = b.with_absolute_axis(&UinputAbsSetup::new(axis, info))?;
     }
     b.build()
 }
@@ -106,7 +129,7 @@ impl Devices {
         Ok(Devices {
             kbd: Shared::new(kbd),
             mouse: Shared::new(mouse),
-            pad: Shared::new(Sink::Here(gamepad()?)),
+            pad: if crate::scene::trackpad_role() { None } else { Some(Shared::new(Sink::Here(gamepad()?))) },
             notch: (0, 0),
         })
     }
@@ -187,13 +210,38 @@ impl Devices {
             (AbsoluteAxisType::ABS_RX, AbsoluteAxisType::ABS_RY)
         };
         let v = |f: f64| (f.clamp(-1.0, 1.0) * 32767.0) as i32;
-        let _ = self.pad.emit(&[
+        self.pad_emit(&[
             InputEvent::new(EventType::ABSOLUTE, ax.0, v(x)),
             InputEvent::new(EventType::ABSOLUTE, ay.0, v(y)),
         ]);
     }
 
     pub fn pad_button(&mut self, code: Key, down: bool) {
-        let _ = self.pad.emit(&[InputEvent::new(EventType::KEY, code.code(), down as i32)]);
+        self.pad_emit(&[InputEvent::new(EventType::KEY, code.code(), down as i32)]);
+    }
+
+    fn pad_emit(&self, ev: &[InputEvent]) {
+        if let Some(p) = &self.pad {
+            let _ = p.emit(ev);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The numbers in SDL's map for 045e:028e: x:b2 y:b3 back:b6 start:b7, leftx:a0 lefty:a1 rightx:a3 righty:a4.
+    #[test]
+    fn games_find_every_control_of_an_xbox_pad() {
+        let mut buttons = PAD_BUTTONS.map(|k| k.code());
+        buttons.sort();
+        let button = |k: Key| buttons.iter().position(|c| *c == k.code());
+        assert_eq!(button(Key::BTN_NORTH), Some(2)); // the kernel's name for X on this controller
+        assert_eq!(button(Key::BTN_WEST), Some(3)); // and for Y
+        assert_eq!((button(Key::BTN_SELECT), button(Key::BTN_START)), (Some(6), Some(7)));
+        let axes = pad_axes().map(|(a, _)| a.0);
+        assert!(axes.windows(2).all(|w| w[0] < w[1]));
+        assert_eq!((axes[3], axes[4]), (AbsoluteAxisType::ABS_RX.0, AbsoluteAxisType::ABS_RY.0));
     }
 }

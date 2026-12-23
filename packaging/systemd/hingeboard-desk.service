@@ -11,5 +11,6 @@ Type=exec
 # the phone's own dock stays off while this directory is there (OpenDuo's shell looks for it)
 RuntimeDirectory=hingeboard-panels
 ExecStart=/usr/bin/hingeboard-panels desk
-ExecStartPost=-/bin/sh -c "sleep 2; hingeboard-warp 0.5 0.5"
+# not waited for: the desktop starts after this unit
+ExecStartPost=-/bin/sh -c "(sleep 2; hingeboard-warp 0.5 0.5) &"
 TimeoutStopSec=5

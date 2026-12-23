@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The dock's own icons: a softly shaded tile with a white glyph (programs), or only the glyph (status);
 and other programs' icons from the icon theme."""
+import functools
+
 import gi
 
 gi.require_version("Gtk", "3.0")
@@ -166,6 +168,25 @@ def battery(percent, charging):
                   '<path d="M90.5 42q6 3 6 8t-6 8z" fill="#fff" opacity=".45"/>'
                   f'<g clip-path="url(#full)" fill="{"#fff" if low else "#34306a"}">{inside}</g>'
                   f'<g clip-path="url(#empty)" fill="#fff">{inside}</g>')
+
+
+@functools.lru_cache(maxsize=4)
+def sim(carrier):
+    """The SIM card with its carrier printed on it, under a smaller chip; None: use the plain card."""
+    info = Gtk.IconTheme.get_default().lookup_icon("sim-card", 256, 0)
+    try:
+        with open(info.get_filename()) as f:
+            card = f.read()
+    except (AttributeError, OSError, TypeError):
+        return None
+    if not carrier or '<g id="chip">' not in card:
+        return None
+    size, name = min(46, 285 / len(carrier)), GLib.markup_escape_text(carrier)
+    card = card.replace('<g id="chip">', '<g id="chip" transform="translate(47 12) scale(.62)">').replace(
+        "</svg>", f'<text x="128" y="{150 + size * .36:.0f}" {WORD} font-size="{size:.0f}" font-weight="800" '
+                  f'fill="#232a3d">{name}</text></svg>')
+    stream = Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(card.encode()))
+    return GdkPixbuf.Pixbuf.new_from_stream_at_scale(stream, 256, 256, True, None)
 
 
 def cpu(history):

@@ -18,7 +18,8 @@ hingeboard-env keep
 to_mate() {
 	systemctl --user unset-environment WAYLAND_DISPLAY
 	systemctl --user set-environment DISPLAY=$DPY XAUTHORITY="$XAUTHORITY" XDG_SESSION_TYPE=x11
-	systemctl --user try-restart google-voice-tray.service
+	# file pickers ("Send a picture") open where their service started: else on the phone, under the trackpad (2026-12-23)
+	systemctl --user try-restart google-voice-tray.service xdg-desktop-portal-gtk.service
 }
 rm -f "$XAUTHORITY"; xauth -q -f "$XAUTHORITY" add $DPY . "$(mcookie)" || exit 1
 SIZE=$(cat /sys/class/drm/card*-"$OUT"/modes | head -1)
@@ -39,5 +40,23 @@ MS=$!
 # The monitor was away for a moment (hingeboard-monitor): the X server's window is still as small as the phone's panel
 # it sat on meanwhile; a change of mode makes it full size again.
 refit() { sleep 1; xrandr --output XWAYLAND0 --mode 1280x720; sleep .5; xrandr --output XWAYLAND0 --mode "$SIZE"; }
-trap refit USR1
+AWAY=
+# The phone has its screens for a while (hingeboard-monitor): calls and notifications open there; no screensaver here.
+aside() {
+	[ -z "$AWAY" ] || return 0
+	hingeboard-env back
+	mate-screensaver-command --inhibit --application-name=Hingeboard --reason="monitor away" > /dev/null &
+	AWAY=$!
+}
+again() {
+	if [ -n "$AWAY" ]; then
+		kill "$AWAY" 2> /dev/null; AWAY=
+		hingeboard-env keep
+		dbus-update-activation-environment DISPLAY XAUTHORITY XDG_SESSION_TYPE XDG_CURRENT_DESKTOP GDK_BACKEND QT_QPA_PLATFORM
+		to_mate
+	fi
+	refit
+}
+trap again USR1
+trap aside USR2
 while kill -0 $MS 2> /dev/null; do wait $MS; done

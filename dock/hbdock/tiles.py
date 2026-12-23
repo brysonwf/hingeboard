@@ -7,12 +7,14 @@ import time
 from gi.repository import Gio, GLib, Gtk, Wnck
 
 from . import icons, layout, menus, order
+from .status import card
 from .apps import STAYS
 from .files import downloads, open_path
 from .quick import settings_page
 
 VOICE = "google-voice-tray"
 DOORMAN, SEEN = "doorman-window", os.path.join(GLib.get_user_config_dir(), "hingeboard", "doorman-seen")
+SIM = "hingeboard-sim"
 MESSAGES = os.path.expanduser("~/Voicemail")
 CLASSES = (DOORMAN, "app.doorman.window", VOICE, "org.altbryson.porchlight", "porchlight", "opensnitch-ui")
 
@@ -134,28 +136,33 @@ class Tiles:
     def all(self):
         """Hard drive and Start | programs | settings | Downloads and Trash, or as the owner dragged them (order.py)."""
         d, g = self.dock, icons.GLYPHS
-        start = Tile("start", "Start", g["start"], click=d.open_start, menu=lambda _e: menus.start_menu(d, d.open_start))
-        apps, files = [], []
+        start = Tile("start", "Start", None, Gio.ThemedIcon.new_from_names(["hingeboard-apps", "view-app-grid"]), click=d.open_start,
+                     menu=lambda _e: menus.start_menu(d, d.open_start))
+        apps, files, opened = [], [], []
         for app in d.apps.items():
             glyph, live = (icons.cpu(d.status.cpu), "cpu") if app.glyph == "monitor" else (g.get(app.glyph), None)
             name = f"Activity: processor {d.status.cpu[-1]}%" if live else app.name
             icon = app.info.get_icon() if app.info else Gio.ThemedIcon.new(app.key)
             if app.key == STAYS:                # the file manager is the hard drive, as on a Mac
                 name, glyph, icon = "Hard Drive", None, Gio.ThemedIcon.new("drive-harddisk")
-            (files if app.key == STAYS else apps).append(Tile(app.key, name, glyph, icon, app=app, live=live))
+            (files if app.key == STAYS else apps if app.pinned else opened).append(Tile(app.key, name, glyph, icon, app=app, live=live))
         hard, s = self.system(g), d.status
         urgent = {"in-use"} | {t.key for t in hard if t.key == "notices" and t.badge or t.app and t.app.windows}
         if s.percent is not None and s.percent <= 20 and not s.charging:
             urgent.add("battery")
         groups = [*files, start], apps + self.tray(g) + self.calendar(), hard, self.folders()
         self.order = order.merged([[t.key for t in group] for group in groups], d.settings["order"])
-        tiles, names = {t.key: t for group in groups for t in group}, {t.key for t in hard}
+        tiles, names = {t.key: t for group in (*groups, opened) for t in group}, {t.key for t in hard}
+        self.opened = [t.key for t in opened]               # not kept: at the right end, in the order they came
         self.second = [tiles[k] for k in order.second(self.order, names)]
-        return [tiles[k] for k in order.shown(self.order, order.first(tiles, names, urgent))]
+        return [tiles[k] for k in order.shown(self.order, order.first(tiles, names, urgent), self.opened)]
 
     def move(self, tile, to):
         """Dragged along the dock, onto the icon or line `to`. A program that only runs is kept in the dock then."""
-        new = order.moved(self.order, tile.key, to)
+        if to in self.opened:                               # behind the trash nothing has a place of its own
+            return
+        mine = self.order if tile.key in self.order else [*self.order, tile.key]
+        new = order.moved(mine, tile.key, to)
         if new != self.order:
             self.dock.settings["order"] = new
             if tile.app and tile.app.info and not tile.app.pinned and tile.key not in self.dock.apps.right:
@@ -193,9 +200,11 @@ class Tiles:
             out.append(Tile("voice", "Google Voice" + (": something new" if new else ""), g["voice-new" if new else "voice"],
                             click=lambda e: self.voice(voice, e.time), menu=self.voice_menu(voice)))
         if d.shows("Doorman") and GLib.find_program_in_path(DOORMAN):
-            out.append(Tile("doorman", "Doorman", g["doorman"], click=self.doorman,
+            new = new_messages()                            # the light on its answering machine is on
+            icon = Gio.ThemedIcon.new_from_names(["app.doorman-new", "app.doorman"][not new:])
+            out.append(Tile("doorman", f"Doorman: {new} new" if new else "Doorman", None, icon, click=self.doorman,
                             menu=lambda e: menus.program("Doorman", lambda: self.doorman(e), self.windows("doorman")),
-                            badge=new_messages() if d.shows("Doorman's number") else 0))
+                            badge=new if d.shows("Doorman's number") else 0))
         if d.shows("Porchlight") and GLib.find_program_in_path("porchlight"):
             out.append(Tile("porchlight", "Porchlight", g["porchlight"], click=start_program("porchlight"),
                             menu=lambda _e: menus.program("Porchlight", lambda: start_program("porchlight")(None),
@@ -253,6 +262,9 @@ class Tiles:
         if s.cell and d.shows("Mobile network"):
             out.append(Tile("mobile", s.cell, icons.mobile(s.bars, s.kind), click=d.open_mobile, menu=d.open_mobile,
                             live="mobile"))
+        if s.sim and d.shows("SIM card") and GLib.find_program_in_path(SIM):
+            out.append(Tile("sim", card(s), None, icons.sim(s.carrier) or Gio.ThemedIcon.new("sim-card"),
+                            click=start_program(SIM), menu=d.open_sim))
         if d.shows("Sound"):
             out.append(Tile("sound", f"Sound {s.volume}%" + (", muted" if s.muted else ""), icons.sound(s.volume, s.muted),
                             click=d.open_quick("sound"), menu=d.open_quick("sound"), live="sound"))
@@ -271,7 +283,7 @@ class Tiles:
         if app:                                             # the system's own settings program, with its own icon
             out.append(Tile(app.key, app.name, None, app.info.get_icon(), app=app))
         out.append(Tile("gear", "Settings", g["settings"], click=d.turn,
-                        menu=lambda _e: app and menus.simple((app.name, lambda: self.dock.window._launch(app)))))
+                        menu=lambda _e, a=app: a and menus.simple((a.name, lambda: self.dock.window._launch(a)))))
         app = right.get("org.gnome.clocks.desktop")
         if app:
             out.append(Tile(app.key, time.strftime("%-I:%M %p", now),

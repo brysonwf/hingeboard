@@ -9,7 +9,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 try:
-    from hbdock import bluetooth, files, icons, media, notices, quick, status
+    from hbdock import bluetooth, files, icons, media, notices, quick, status, tiles
 except (ImportError, ValueError) as e:             # no GTK 3 here
     raise unittest.SkipTest(str(e)) from e
 
@@ -33,6 +33,31 @@ class Parts(unittest.TestCase):
                          ("App", "Hi", "a bold R&amp;D &amp; 1 &lt; 2"))
         self.assertIsNone(notices.parse(self.line("Volume", "", {"value": {"type": "i", "data": 40}})))
         self.assertIsNone(notices.parse("not json"))
+
+    def test_the_gear_offers_the_settings_program(self):
+        """Not the clock, which is made after it."""
+        programs = {k: mock.Mock(key=k) for k in ("matecc.desktop", "org.gnome.clocks.desktop")}
+        for k, p in programs.items():
+            p.name = k
+        dock = mock.Mock(apps=mock.Mock(right=programs, setup="matecc.desktop"))
+        dock.notices.unseen, dock.quick.quiet = 0, None
+        dock.status = mock.Mock(mic=False, camera=False, cell="", sim=False, percent=None, ssid="", signal=None,
+                                volume=10, muted=False)
+        me = mock.Mock(dock=dock, bluetooth=lambda: [])
+        gear = next(t for t in tiles.Tiles.system(me, {"settings": None}) if t.key == "gear")
+        with mock.patch.object(tiles.menus, "simple") as shown:
+            gear.menu(None)
+        self.assertEqual(shown.call_args[0][0][0], "matecc.desktop")
+
+    def test_phone_numbers(self):
+        for number in ("+15551234567", "15551234567", "5551234567"):
+            self.assertEqual(status.pretty(number), "(555) 123-4567")
+        self.assertEqual([status.pretty(n) for n in ("+442071234567", "")], ["+442071234567", ""])
+
+    def test_the_sim_card_says_whose_it_is(self):
+        self.assertEqual(status.card(mock.Mock(carrier="Any & Co", number="(555) 123-4567")), "Any & Co (555) 123-4567")
+        self.assertEqual(status.card(mock.Mock(carrier="", number="")), "SIM card")
+        self.assertIsNone(icons.sim(""))
 
     def test_what_plays(self):
         song = {"Metadata": {"xesam:title": "Song", "xesam:artist": ["A", "B"]}, "PlaybackStatus": "Paused"}

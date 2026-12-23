@@ -9,7 +9,7 @@ from . import drops, layout, menus, notices, panelkeys, panels, scenes
 from .apps import Apps
 from .bluetooth import Bluetooth
 from .quick import Quick
-from .status import Status
+from .status import Status, card
 from .tiles import Tiles, ours
 from .overview import Overview
 from .tray import Tray
@@ -119,6 +119,9 @@ class Dock:
 
     def open_mobile(self, event):
         self._pop(menus.radio_menu(self.status.cell, "SIM Settings...", "sim"), event)
+
+    def open_sim(self, event):
+        self._pop(menus.radio_menu(card(self.status), "SIM Settings...", "sim"), event)
 
     def show_windows(self, app=None):
         for card in self.cards:

@@ -43,6 +43,11 @@ class Order(unittest.TestCase):
         self.assertEqual(look(saved, [["start"], ["web", "mail"], GROUPS[2], ["mic", "wifi", "clock"]]),
                          "start web files drive trash mic wifi clock mail")
 
+    def test_only_open_programs_stand_behind_the_trash(self):
+        saved = order.merged(GROUPS, ())
+        self.assertEqual(order.shown(saved, {"start", "web", "trash", "new", "mail"}, ["new", "mail"]),
+                         ["start", "web", "trash", "new", "mail"])
+
     def test_one_that_was_away_comes_back_to_its_place(self):
         saved = self.drag("drive", "files", "line-2", "mail")
         away = [["start"], ["web", "mail"], ["files", "trash"], ["wifi", "clock"]]
