@@ -13,6 +13,8 @@ from .layout import EDGE, PAD
 from .menus import app_menu, dock_menu
 
 WIDTH, NAME = 2400, 46                        # NAME: room above the biggest icon for its name
+LAUNCHERS = ("drive", "trash", "porchlight")   # tiles that start a program
+SLIP = 30                                    # px the pointer may move in a click; more is a drag
 BOUNCE = .55                                  # seconds per hop of a starting program
 
 
@@ -81,7 +83,16 @@ class DockWindow(Gtk.Window):
             if tile.app and tile.app.windows:
                 self.starting.pop(tile.key, None)
         self._place()
+        self._targets()
         self.queue_draw()
+
+    def _targets(self):
+        """Tells the window manager which icon each window shrinks to when it is minimized (its own animation)."""
+        if self.amount:
+            return                            # the icons are magnified: they are told once at rest
+        for tile, (x, w, _s) in zip(self.tiles, self.places):
+            for window in tile.app.windows if tile.app else self.dock.tiles.windows(tile.key):
+                window.set_icon_geometry(int(self.left + x), self.top + self.height - self.tall, int(w), layout.SIZE)
 
     def _place(self):
         old = self.bar
@@ -91,9 +102,6 @@ class DockWindow(Gtk.Window):
             tall = 3 if self.gone == 1 else self.height - NAME if self.amount else self.tall + EDGE
             box = cairo.RectangleInt(int(self.bar[0]), self.height - tall, int(self.bar[1] - self.bar[0]) + 1, tall)
             self.input_shape_combine_region(cairo.Region(box))
-            for tile, (x, w, _s) in zip(self.tiles, self.places):
-                for window in tile.app.windows if tile.app else ():   # where the window shrinks to when minimized
-                    window.set_icon_geometry(int(self.left + x), self.top + self.height - self.tall, int(w), layout.SIZE)
 
     def middle(self, key):
         for tile, (x, w, _s) in zip(self.tiles, self.places):
@@ -211,7 +219,7 @@ class DockWindow(Gtk.Window):
         self.pointer = event.x
         over = layout.hit(self.places, event.x)
         held = self.pressed and next((t for t in self.tiles if t.key == self.pressed[0] and t.app and t.app.info), None)
-        if held and (self.dragged or max(abs(event.x - self.pressed[1]), abs(event.y - self.pressed[2])) > 9):
+        if held and (self.dragged or max(abs(event.x - self.pressed[1]), abs(event.y - self.pressed[2])) > SLIP):
             self.dragged = True
             self.pulled = held.app.pinned and held.key != STAYS and event.y < self.height - self.tall - layout.SIZE * 1.3
             if over is not None and not self.pulled and self.tiles[over].app:
@@ -248,7 +256,7 @@ class DockWindow(Gtk.Window):
             self.dragged = self.pulled = False
             self.queue_draw()
             return True
-        tile = self._tile(event)
+        tile = self._tile(event)                  # where the button is let go
         if not tile:
             return True
         if event.button == 1 and pressed and pressed[0] == tile.key:
@@ -257,14 +265,19 @@ class DockWindow(Gtk.Window):
             elif tile.app:
                 self._launch(tile.app)
             elif tile.click:
+                if tile.key in LAUNCHERS:
+                    self._bounce(tile.key)
                 tile.click(event)
         elif event.button == 2 and tile.app and tile.app.info:
             self._launch(tile.app)
         return True
 
     def _launch(self, app):
-        self.starting[app.key] = time.monotonic()
+        self._bounce(app.key)
         app.launch()
+
+    def _bounce(self, key):
+        self.starting[key] = time.monotonic() - (0 if key not in LAUNCHERS else 6 * BOUNCE)     # those: two hops
         self.animate()
 
     def _scroll(self, _w, event):

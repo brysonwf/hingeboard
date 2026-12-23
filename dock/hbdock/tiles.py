@@ -48,6 +48,14 @@ def new_messages():
     return count
 
 
+def trash_full():
+    try:
+        with os.scandir(os.path.join(GLib.get_user_data_dir(), "Trash", "files")) as found:
+            return any(found)
+    except OSError:
+        return False
+
+
 def start_program(command):
     def click(_event):
         GLib.spawn_command_line_async(command)
@@ -58,10 +66,19 @@ class Tiles:
     def __init__(self, dock):
         self.dock = dock
         dock.apps.screen.connect("window-opened", lambda _s, w: self.attach(w))
+        self.trash = Gio.File.new_for_path(os.path.join(GLib.get_user_data_dir(), "Trash", "files")).monitor_directory(
+            Gio.FileMonitorFlags.NONE, None)
+        self.trash.connect("changed", lambda *_: dock.apps.changed())
 
     def find(self, name):
         windows = self.dock.apps.screen.get_windows()
         return next((w for w in windows if (w.get_class_group_name() or "").lower() == name), None)
+
+    def windows(self, key):
+        """The windows that belong to a tray tile."""
+        words = {"doorman": "doorman", "porchlight": "porchlight", "voice": "google-voice"}.get(key)
+        return [w for w in self.dock.apps.screen.get_windows() if words and ours(w)
+                and words in (w.get_class_group_name() or "").lower()]
 
     def attach(self, window):
         """Doorman opens on its tile, like a tray program's window."""
@@ -99,13 +116,18 @@ class Tiles:
 
     def all(self):
         d, g = self.dock, icons.GLYPHS
-        out = [Tile("start", "Start", g["start"], click=d.open_start)]
+        out = [Tile("start", "Start", g["start"], click=d.open_start),
+               Tile("drive", "Hard Drive", None, Gio.ThemedIcon.new("drive-harddisk"), click=start_program("caja /"))]
         for app in d.apps.items():
             glyph, live = (icons.cpu(d.status.cpu), "cpu") if app.glyph == "monitor" else (g.get(app.glyph), None)
             name = f"Activity: processor {d.status.cpu[-1]}%" if live else app.name
             icon = app.info.get_icon() if app.info else Gio.ThemedIcon.new(app.key)
             out.append(Tile(app.key, name, glyph, icon, app=app, live=live))
         out += self.tray(g) + self.system(g)
+        full = trash_full()
+        name = "user-trash-full" if full else "user-trash"
+        out.append(Tile("trash", "Trash" if full else "Trash is empty", None, Gio.ThemedIcon.new(name),
+                        click=start_program("caja trash:///")))
         return out
 
     def tray(self, g):

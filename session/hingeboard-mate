@@ -32,7 +32,6 @@ export DISPLAY=$DPY XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=MATE XDG_SESSION_DE
 # this desktop has the dock instead of MATE's panel; its look and keys are set once (hingeboard-mate-setup)
 [ -e "$HOME/.config/hingeboard/mate-set" ] || hingeboard-mate-setup
 (sleep 1; hingeboard-dock) &
-hingeboard-sim --watch & # the SIM card's icon comes and goes with the card
 (sleep 6; to_mate) & # once the dock's tray is there
 mate-session &
 wait $!
