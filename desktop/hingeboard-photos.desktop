@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Photos, 4K
+Comment=The stock slideshow with Hingeboard's photos
+Exec=/usr/libexec/mate-screensaver/slideshow --location=/usr/share/backgrounds/hingeboard
+TryExec=/usr/libexec/mate-screensaver/slideshow
+Categories=Screensaver;
+OnlyShowIn=MATE;
