@@ -6,6 +6,7 @@ import time
 import cairo
 from gi.repository import Gdk, Gtk, Pango, PangoCairo
 
+from .apps import STAYS
 from . import glass, layout
 from .glass import rounded
 from .layout import EDGE, PAD
@@ -212,7 +213,7 @@ class DockWindow(Gtk.Window):
         held = self.pressed and next((t for t in self.tiles if t.key == self.pressed[0] and t.app and t.app.info), None)
         if held and (self.dragged or max(abs(event.x - self.pressed[1]), abs(event.y - self.pressed[2])) > 9):
             self.dragged = True
-            self.pulled = held.app.pinned and event.y < self.height - self.tall - layout.SIZE * 1.3
+            self.pulled = held.app.pinned and held.key != STAYS and event.y < self.height - self.tall - layout.SIZE * 1.3
             if over is not None and not self.pulled and self.tiles[over].app:
                 self.dock.apps.move(held.key, self.tiles[over].key)
         if self.amount < 1:

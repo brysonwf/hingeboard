@@ -16,6 +16,10 @@ OURS = {"caja-browser.desktop": "files", "mate-terminal.desktop": "terminal", "m
 # stock programs with a place of their own on the right: their windows belong to that icon, not to a second one
 RIGHT = {"matecc.desktop": "Settings", "org.gnome.Calendar.desktop": "Calendar", "org.gnome.clocks.desktop": "Clock"}
 
+# what the owner may take out of the dock; everything else on the right, and the file manager, always stays
+OPTIONAL = ("Google Voice", "Doorman's number", "Bluetooth devices", "Calendar")
+STAYS = "caja-browser.desktop"
+
 
 def by_id(app_id):
     try:
@@ -50,6 +54,9 @@ class Apps:
             saved = {}
         self.pins = saved.pop("pinned", None) or [p for p in PINNED if by_id(p)]
         self.settings.update({k: v for k, v in saved.items() if k in self.settings})
+        self.settings["hidden"] = [h for h in self.settings["hidden"] if h in OPTIONAL]
+        if by_id(STAYS) and STAYS not in self.pins:
+            self.pins.insert(0, STAYS)
         self.scan()
         monitor = Gio.AppInfoMonitor.get()
         monitor.connect("changed", lambda *_: (self.scan(), self.refresh()))
@@ -119,6 +126,8 @@ class Apps:
             json.dump({"pinned": self.pins, **self.settings}, f, indent=1)
 
     def pin(self, key, on):
+        if key == STAYS and not on:
+            return
         self.pins = [p for p in self.pins if p != key] + ([key] if on else [])
         self.save()
         self.refresh()
