@@ -18,7 +18,8 @@ hingeboard-env keep
 to_mate() {
 	systemctl --user unset-environment WAYLAND_DISPLAY
 	systemctl --user set-environment DISPLAY=$DPY XAUTHORITY="$XAUTHORITY" XDG_SESSION_TYPE=x11
-	systemctl --user try-restart google-voice-tray.service
+	# file pickers ("Send a picture") open where their service started: else on the phone, under the trackpad (2026-12-23)
+	systemctl --user try-restart google-voice-tray.service xdg-desktop-portal-gtk.service
 }
 rm -f "$XAUTHORITY"; xauth -q -f "$XAUTHORITY" add $DPY . "$(mcookie)" || exit 1
 SIZE=$(cat /sys/class/drm/card*-"$OUT"/modes | head -1)

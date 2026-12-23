@@ -16,6 +16,7 @@ phone() {
 	systemd-run --quiet --collect --on-active=$HOLD --unit=hingeboard-close systemctl stop hingeboard-mate
 }
 desk() {
+	i=0; while [ $i -lt 20 ] && ! duoctl get_outputs | grep -qE '"(DP|HDMI)-'; do sleep .3; i=$((i + 1)); done # the new screen
 	systemctl stop hingeboard-close.timer 2> /dev/null
 	systemctl is-active --quiet hingeboard-mate && waiting=1 || waiting=
 	systemctl start hingeboard-desk
@@ -29,11 +30,11 @@ there() {
 	return 1
 }
 # Again until nothing changed: udev cannot start this while it runs, so a monitor back within seconds was missed.
-while sleep 3; do # link training, the compositor's new screen
+while sleep 1; do
 	now=no; there && now=yes
 	was=$(cat $S 2> /dev/null || echo no); [ "$now" = "$was" ] && exit 0
 	if [ $now = no ]; then
-		i=3; while [ $i -lt $KEEP ] && ! there; do sleep 1; i=$((i + 1)); done
+		i=1; while [ $i -lt $KEEP ] && ! there; do sleep 1; i=$((i + 1)); done
 		there && {
 			echo "monitor: back after $i s"; sleep 1
 			systemctl kill -s USR1 --kill-whom=main hingeboard-mate; hingeboard-warp 0.5 0.5; continue; }

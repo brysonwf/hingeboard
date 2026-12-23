@@ -23,7 +23,7 @@ back)
 		dbus-update-activation-environment "$line"
 	done
 	rm -f "$F"
-	systemctl --user --no-block try-restart google-voice-tray.service
+	systemctl --user --no-block try-restart google-voice-tray.service xdg-desktop-portal-gtk.service
 	;;
 *) echo "usage: hingeboard-env keep|back" >&2; exit 2 ;;
 esac
