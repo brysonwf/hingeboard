@@ -6,6 +6,8 @@ import re
 
 from gi.repository import Gio, GLib
 
+from .lowbattery import LowBattery
+
 SINK = "@DEFAULT_AUDIO_SINK@"
 
 
@@ -52,6 +54,7 @@ class Status:
         self.bars, self.kind = 0, ""                               # the mobile network: percent, and LTE or 5G
         self.cpu, self.ticks = (0,) * 16, None
         self.mic = self.camera = False
+        self.low = LowBattery()
         for seconds, look in ((2, self.in_use), (20, self.battery), (3, self.sound), (15, self.wifi), (30, self.phone),
                               (2, self.load)):
             look()
@@ -67,6 +70,7 @@ class Status:
         for d in sorted(glob.glob("/sys/class/power_supply/*")):
             if read(d + "/type") == "Battery" and read(d + "/scope") != "Device" and read(d + "/capacity"):
                 self._set(percent=int(read(d + "/capacity")), charging=read(d + "/status") in ("Charging", "Full"))
+                self.low.feed(self.percent, self.charging)
                 break
         return True
 
