@@ -78,7 +78,7 @@ def start_menu(dock, start):
     return menu
 
 
-def app_menu(apps, app, launch):
+def app_menu(apps, app, launch, spread=None):
     menu = Gtk.Menu()
 
     def add(text, action):
@@ -108,8 +108,8 @@ def app_menu(apps, app, launch):
         if app.key not in apps.right and app.key != STAYS:
             add("Remove from Dock" if app.pinned else "Keep in Dock", lambda: apps.pin(app.key, not app.pinned))
     if app.windows:
-        if len(app.windows) > 1:
-            add("Show All Windows", lambda: [w.activate(Gtk.get_current_event_time()) for w in app.windows])
+        if len(app.windows) > 1 and spread:
+            add("Show All Windows", lambda: spread(app))
         if all(w.is_minimized() for w in app.windows):
             add("Show", lambda: apps.show(app, Gtk.get_current_event_time()))
         else:

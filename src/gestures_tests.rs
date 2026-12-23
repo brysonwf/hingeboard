@@ -277,7 +277,32 @@ fn three_fingers_drag_only_when_switched_on() {
     };
     assert_eq!(run(true).buttons(), [PRESS, LET_GO]);
     assert!(run(true).moved().0 > 60);
-    assert!(run(false).out.is_empty());
+    assert_eq!(run(false).out, [Out::Swipe(Way::Right)]);
+}
+
+#[test]
+fn three_or_four_fingers_swipe_once() {
+    let at = [A, (55.0, 50.0), (70.0, 50.0), (85.0, 52.0)];
+    let run = |n: usize, by: (f64, f64)| {
+        let mut p = Pad::new(Config::default());
+        p.down(&at[..n]);
+        p.slide(&at[..n], &vec![by; n], 20);
+        p.up(n);
+        p.wait(0.5);
+        p.out
+    };
+    for n in [3, 4] {
+        for (by, way) in [
+            ((0.0, -30.0), Way::Up),
+            ((4.0, 25.0), Way::Down),
+            ((-40.0, 5.0), Way::Left),
+            ((15.0, 0.0), Way::Right),
+        ] {
+            assert_eq!(run(n, by), [Out::Swipe(way)], "{n} fingers {by:?}");
+        }
+        assert!(run(n, (0.0, -6.0)).is_empty(), "too short");
+        assert!(run(n, (20.0, 20.0)).is_empty(), "neither way");
+    }
 }
 
 #[test]

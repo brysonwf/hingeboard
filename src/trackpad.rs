@@ -3,7 +3,7 @@
 //! these fingers), gestures.rs turns the fingers into pointer actions, and Hingeboard's own virtual mouse (input.rs)
 //! sends them. No compositor touchpad settings are involved, so it behaves the same on every phone OS. It runs on its
 //! own thread: a touch moves the pointer at once, however busy the drawing is.
-use crate::gestures::{Btn, Change, Config, Engine, Out};
+use crate::gestures::{Btn, Change, Config, Engine, Out, Way};
 use crate::input::Devices;
 use crate::padtouch::{Finger, Frame};
 use evdev::Key;
@@ -146,6 +146,17 @@ fn send(dev: &mut Devices, out: &[Out], frac: &mut (f64, f64)) {
                 dev.scroll_smooth(wh as i32, wv as i32);
             }
             Out::Zoom(n) => dev.zoom(n),
+            // the keys most Linux desktops have for their desktops; hingeboard-mate-setup gives up and down to the dock's
+            // view of all windows. The fingers push the desktops, so left goes to the one on the right.
+            Out::Swipe(way) => {
+                let code = match way {
+                    Way::Up => Key::KEY_UP,
+                    Way::Down => Key::KEY_DOWN,
+                    Way::Left => Key::KEY_RIGHT,
+                    Way::Right => Key::KEY_LEFT,
+                };
+                dev.tap(&[Key::KEY_LEFTCTRL, Key::KEY_LEFTALT], code);
+            }
         }
     }
 }

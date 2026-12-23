@@ -43,7 +43,7 @@ class Menus(unittest.TestCase):
         self.dock = mock.Mock(settings={"size": 56, "zoom": 1.7, "color": "Glass", "hidden": [], "hide": False})
 
     def test_a_program(self):
-        found = labels(menus.app_menu(self.apps, an_app(a_window("One", True), a_window("Two")), mock.Mock()))
+        found = labels(menus.app_menu(self.apps, an_app(a_window("One", True), a_window("Two")), mock.Mock(), mock.Mock()))
         self.assertEqual(found, ["One", "Two", "New Window", "New Private Window", "Remove from Dock",
                                  "Show All Windows", "Hide", "Quit"])
         found = labels(menus.app_menu(self.apps, an_app(pinned=False), mock.Mock()))

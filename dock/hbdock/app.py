@@ -10,6 +10,7 @@ from .bluetooth import Bluetooth
 from .quick import Quick
 from .status import Status
 from .tiles import Tiles, ours
+from .overview import Overview
 from .tray import Tray
 from .window import DockWindow
 
@@ -27,6 +28,7 @@ class Dock:
         self.tiles, self.window = Tiles(self), DockWindow(self)
         self.start, self.quick = panels.Start(self.apps), Quick(self)
         Gio.AppInfoMonitor.get().connect("changed", lambda *_: self.start.fill())
+        self.overview = Overview(self)
         self.drops, path = drops.Drops(self.window), folders.downloads()
         self.downloads = folders.Folder(path) if path else None
         self.cards = [c for c in (self.start, self.quick, self.notice_list, self.downloads) if c]
@@ -100,6 +102,11 @@ class Dock:
     def open_mobile(self, event):
         self._pop(menus.radio_menu(self.status.cell, "SIM Settings...", "sim"), event)
 
+    def show_windows(self, app=None):
+        for card in self.cards:
+            card.put_away()
+        self.overview.toggle(app)
+
     def _pop(self, menu, event):
         self.menu = menu                      # kept: a menu nobody holds goes away
         menu.connect("deactivate", self.window.settle)
@@ -118,6 +125,12 @@ def main(argv):
             holder["dock"].open_start()
         return 0
     app.connect("command-line", command)
+    # `gapplication action org.hingeboard.Dock menu` (windows, app-windows): at once, without starting Python for it
+    for name, act in (("menu", lambda d: d.open_start()), ("windows", lambda d: d.show_windows()),
+                      ("app-windows", lambda d: d.show_windows(d.overview.current()))):
+        action = Gio.SimpleAction.new(name, None)
+        action.connect("activate", lambda _a, _p, act=act: "dock" in holder and act(holder["dock"]))
+        app.add_action(action)
     GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, app.quit)
     app.connect("shutdown", lambda _a: "dock" in holder and holder["dock"].notices.stop())
     return app.run(argv)

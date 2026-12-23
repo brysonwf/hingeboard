@@ -300,7 +300,7 @@ class DockWindow(Gtk.Window):
 
     def _menu(self, tile, event):
         if tile and tile.app:
-            self.shown = menus.app_menu(self.dock.apps, tile.app, self._launch)
+            self.shown = menus.app_menu(self.dock.apps, tile.app, self._launch, self.dock.show_windows)
         elif tile and tile.menu:
             self.shown = tile.menu(event)            # some show their own menu themselves: None
         else:

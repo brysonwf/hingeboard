@@ -5,7 +5,7 @@
 //!
 //! One finger moves the pointer, a resting thumb is ignored, a tap clicks, a tap then a touch that moves drags, two
 //! fingers scroll (with a glide after a flick) or zoom, a two-finger tap right-clicks, a three-finger tap
-//! middle-clicks, and three fingers drag when that is switched on.
+//! middle-clicks, three or four fingers swipe, and three fingers drag when that is switched on.
 pub use crate::gestures_cfg::Config;
 use crate::scroll::{blend, Scroller};
 
@@ -14,6 +14,14 @@ pub enum Btn {
     Left,
     Right,
     Middle,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Way {
+    Up,
+    Down,
+    Left,
+    Right,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -26,6 +34,8 @@ pub enum Out {
     Scroll(f64, f64),
     /// Zoom steps: + = in.
     Zoom(i32),
+    /// Three or four fingers went this way: once per touch.
+    Swipe(Way),
 }
 
 /// What one finger did in a frame; positions in mm.
@@ -77,6 +87,8 @@ pub struct Engine {
     started: bool,
     /// This touch stopped a glide: it does not click.
     quiet: bool,
+    /// This touch was a swipe already.
+    swiped: bool,
     mode: Mode,
     /// The left button is down; from a tap it goes up at `release_at` unless a touch comes back to drag.
     held: bool,
@@ -99,6 +111,7 @@ impl Engine {
             moved: false,
             started: false,
             quiet: false,
+            swiped: false,
             mode: Mode::Undecided,
             held: false,
             after_tap: false,
@@ -156,7 +169,7 @@ impl Engine {
 
     fn down(&mut self, id: usize, p: (f64, f64), t: f64, out: &mut Vec<Out>) {
         if self.fingers.is_empty() {
-            (self.t0, self.most, self.moved, self.started) = (t, 0, false, false);
+            (self.t0, self.most, self.moved, self.started, self.swiped) = (t, 0, false, false, false);
             (self.acc, self.speed, self.pinch_acc) = ((0.0, 0.0), 0.0, 0.0);
             self.quiet = self.scroll.stop();
             // back within the gap after a tap: the button stays down, this touch drags (or taps again)
@@ -221,7 +234,25 @@ impl Engine {
                 }
                 self.point(self.middle_step(), dt, out);
             }
+            3 | 4 if !self.held && !self.swiped => self.swipe(out),
             _ => {}
+        }
+    }
+
+    /// All fingers together far enough, clearly up, down, left or right.
+    fn swipe(&mut self, out: &mut Vec<Out>) {
+        let n = self.fingers.len() as f64;
+        let (x, y) = self.fingers.iter().map(Finger::path).fold((0.0, 0.0), |a, p| (a.0 + p.0 / n, a.1 + p.1 / n));
+        let way = match (x.abs() > 1.5 * y.abs(), y.abs() > 1.5 * x.abs()) {
+            (true, _) if x < 0.0 => Way::Left,
+            (true, _) => Way::Right,
+            (_, true) if y < 0.0 => Way::Up,
+            (_, true) => Way::Down,
+            _ => return,
+        };
+        if x.hypot(y) > self.cfg.swipe_mm {
+            self.swiped = true;
+            out.push(Out::Swipe(way));
         }
     }
 

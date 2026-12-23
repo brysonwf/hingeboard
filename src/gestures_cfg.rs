@@ -44,6 +44,8 @@ pub struct Config {
     /// A finger that moved less than rest_mm while the other went rest_go_mm is a resting thumb.
     pub rest_mm: f64,
     pub rest_go_mm: f64,
+    /// Three fingers this far: a swipe.
+    pub swipe_mm: f64,
     pub system_accel: bool,
     pub natural: bool,
     pub tap_drag: bool,
@@ -75,6 +77,7 @@ impl Default for Config {
             flick_s: 0.08,
             rest_mm: 0.3,
             rest_go_mm: 1.5,
+            swipe_mm: 10.0,
             system_accel: true,
             natural: true,
             tap_drag: true,
