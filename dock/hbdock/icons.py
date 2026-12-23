@@ -2,6 +2,7 @@
 """The dock's own icons: a softly shaded tile with a white glyph (programs), or only the glyph (status);
 and other programs' icons from the icon theme."""
 import functools
+import os
 
 import gi
 
@@ -239,8 +240,6 @@ def themed(icon, size, live=None):
         if _live.get((live, size), (None,))[0] is not icon:
             _live[live, size] = (icon, _surface(icon.scale_simple(size, size, GdkPixbuf.InterpType.BILINEAR)))
         return _live[live, size][1]
-    if not _cache:
-        Gtk.IconTheme.get_default().connect("changed", lambda *_: _cache.clear())
     key = (icon.to_string() if icon else None, size)
     if key not in _cache:
         info = icon and Gtk.IconTheme.get_default().lookup_by_gicon(icon, size, Gtk.IconLookupFlags.FORCE_SIZE)
@@ -249,3 +248,28 @@ def themed(icon, size, live=None):
         except GLib.Error:
             _cache[key] = tile(GLYPHS["app"], size)
     return _cache[key]
+
+
+def watch(redraw):
+    """New pictures without a restart: an installed or updated program touches its icon theme's folder. Keep what this returns."""
+    theme, waiting = Gtk.IconTheme.get_default(), []
+
+    def fresh():
+        waiting.clear()
+        theme.rescan_if_needed()
+        _cache.clear()
+        sim.cache_clear()
+        redraw()
+        return False
+
+    def touched(*_):
+        if not waiting:                                    # many files at once: look when it is quiet again
+            waiting.append(GLib.timeout_add(1500, fresh))
+
+    theme.connect("changed", touched)
+    names = {"hicolor", Gtk.Settings.get_default().get_property("gtk-icon-theme-name")}
+    folders = [os.path.join(p, name) for p in theme.get_search_path() for name in sorted(names)]
+    found = [Gio.File.new_for_path(p).monitor_directory(Gio.FileMonitorFlags.NONE, None) for p in folders if os.path.isdir(p)]
+    for monitor in found:
+        monitor.connect("changed", touched)
+    return found

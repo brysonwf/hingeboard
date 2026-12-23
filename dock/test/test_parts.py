@@ -17,6 +17,31 @@ DEVICE = bluetooth.DEVICE
 
 
 class Parts(unittest.TestCase):
+    def test_changed_icon_is_seen(self):
+        svg = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="%s"/></svg>'
+        with tempfile.TemporaryDirectory() as d:
+            apps = os.path.join(d, "hicolor", "scalable", "apps")
+            os.makedirs(apps)
+
+            def put(color):
+                with open(os.path.join(apps, "hb-test.svg"), "w", encoding="utf-8") as f:
+                    f.write(svg % color)
+                with open(os.path.join(d, "hicolor", "icon-theme.cache.tmp"), "w", encoding="utf-8"):
+                    pass                                   # what gtk-update-icon-cache does: a new file in the theme's folder
+                os.utime(os.path.join(d, "hicolor"))
+            with open(os.path.join(d, "hicolor", "index.theme"), "w", encoding="utf-8") as f:
+                f.write("[Icon Theme]\nName=x\nDirectories=scalable/apps\n[scalable/apps]\nSize=32\nType=Scalable\nMinSize=1\nMaxSize=512\n")
+            put("#ff0000")
+            icons.Gtk.IconTheme.get_default().prepend_search_path(d)
+            loop, icon = icons.GLib.MainLoop(), icons.Gio.ThemedIcon.new("hb-test")
+            seen = lambda: bytes(icons.themed(icon, 32).get_data()[:4])
+            keep, before = icons.watch(loop.quit), seen()
+            icons.GLib.timeout_add(1100, lambda: put("#0000ff"))
+            icons.GLib.timeout_add_seconds(6, loop.quit)
+            loop.run()
+            self.assertTrue(keep)
+            self.assertNotEqual(before, seen())
+
     def test_paired_devices_only(self):
         found = bluetooth.devices({
             "/a": {DEVICE: {"Paired": True, "Alias": "Pen", "Icon": "input-tablet", "Connected": False}},

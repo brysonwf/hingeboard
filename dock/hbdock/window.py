@@ -6,7 +6,7 @@ import cairo
 from gi.repository import Gdk, GLib, Gtk
 
 from .apps import STAYS
-from . import glass, layout, menus, strut
+from . import glass, icons, layout, menus, strut
 from .paint import SLIDE, TURN, Paint, name_room
 
 SLIP = 30                                    # px the pointer may move in a click; more is a drag
@@ -27,6 +27,7 @@ class DockWindow(Paint, Gtk.Window):
         self.first, self.under, self.over, self.fog, self.turned = [], [], [], None, 0.0             # paint.Fog
         self.measure()
         self.glass = glass.Glass(self.queue_draw)
+        self.new_icons = icons.watch(self.queue_draw)
         self.set_visual(self.get_screen().get_rgba_visual())
         self.stick()
         self.set_keep_above(True)
