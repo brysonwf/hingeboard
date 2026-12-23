@@ -8,6 +8,7 @@ from gi.repository import Gio, GLib, Gtk, Wnck
 
 from . import icons, layout, menus, order
 from .apps import STAYS
+from .files import downloads, open_path
 from .quick import settings_page
 
 VOICE = "google-voice-tray"
@@ -148,6 +149,8 @@ class Tiles:
             glyph, live = (icons.cpu(d.status.cpu), "cpu") if app.glyph == "monitor" else (g.get(app.glyph), None)
             name = f"Activity: processor {d.status.cpu[-1]}%" if live else app.name
             icon = app.info.get_icon() if app.info else Gio.ThemedIcon.new(app.key)
+            if app.key == STAYS:                # the file manager is the hard drive, as on a Mac
+                name, glyph, icon = "Hard Drive", None, Gio.ThemedIcon.new("drive-harddisk")
             (files if app.key == STAYS else apps).append(Tile(app.key, name, glyph, icon, app=app, live=live))
         groups = [start], apps + self.tray(g), files + self.folders(), self.system(g)
         self.order = order.merged([[t.key for t in group] for group in groups], d.settings["order"])
@@ -167,11 +170,11 @@ class Tiles:
 
     def folders(self):
         d, out = self.dock, []
-        out.append(Tile("drive", "Hard Drive", None, Gio.ThemedIcon.new("drive-harddisk"), click=start_program("caja /"),
-                        menu=lambda _e: menus.simple(("Open", lambda: start_program("caja /")(None)))))
-        if d.downloads and d.shows("Downloads"):
-            out.append(Tile("downloads", "Downloads", None, Gio.ThemedIcon.new("folder-download"), click=d.open_downloads,
-                            menu=lambda _e: menus.folder_menu(d.downloads.path, lambda: d.set(
+        path = downloads()
+        if path and d.shows("Downloads"):
+            out.append(Tile("downloads", "Downloads", None, Gio.ThemedIcon.new("folder-download"),
+                            click=lambda _e: open_path(path),
+                            menu=lambda _e: menus.folder_menu(path, lambda: d.set(
                                 hidden=[*d.settings["hidden"], "Downloads"]))))
         full = trash_full()
         name = "user-trash-full" if full else "user-trash"

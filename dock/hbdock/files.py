@@ -66,3 +66,9 @@ class Files(Gtk.Box):
     def _open(self, _button, path):
         self.opened()
         open_path(path)
+
+
+def downloads():
+    """The Downloads folder, or None: where nobody set one up, GLib names the home folder."""
+    path = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD)
+    return path if path and os.path.isdir(path) and not os.path.samefile(path, GLib.get_home_dir()) else None

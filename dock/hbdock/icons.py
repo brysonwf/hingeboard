@@ -13,7 +13,7 @@ SLATE, INDIGO, GREEN, ORANGE, AMBER, BLUE, DARK, BARE = (
     ("#ffd257", "#f09a0a"), ("#5cc0ff", "#1670ee"), ("#4a4a58", "#15151c"), None)
 LINE = 'fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"'
 DOTS = "".join(f'<circle cx="{x}" cy="{y}" r="6.5"/>' for x in (29, 50, 71) for y in (29, 50, 71))
-TEETH = "".join(f'<rect x="44.5" y="17" width="11" height="15" rx="2.5" transform="rotate({i * 45} 50 50)"/>'
+TEETH = "".join(f'<rect x="42.5" y="13" width="15" height="18" rx="4.5" transform="rotate({i * 45} 50 50)"/>'
                 for i in range(8))
 PHONE = ("M36 26c3-1 6 0 7 3l4 10c1 3 0 5-2 7l-4 3c3 7 9 13 16 16l3-4c2-2 4-3 7-2l10 4c3 1 4 4 3 7l-2 6"
          "c-1 4-5 6-9 6-24-2-43-21-45-45 0-4 2-8 6-9z")
@@ -31,8 +31,8 @@ GLYPHS = {
     "voice": (GREEN, VOICE),
     "voice-new": (GREEN, VOICE + '<circle cx="80" cy="20" r="13" fill="#ff3b30" stroke="#fff" stroke-width="3"/>'),
     "porchlight": (AMBER, '<path d="M50 20l24 9v18c0 16-10 27-24 33-14-6-24-17-24-33V29z" fill="#fff"/>'),
-    "settings": (SLATE, f'<g fill="#fff">{TEETH}</g><circle cx="50" cy="50" r="18" fill="none" stroke="#fff"'
-                 ' stroke-width="10"/>'),
+    "settings": (BARE, f'<g fill="#fff">{TEETH}</g><circle cx="50" cy="50" r="21" fill="none" stroke="#fff"'
+                 ' stroke-width="15"/>'),
     "trash": (SLATE, '<path d="M29 34h42l-4 42a5 5 0 0 1-5 4H38a5 5 0 0 1-5-4z" fill="#fff"/>'
               f'<path d="M25 27h50M42 20h16" {LINE}/>'),
     "app": (SLATE, '<rect x="27" y="27" width="46" height="46" rx="9" fill="#fff"/>'),
@@ -152,19 +152,16 @@ def sound(percent, muted):
 
 
 def battery(percent, charging):
-    """One pill that fills up, with the number inside, as on a Galaxy phone: green while it charges, red when low."""
-    color = "#1fb655" if charging else "#e5484d" if percent <= 20 else "#8a8aa6"
-    bolt = '<path d="M80 36L69 53h8l-4 13 12-18h-8z" fill="#fff"/>' if charging else ""
-    middle, size = (39, 32) if charging else (50, 36)
-    if percent == 100:
-        size -= 5
-    return BARE, ('<clipPath id="pill"><rect x="7" y="27" width="86" height="46" rx="23"/></clipPath>'
-                   '<g clip-path="url(#pill)">'
-                   '<rect x="7" y="27" width="86" height="46" fill="#23233a"/>'
-                   f'<rect x="7" y="27" width="{86 * percent / 100:.0f}" height="46" fill="{color}"/></g>{bolt}'
-                   f'<text x="{middle}" y="{50 + size * .36:.0f}" text-anchor="middle" '
-                   'font-family="Inter Display, sans-serif" '
-                   f'font-weight="600" font-size="{size}" fill="#fff">{percent}</text>')
+    """Flat and white like its neighbours: how full it is, the number over it, a bolt while it charges, red when low."""
+    low = percent <= 20 and not charging
+    bolt = '<path d="M80 13L67 30h8l-4 12 13-17h-8z" fill="#fff"/>' if charging else ""
+    return BARE, ('<rect x="11" y="47" width="70" height="35" rx="11" fill="none" stroke="#fff" stroke-width="5.5" '
+                  'opacity=".55"/>'
+                  '<path d="M87 58q6 2 6 6.5t-6 6.5z" fill="#fff" opacity=".55"/>'
+                  f'<rect x="17" y="53" width="{max(5, 58 * percent / 100):.0f}" height="23" rx="6" '
+                  f'fill="{"#ff5a5f" if low else "#fff"}"/>{bolt}'
+                  f'<text x="{38 if charging else 46}" y="38" {WORD} font-size="29" font-weight="700" fill="#fff">'
+                  f'{percent}</text>')
 
 
 def cpu(history):

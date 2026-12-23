@@ -8,7 +8,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 try:
-    from hbdock import drops, folders, menus
+    from hbdock import drops, menus
     from gi.repository import Gtk
     if not Gtk.init_check()[0]:
         raise ImportError("no display")
@@ -33,15 +33,6 @@ class Files(unittest.TestCase):
         self.assertFalse(drops.opens(program(files=False), [picture]))
         self.assertFalse(drops.opens(None, [picture]))
         self.assertTrue(drops.opens(program(), None))
-
-    def test_newest_downloads(self):
-        with tempfile.TemporaryDirectory() as d:
-            for i, name in enumerate(("old.txt", "new.txt", ".hidden", "coming.crdownload")):
-                with open(os.path.join(d, name), "w"):
-                    pass
-                os.utime(os.path.join(d, name), (i, i))
-            self.assertEqual([os.path.basename(p) for p in folders.newest(d)], ["new.txt", "old.txt"])
-        self.assertEqual(folders.newest("/nowhere"), [])
 
     def test_recent_files_of_this_program(self):
         def item(name, programs, when, there=True):
