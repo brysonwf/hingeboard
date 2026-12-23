@@ -6,18 +6,21 @@ ART=/usr/lib/hingeboard/dock/wallpaper/aurora.jpg
 g org.mate.session required-components-list "['windowmanager', 'filemanager']"
 g org.mate.background picture-options zoom; g org.mate.background picture-filename "$ART"
 g org.mate.interface icon-theme Hingeboard; g org.mate.interface gtk-theme Arc-Dark
-# Arc's window edges are 1 px wide (about 11 px can be grabbed): the same look with wider ones, 17 px
+# Arc's window edges are 1 px wide (about 11 px can be grabbed): the same look with wider ones, 17 px; and its window
+# buttons are 16 px, half of what they should be on a 4K screen: 28 px
 edges=$HOME/.themes/Hingeboard
 if [ -d /usr/share/themes/Arc-Dark/metacity-1 ]; then
   mkdir -p "$edges"; rm -rf "$edges/metacity-1"; cp -r /usr/share/themes/Arc-Dark/metacity-1 "$edges/"
   sed -i '/<frame_geometry name="normal" /,/<\/frame_geometry>/{s/\(left_width\|right_width\)" value="1"/\1" value="7"/
-   s/bottom_height" value="3"/bottom_height" value="7"/}' \
+   s/bottom_height" value="[13]"/bottom_height" value="7"/}
+   s/"button_width" value="30"/"button_width" value="48"/; s/"button_height" value="16"/"button_height" value="28"/
+   /-icon.svg\|button-b/s/object_\(width\|height\)/28/g' \
     "$edges"/metacity-1/metacity-theme-*.xml
   g org.mate.Marco.general theme Hingeboard
 fi
 g org.mate.peripherals-mouse cursor-size 48 # 24 is tiny on a 4K screen: the resize arrows went unseen
 for k in font-name document-font-name; do g org.mate.interface $k 'Inter 11'; done
-g org.mate.Marco.general titlebar-font 'Inter Semi-Bold 11'; g org.mate.caja.desktop font 'Inter Medium 15'
+g org.mate.Marco.general titlebar-font 'Inter Semi-Bold 13'; g org.mate.caja.desktop font 'Inter Medium 15'
 g org.mate.font-rendering antialiasing grayscale # no coloured edges on letters
 g org.mate.interface enable-animations true # windows shrink into the dock; the menus stay instant:
 g org.mate.interface gtk-enable-animations false
