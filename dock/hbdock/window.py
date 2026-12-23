@@ -7,7 +7,7 @@ from gi.repository import Gdk, GLib, Gtk
 
 from .apps import STAYS
 from . import glass, layout, menus, strut
-from .paint import BOUNCE, HOPS, SLIDE, TURN, Paint, name_room
+from .paint import SLIDE, TURN, Paint, name_room
 
 SLIP = 30                                    # px the pointer may move in a click; more is a drag
 HIDE = .3                                     # seconds: the dock goes off the screen, or comes back
@@ -19,7 +19,7 @@ class DockWindow(Paint, Gtk.Window):
                          app_paintable=True, title="Hingeboard dock", resizable=False, accept_focus=False)
         self.dock, self.tiles, self.places, self.bar = dock, [], [], (0, 0)
         self.pointer, self.amount, self.ticking, self.pressed, self.dragged = None, 0.0, False, None, False
-        self.starting, self.gone, self.pulled, self.taking, self.hint = {}, 0.0, False, None, None
+        self.gone, self.pulled, self.taking, self.hint = 0.0, False, None, None
         # hint: what a dragged file would do here; gone: 0 shown .. 1 hidden;
         # pulled: an icon off the dock; taking: the part that takes the mouse
         self.shown = None                     # the menu that is open
@@ -76,9 +76,6 @@ class DockWindow(Paint, Gtk.Window):
         self.tiles, self.first, self.over = tiles, tiles, list(over)
         if over or turned:
             self.fog = None                   # drawn again
-        for tile in tiles:
-            if tile.app and tile.app.windows:
-                self._land(tile.key)
         self._place()
         if turned:
             self.turned = time.monotonic()
@@ -88,12 +85,6 @@ class DockWindow(Paint, Gtk.Window):
             self.slide(before, bar)
         self._targets()
         self.queue_draw()
-
-    def _land(self, key):
-        """The window is there: the hop it is in is the last one."""
-        gone = time.monotonic() - self.starting.get(key, -1e9)
-        if gone < (HOPS - 1) * BOUNCE:
-            self.starting[key] -= (HOPS - 1 - gone // BOUNCE) * BOUNCE
 
     def _targets(self):
         """Tells the window manager which icon each window shrinks to when it is minimized (its own animation)."""
@@ -141,10 +132,9 @@ class DockWindow(Paint, Gtk.Window):
         away = float(self.dock.settings["hide"] and self.pointer is None and not self.dock.card_open())
         move = step * .11 / HIDE
         self.gone = max(away, self.gone - move) if self.gone > away else min(away, self.gone + move)
-        self.starting = {k: t for k, t in self.starting.items() if now - t < HOPS * BOUNCE}
         self._place()
         self.queue_draw()
-        self.ticking = self.amount != goal or self.gone != away or bool(self.starting) \
+        self.ticking = self.amount != goal or self.gone != away \
             or now - self.slid < SLIDE or now - self.turned < TURN
         if not self.ticking:
             self._place()                     # the part that takes clicks may have changed
@@ -208,7 +198,6 @@ class DockWindow(Paint, Gtk.Window):
         if not tile:
             return True
         if event.button == 1 and pressed and pressed[0] == tile.key:
-            self._bounce(tile.key)
             if tile.app and tile.app.windows:
                 self.dock.apps.show(tile.app, event.time)
             elif tile.app:
@@ -224,13 +213,6 @@ class DockWindow(Paint, Gtk.Window):
             app.launch()
         except GLib.Error as err:
             menus.tell(f"{app.name} could not be started.", err.message)
-        else:
-            self._bounce(app.key, HOPS)
-
-    def _bounce(self, key, hops=1):
-        """Every icon hops when it is clicked, a program that starts goes on until its window is there."""
-        self.starting[key] = time.monotonic() - (HOPS - hops) * BOUNCE
-        self.animate()
 
     def _scroll(self, _w, event):
         tile = self._tile(event)

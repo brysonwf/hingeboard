@@ -68,7 +68,6 @@ class Trust(unittest.TestCase):
         with mock.patch.object(window.menus, "tell") as tell:
             window.DockWindow._launch(w, app)
         tell.assert_called_once()
-        w._bounce.assert_not_called()
 
 
 if __name__ == "__main__":

@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """What the dock's window draws: the bar, the icons, the name over the one under the pointer."""
-import math
 import time
 
 import cairo
@@ -11,8 +10,6 @@ from .glass import blurred, rounded
 from .order import BOTH
 from .layout import ease
 
-HOPS = 8                                      # at most, while a program starts
-BOUNCE = .55                                  # seconds per hop of a starting program
 TURN = .2                                     # seconds: the settings icons come over the programs, or go
 SLIDE = .28                                   # seconds: icons move over when one comes, goes or is moved
 
@@ -105,17 +102,13 @@ class Paint:
                 small = max(.01, 1 - late)
                 self._icon(cr, tile, x + w * late / 2, w * small, scale * small, base - layout.SIZE * scale * late / 2)
             else:
-                self._icon(cr, tile, x, w, scale, base - self._hop(tile.key))
+                self._icon(cr, tile, x, w, scale, base)
         if self.over and deep < 1:
             cr.pop_group_to_source()
             cr.paint_with_alpha(deep)
         if held and any(t.key == held for t in self.tiles):
             self._icon(cr, *last)
         self._name(cr, base)
-
-    def _hop(self, key):
-        t = (time.monotonic() - self.starting.get(key, 0)) / BOUNCE
-        return abs(math.sin(t * math.pi)) * layout.SIZE * .4 if key in self.starting else 0
 
     def _icon(self, cr, tile, x, w, scale, base):
         size = layout.SIZE * scale
