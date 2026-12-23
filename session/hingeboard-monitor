@@ -3,11 +3,20 @@
 # A monitor is there: Hingeboard on the panels. It is gone: a phone again. Run by udev at a display change and at boot
 # (hingeboard-monitor.service); acts on the change only, so closing Hingeboard with the monitor plugged stays closed.
 S=/run/hingeboard-monitor
+KEEP=20 # seconds a monitor may be away before the desktop (and its open windows) is closed
+there() {
+	for s in /sys/class/drm/card*-DP-*/status /sys/class/drm/card*-HDMI-*/status; do
+		[ "$(cat "$s" 2> /dev/null)" = connected ] && return 0; done
+	return 1
+}
 # Again until nothing changed: udev cannot start this while it runs, so a monitor back within seconds was missed.
 while sleep 3; do # link training, the compositor's new screen
-	now=no; for s in /sys/class/drm/card*-DP-*/status /sys/class/drm/card*-HDMI-*/status; do
-		[ "$(cat "$s" 2> /dev/null)" = connected ] && now=yes; done
+	now=no; there && now=yes
 	was=$(cat $S 2> /dev/null || echo no); [ "$now" = "$was" ] && exit 0
+	if [ $now = no ]; then
+		i=3; while [ $i -lt $KEEP ] && ! there; do sleep 1; i=$((i + 1)); done
+		there && { echo "monitor: back after $i s"; continue; }
+	fi
 	echo $now > $S; echo "monitor: $now"
 	if [ $now = yes ]; then systemctl start hingeboard-desk; else systemctl stop hingeboard-desk; fi
 done
