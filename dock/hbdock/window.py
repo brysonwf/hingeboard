@@ -13,7 +13,7 @@ from .layout import EDGE, PAD
 from .menus import app_menu, dock_menu
 
 WIDTH, NAME = 2400, 46                        # NAME: room above the biggest icon for its name
-LAUNCHERS = ("drive", "trash", "porchlight")   # tiles that start a program
+HOPS = 8                                     # at most, while a program starts
 SLIP = 30                                    # px the pointer may move in a click; more is a drag
 BOUNCE = .55                                  # seconds per hop of a starting program
 
@@ -81,10 +81,16 @@ class DockWindow(Gtk.Window):
         self.tiles = tiles
         for tile in tiles:
             if tile.app and tile.app.windows:
-                self.starting.pop(tile.key, None)
+                self._land(tile.key)
         self._place()
         self._targets()
         self.queue_draw()
+
+    def _land(self, key):
+        """The window is there: the hop it is in is the last one."""
+        gone = time.monotonic() - self.starting.get(key, -1e9)
+        if gone < (HOPS - 1) * BOUNCE:
+            self.starting[key] -= (HOPS - 1 - gone // BOUNCE) * BOUNCE
 
     def _targets(self):
         """Tells the window manager which icon each window shrinks to when it is minimized (its own animation)."""
@@ -202,7 +208,7 @@ class DockWindow(Gtk.Window):
         self.amount = min(goal, self.amount + step) if goal else max(0.0, self.amount - step)
         away = float(self.dock.settings["hide"] and self.pointer is None)
         self.gone = max(away, self.gone - step) if self.gone > away else min(away, self.gone + step / 2)
-        self.starting = {k: t for k, t in self.starting.items() if now - t < 8 * BOUNCE}
+        self.starting = {k: t for k, t in self.starting.items() if now - t < HOPS * BOUNCE}
         if self.pointer is None and self.amount:
             self.places, a, b = layout.place([t.width for t in self.tiles], WIDTH / 2, self.leaving, self.amount)
             self.bar = (a - PAD - 4, b + PAD + 4)
@@ -260,24 +266,24 @@ class DockWindow(Gtk.Window):
         if not tile:
             return True
         if event.button == 1 and pressed and pressed[0] == tile.key:
+            self._bounce(tile.key)
             if tile.app and tile.app.windows:
                 self.dock.apps.show(tile.app, event.time)
             elif tile.app:
                 self._launch(tile.app)
             elif tile.click:
-                if tile.key in LAUNCHERS:
-                    self._bounce(tile.key)
                 tile.click(event)
         elif event.button == 2 and tile.app and tile.app.info:
             self._launch(tile.app)
         return True
 
     def _launch(self, app):
-        self._bounce(app.key)
+        self._bounce(app.key, HOPS)
         app.launch()
 
-    def _bounce(self, key):
-        self.starting[key] = time.monotonic() - (0 if key not in LAUNCHERS else 6 * BOUNCE)     # those: two hops
+    def _bounce(self, key, hops=1):
+        """Every icon hops when it is clicked, a program that starts goes on until its window is there."""
+        self.starting[key] = time.monotonic() - (HOPS - hops) * BOUNCE
         self.animate()
 
     def _scroll(self, _w, event):

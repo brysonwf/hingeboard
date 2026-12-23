@@ -8,9 +8,10 @@ from gi.repository import Gio, GLib, Gtk, Wnck
 
 from . import icons, layout
 
+VOICE = "google-voice-tray"
 DOORMAN, SEEN = "doorman-window", os.path.join(GLib.get_user_config_dir(), "hingeboard", "doorman-seen")
 MESSAGES = os.path.expanduser("~/Voicemail")
-CLASSES = (DOORMAN, "app.doorman.window", "google-voice-tray", "org.altbryson.porchlight", "porchlight", "opensnitch-ui")
+CLASSES = (DOORMAN, "app.doorman.window", VOICE, "org.altbryson.porchlight", "porchlight", "opensnitch-ui")
 
 
 def ours(window):
@@ -81,10 +82,11 @@ class Tiles:
                 and words in (w.get_class_group_name() or "").lower()]
 
     def attach(self, window):
-        """Doorman opens on its tile, like a tray program's window."""
-        if (window.get_class_group_name() or "").lower() != DOORMAN:
+        """Doorman and Google Voice open on their tile."""
+        key = {DOORMAN: "doorman", VOICE: "voice"}.get((window.get_class_group_name() or "").lower())
+        if not key:
             return
-        x, bottom = self.dock.above("doorman")
+        x, bottom = self.dock.above(key)
         _x, _y, width, height = window.get_geometry()
         left = max(0, min(x - width // 2, self.dock.screen_width - width))
         window.set_skip_tasklist(True)
@@ -103,6 +105,16 @@ class Tiles:
         else:
             self.attach(window)
             window.activate(event.time)
+
+    def voice(self, items):
+        """Its window: Messages. In front already: away, as Doorman."""
+        window = self.find(VOICE)
+        if window and window.is_active():
+            window.close(int(time.time()))
+        elif window:
+            window.activate(Gtk.get_current_event_time())
+        else:
+            next((i for i in items if "messages" in i.title.lower()), items[0]).activate()
 
     def voice_menu(self, items):
         def build(_event):
@@ -136,7 +148,7 @@ class Tiles:
         if voice and d.shows("Google Voice"):
             new = any(i.colourful() for i in voice)
             out.append(Tile("voice", "Google Voice" + (": something new" if new else ""), g["voice-new" if new else "voice"],
-                            click=lambda _e: voice[0].activate(), menu=self.voice_menu(voice)))
+                            click=lambda _e: self.voice(voice), menu=self.voice_menu(voice)))
         if d.shows("Doorman") and GLib.find_program_in_path(DOORMAN):
             out.append(Tile("doorman", "Doorman", g["doorman"], click=self.doorman,
                             badge=new_messages() if d.shows("Doorman's number") else 0))
