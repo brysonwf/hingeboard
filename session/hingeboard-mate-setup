@@ -28,12 +28,12 @@ g org.mate.Marco.general compositing-manager true # the dock is see-through
 g org.mate.Marco.general num-workspaces 1
 g org.mate.Marco.keybinding-commands command-1 'gapplication action org.hingeboard.Dock menu'
 # what Hingeboard's trackpad sends for three fingers up and down: all windows, this program's windows (left and right are
-# the stock keys of the desktops)
-g org.mate.Marco.keybinding-commands command-2 'gapplication action org.hingeboard.Dock windows'
-g org.mate.Marco.keybinding-commands command-3 'gapplication action org.hingeboard.Dock app-windows'
+# the stock keys of the desktops); commands 2 to 8 are MATE's own
+g org.mate.Marco.keybinding-commands command-11 'gapplication action org.hingeboard.Dock windows'
+g org.mate.Marco.keybinding-commands command-12 'gapplication action org.hingeboard.Dock app-windows'
 for way in up down; do g org.mate.Marco.global-keybindings switch-to-workspace-$way disabled; done # they had these keys
-g org.mate.Marco.global-keybindings run-command-2 '<Primary><Alt>Up'
-g org.mate.Marco.global-keybindings run-command-3 '<Primary><Alt>Down'
+g org.mate.Marco.global-keybindings run-command-11 '<Primary><Alt>Up'
+g org.mate.Marco.global-keybindings run-command-12 '<Primary><Alt>Down'
 g org.mate.Marco.global-keybindings run-command-1 'Super_L'
 g org.mate.Marco.global-keybindings show-desktop '<Mod4>d'
 g org.mate.Marco.window-keybindings maximize '<Mod4>Up'
