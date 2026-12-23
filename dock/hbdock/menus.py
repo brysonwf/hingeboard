@@ -25,7 +25,8 @@ def app_menu(apps, app, launch):
                 add(app.info.get_action_name(action), lambda a=action: app.info.launch_action(
                     a, Gdk.Display.get_default().get_app_launch_context()))
         menu.append(Gtk.SeparatorMenuItem())
-        add("Remove from Dock" if app.pinned else "Keep in Dock", lambda: apps.pin(app.key, not app.pinned))
+        if app.key not in apps.right:
+            add("Remove from Dock" if app.pinned else "Keep in Dock", lambda: apps.pin(app.key, not app.pinned))
     if app.windows:
         add("Quit", lambda: [w.close(Gtk.get_current_event_time()) for w in app.windows])
     return menu

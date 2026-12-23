@@ -13,6 +13,9 @@ PINNED = ["caja-browser.desktop", "firefox-esr.desktop", "firefox.desktop", "mat
           "mate-system-monitor.desktop"]
 OURS = {"caja-browser.desktop": "files", "mate-terminal.desktop": "terminal", "mate-system-monitor.desktop": "monitor"}
 
+# stock programs with a place of their own on the right: their windows belong to that icon, not to a second one
+RIGHT = {"matecc.desktop": "Settings", "org.gnome.Calendar.desktop": "Calendar", "org.gnome.clocks.desktop": "Clock"}
+
 
 def by_id(app_id):
     try:
@@ -38,7 +41,7 @@ class Apps:
     def __init__(self, changed, hidden):
         """hidden(window): it belongs to a tray tile, not to a program in the dock."""
         self.changed, self.hidden = changed, hidden
-        self.apps, self.order, self.classes = {}, [], {}
+        self.apps, self.order, self.classes, self.right = {}, [], {}, {}
         self.settings = {"size": 84, "zoom": 1.7, "color": "Glass", "hidden": ["Doorman's number"], "hide": False}
         try:
             with open(CONFIG) as f:
@@ -96,6 +99,11 @@ class Apps:
             if key not in apps:
                 apps[key] = App(key, by_id(key) if key.endswith(".desktop") else None)
             apps[key].windows.append(window)
+        self.right = {}
+        for key, name in RIGHT.items():
+            if name not in self.settings["hidden"] and (key in apps or by_id(key)):
+                self.right[key] = apps.pop(key, None) or App(key, by_id(key))
+                self.right[key].pinned = False
         old = {k: i for i, k in enumerate(self.order)}
         extra = sorted((k for k in apps if not apps[k].pinned), key=lambda k: old.get(k, len(old)))
         self.order = [k for k in self.pins if k in apps] + extra
@@ -117,7 +125,7 @@ class Apps:
 
     def move(self, key, to):
         """Drag along the dock: this program takes the place of `to` (one that only runs is kept in the dock then)."""
-        if key == to:
+        if key == to or key in self.right or to in self.right:
             return
         order = [k for k in self.order if k in self.pins or k == key]
         there = order.index(to) if to in order else len(order) - 1

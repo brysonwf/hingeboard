@@ -47,6 +47,7 @@ class Dock:
         self.settings.update(values)
         layout.SIZE, layout.ZOOM = self.settings["size"], self.settings["zoom"]
         self.apps.save()
+        self.apps.refresh()
         self.window.put()
         self.window.animate()
         self.changed()

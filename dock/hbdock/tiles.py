@@ -161,19 +161,23 @@ class Tiles:
             out.append(Tile("battery", f"Battery {s.percent}%" + (", charging" if s.charging else ""),
                             icons.battery(s.percent, s.charging),
                             click=d.open_quick("battery"), live="battery"))
-        if d.shows("Settings") and GLib.find_program_in_path("mate-control-center"):
-            out.append(Tile("settings", "Control Center", g["settings"], click=start_program("mate-control-center")))
+        right = d.apps.right                                # stock programs: a click opens them or brings them forward
+        app = right.get("matecc.desktop")
+        if app:
+            out.append(Tile(app.key, app.name, g["settings"], app=app))
         if d.shows("Notifications"):
             new, quiet = d.notices.unseen, d.quick.quiet and d.quick.quiet.get_boolean("do-not-disturb")
             name = f"Notifications: {new} new" if new else "Do Not Disturb is on" if quiet \
                 else "Notifications"
             out.append(Tile("notices", name, icons.bell(new, quiet),
                             click=d.open_notices, badge=new))
-        if d.shows("Calendar"):
-            out.append(Tile("calendar", time.strftime("%A, %B %-d", now),
-                            icons.calendar(time.strftime("%b", now), now.tm_mday), click=start_program("gnome-calendar")))
-        if d.shows("Clock"):
-            out.append(Tile("clock", time.strftime("%-I:%M %p", now),
+        app = right.get("org.gnome.Calendar.desktop")
+        if app:
+            out.append(Tile(app.key, time.strftime("%A, %B %-d", now),
+                            icons.calendar(time.strftime("%b", now), now.tm_mday), app=app))
+        app = right.get("org.gnome.clocks.desktop")
+        if app:
+            out.append(Tile(app.key, time.strftime("%-I:%M %p", now),
                             icons.clock(time.strftime("%-I:%M", now), time.strftime("%p", now)),
-                            click=start_program("gnome-clocks"), live="clock"))
+                            app=app, live="clock"))
         return out
