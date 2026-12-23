@@ -32,7 +32,9 @@ g org.mate.caja.desktop computer-icon-visible false; g org.mate.caja.desktop net
 g org.mate.caja.desktop home-icon-visible false
 g org.mate.caja.desktop trash-icon-visible true; g org.mate.caja.desktop volumes-visible true
 g org.mate.caja.icon-view default-zoom-level largest
-g org.mate.session idle-delay 5; g org.mate.screensaver lock-enabled false # the stock screensaver, no password
+g org.mate.session idle-delay 15; g org.mate.screensaver lock-enabled false # the stock screensaver, no password
+# it does not start by itself for now: with it running on a dark monitor the memory filled up in half an hour (12-22)
+g org.mate.screensaver idle-activation-enabled false
 g org.mate.screensaver mode single; g org.mate.screensaver themes "['screensavers-hingeboard-matrix']"
 # the desktop: a hard drive, the trash, every drive that is plugged in, and the SIM card (Doorman's), in one column
 desk=$(xdg-user-dir DESKTOP 2> /dev/null) || desk=$HOME/Desktop

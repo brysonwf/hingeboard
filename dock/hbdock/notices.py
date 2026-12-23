@@ -99,17 +99,3 @@ class NoticeList(Card):
         self.notices.unseen = 0
         super().toggle(x, bottom, stamp)
         self.notices.changed()
-
-
-class Calendar(Card):
-    def __init__(self):
-        super().__init__()
-        self.calendar = Gtk.Calendar()
-        self.calendar.set_size_request(340, -1)
-        self.card.add(self.calendar)
-
-    def toggle(self, x, bottom, stamp=0):
-        now = time.localtime()                              # always opens on today
-        self.calendar.select_month(now.tm_mon - 1, now.tm_year)
-        self.calendar.select_day(now.tm_mday)
-        super().toggle(x, bottom, stamp)

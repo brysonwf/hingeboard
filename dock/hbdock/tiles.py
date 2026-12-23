@@ -19,12 +19,10 @@ def ours(window):
 
 
 class Tile:
-    def __init__(self, key, name, glyph=None, icon=None, click=None, menu=None, text=None, app=None, badge=0, live=None):
+    def __init__(self, key, name, glyph=None, icon=None, click=None, menu=None, app=None, badge=0, live=None):
         self.key, self.name, self.glyph, self.icon, self.click, self.menu = key, name, glyph, icon, click, menu
-        self.text, self.app, self.badge, self.live = text, app, badge, live
-        self.wordy = glyph is None and icon is None               # only text: the clock
-        # text: (big line, small line, width)
-        self.width = (0 if self.wordy else layout.SIZE + 8 * bool(text)) + (text[2] * layout.SIZE / 56 if text else 0)
+        self.app, self.badge, self.live = app, badge, live
+        self.width = layout.SIZE
 
     def surface(self, size):
         return icons.tile(self.glyph, size, self.live) if self.glyph else icons.themed(self.icon, size)
@@ -153,7 +151,9 @@ class Tiles:
         out += self.bluetooth()
         if d.shows("Network"):
             out.append(Tile("network", s.ssid or "Wi-Fi is off", icons.wifi(s.signal),
-                            click=d.open_quick("network"), live="wifi"))
+                            click=d.open_wifi, live="wifi"))
+        if s.cell and d.shows("Mobile network"):
+            out.append(Tile("mobile", s.cell, icons.mobile(s.bars, s.kind), click=d.open_mobile, live="mobile"))
         if d.shows("Sound"):
             out.append(Tile("sound", f"Sound {s.volume}%" + (", muted" if s.muted else ""), icons.sound(s.volume, s.muted),
                             click=d.open_quick("sound"), live="sound"))
@@ -162,14 +162,18 @@ class Tiles:
                             icons.battery(s.percent, s.charging),
                             click=d.open_quick("battery"), live="battery"))
         if d.shows("Settings") and GLib.find_program_in_path("mate-control-center"):
-            out.append(Tile("settings", "Settings", g["settings"], click=start_program("mate-control-center")))
+            out.append(Tile("settings", "Control Center", g["settings"], click=start_program("mate-control-center")))
         if d.shows("Notifications"):
             new, quiet = d.notices.unseen, d.quick.quiet and d.quick.quiet.get_boolean("do-not-disturb")
             name = f"Notifications: {new} new" if new else "Do Not Disturb is on" if quiet \
                 else "Notifications"
             out.append(Tile("notices", name, icons.bell(new, quiet),
                             click=d.open_notices, badge=new))
-        clock = time.strftime("%I:%M %p", now).lstrip("0")
-        out.append(Tile("clock", time.strftime("%A, %B %-d", now), text=(clock, time.strftime("%a %b %-d", now), 104),
-                        click=d.open_calendar))
+        if d.shows("Calendar"):
+            out.append(Tile("calendar", time.strftime("%A, %B %-d", now),
+                            icons.calendar(time.strftime("%b", now), now.tm_mday), click=start_program("gnome-calendar")))
+        if d.shows("Clock"):
+            out.append(Tile("clock", time.strftime("%-I:%M %p", now),
+                            icons.clock(time.strftime("%-I:%M", now), time.strftime("%p", now)),
+                            click=start_program("gnome-clocks"), live="clock"))
         return out

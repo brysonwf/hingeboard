@@ -44,7 +44,7 @@ Depends: libgtk-4-1, libgtk4-layer-shell0, python3, python3-evdev, python3-gi, p
  gir1.2-gtk-3.0, gir1.2-gtk-4.0, gir1.2-adw-1, gir1.2-wnck-3.0, gir1.2-dbusmenu-gtk3-0.4, xwayland, xauth,
  mate-session-manager, marco, caja, mate-settings-daemon, mate-control-center, mate-polkit, mate-terminal,
  mate-notification-daemon, mate-screensaver, xscreensaver-data, xscreensaver-gl, mint-y-icons, arc-theme, fonts-inter
-Recommends: libglib2.0-bin, umtp-responder, modemmanager, firefox-esr
+Recommends: libglib2.0-bin, umtp-responder, modemmanager, firefox-esr, gnome-calendar, gnome-clocks
 Homepage: https://github.com/brysonwf/hingeboard
 Description: desktop on the monitor for two-screen Linux phones
  Plug a monitor into the phone and a full MATE desktop with a dock opens on it; the

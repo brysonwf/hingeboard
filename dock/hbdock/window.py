@@ -131,15 +131,7 @@ class DockWindow(Gtk.Window):
         k = size / 56                         # words and badges grow with the icons
         # sharp at rest; one big picture, scaled, while it grows
         full = layout.SIZE if scale == 1 else int(layout.SIZE * layout.ZOOM)
-        if not tile.wordy:
-            self._picture(cr, tile, x, base - size, size, full, scale)
-        if tile.text:
-            big, small, _width = tile.text
-            cr.set_source_rgb(1, 1, 1)
-            left = x if tile.wordy else x + size + 8 * k
-            self._text(cr, big, left, base - size * (.62 if small else .5), 23 * k, True)
-            if small:
-                self._text(cr, small, left, base - size * .22, 14 * k, False)
+        self._picture(cr, tile, x, base - size, size, full, scale)
         if tile.app and tile.app.windows:
             cr.set_source_rgba(1, 1, 1, .95)
             cr.new_path()

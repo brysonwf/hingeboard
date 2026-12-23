@@ -116,6 +116,32 @@ def wifi(percent):
     return BARE, dot + waves(arcs, (percent or 0) / 100, 8)
 
 
+def mobile(percent, kind):
+    """Four bars, as on every phone, with LTE or 5G over the short ones."""
+    bars = "".join(f'<rect x="{18 + 17 * i}" y="{66 - 13 * i}" width="12" height="{14 + 13 * i}" rx="3" '
+                   f'fill="#fff" opacity="{1 if percent > 25 * i else .3}"/>' for i in range(4))
+    return BARE, bars + (
+        f'<text x="16" y="40" font-family="Inter" font-size="21" font-weight="700" fill="#fff">{kind}</text>')
+
+
+WORD = 'font-family="Inter" text-anchor="middle"'
+
+
+def calendar(month, day):
+    """A calendar leaf with today on it."""
+    return ("#ffffff", "#e6e6ee"), (
+        '<path d="M4 34V26A22 22 0 0 1 26 4h48a22 22 0 0 1 22 22v8z" fill="#ef4444"/>'
+        f'<text x="50" y="27" {WORD} font-size="21" font-weight="700" fill="#fff">{month}</text>'
+        f'<text x="50" y="82" {WORD} font-size="50" font-weight="600" fill="#26243a">{day}</text>')
+
+
+def clock(now, half):
+    """The time, as large as a tile allows."""
+    size = 29 if len(now) > 4 else 35
+    return DARK, (f'<text x="50" y="57" {WORD} font-size="{size}" font-weight="700" fill="#fff">{now}</text>'
+                  f'<text x="50" y="81" {WORD} font-size="17" font-weight="600" fill="#b9b6d8">{half}</text>')
+
+
 def sound(percent, muted):
     speaker = ('<path d="M20 43q0-4 4-4h9L45 28q5-4 5 2v40q0 6-5 2L33 61h-9q-4 0-4-4z" fill="#fff" '
                f'opacity="{.45 if muted else 1}"/>')

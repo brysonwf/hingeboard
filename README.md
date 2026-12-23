@@ -11,7 +11,7 @@ Made for the Surface Duo 2 with [OpenDuo](https://github.com/Andy1210/OpenDuo) (
 **On a monitor**
 - A stock MATE desktop, full screen, with its normal windows and settings.
 - A glass dock: programs you pin and programs that run, a Start menu that also finds files, a tray, a bell with past
-  notifications, a calendar on the clock, and one panel for Bluetooth, Do Not Disturb, sound, brightness and music.
+  notifications, the stock calendar and clocks, and Bluetooth, Wi-Fi, mobile, sound and battery each with its own icon and menu.
 - Bluetooth devices, and a sign while the microphone or camera is in use, on the right side of the dock.
 - Drives, the SIM card and the trash as icons on the desktop.
 - Unplug the monitor and the phone is a phone again.

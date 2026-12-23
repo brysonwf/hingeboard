@@ -49,6 +49,7 @@ class Status:
         self.changed = changed
         self.percent, self.charging, self.volume, self.muted = None, False, 0, False
         self.signal, self.ssid, self.cell = None, "", ""           # signal: percent, in steps of 5
+        self.bars, self.kind = 0, ""                               # the mobile network: percent, and LTE or 5G
         self.cpu, self.ticks = (0,) * 16, None
         self.mic = self.camera = False
         for seconds, look in ((2, self.in_use), (20, self.battery), (3, self.sound), (15, self.wifi), (30, self.phone),
@@ -121,6 +122,7 @@ class Status:
             name = field("modem.3gpp.operator-name")
             kind = field("modem.generic.access-technologies.value[1]").upper()
             level = field("modem.generic.signal-quality.value")
-            self._set(cell=f"{name} {kind}, {level}%" if name else "")
+            kind = {"5GNR": "5G", "UMTS": "3G", "HSPA": "3G", "HSPA+": "3G", "GSM": "2G", "EDGE": "2G"}.get(kind, kind)
+            self._set(cell=f"{name} {kind}, {level}%" if name else "", bars=int(level or 0), kind=kind)
         run(["mmcli", "-m", "any", "-K"], got)
         return True

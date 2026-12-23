@@ -65,6 +65,8 @@ class Parts(unittest.TestCase):
 
     def test_every_picture_draws(self):
         pictures = [icons.in_use(m, c) for m, c in ((1, 0), (0, 1), (1, 1))]
+        pictures += [icons.mobile(59, "LTE"), icons.mobile(0, "5G")]
+        pictures += [icons.calendar("Dec", 22), icons.clock("12:59", "PM")]
         pictures += [icons.bluetooth(True), icons.bell(0), icons.bell(2), icons.bell(0, True)]
         pictures += [icons.device(k, on, 50) for k in (*icons.KINDS, "unknown") for on in (True, False)]
         for picture in pictures:

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""The panel of quick switches over the network, sound and battery icons: one for all three, as on Windows 11."""
+"""The cards over the sound icon (volume, quiet, music) and the battery icon (screens): each shows only its own."""
 import glob
 import os
 
@@ -14,9 +14,9 @@ QUIET = "org.mate.NotificationDaemon"
 
 
 def settings_page(page):
-    """The program that has the settings for wifi or bluetooth here, or None."""
-    for command in (("duo-settings " + page), {"wifi": "nm-connection-editor", "bluetooth": "blueman-manager"}[page]):
-        if GLib.find_program_in_path(command.split()[0]):
+    """The program that has this page of settings here, or None."""
+    for command in (("duo-settings " + page), {"wifi": "nm-connection-editor", "bluetooth": "blueman-manager"}.get(page)):
+        if command and GLib.find_program_in_path(command.split()[0]):
             return command
     return None
 
@@ -27,8 +27,7 @@ class Quick(Card):
         self.dock, self.status, self.media, self.busy = dock, dock.status, Media(), True
         source = Gio.SettingsSchemaSource.get_default()
         self.quiet = Gio.Settings.new(QUIET) if source and source.lookup(QUIET, True) else None
-        top = Gtk.Box(spacing=8, homogeneous=True)
-        self.blue = self._switch(top, "Bluetooth", lambda on: dock.blue.power(on))
+        self.top = top = Gtk.Box(spacing=8, homogeneous=True)
         self.still = self._switch(top, "Do Not Disturb", self._be_quiet)
         self.card.add(top)
         self.sound, self.mute = self._slider("Sound", self.status.set_volume, self.status.toggle_mute)
@@ -50,13 +49,8 @@ class Quick(Card):
         foot = Gtk.Box(spacing=8)
         self.words = Gtk.Label(xalign=0, ellipsize=3)
         foot.pack_start(self.words, True, True, 6)
-        for text, page in (("Wi-Fi...", "wifi"), ("Bluetooth...", "bluetooth")):
-            command = settings_page(page)
-            if command:
-                button = Gtk.Button(label=text)
-                button.connect("clicked", lambda _b, c=command: (self.put_away(), GLib.spawn_command_line_async(c)))
-                foot.pack_start(button, False, False, 0)
         self.card.add(foot)
+        self.foot = foot
 
     def _switch(self, row, text, act):
         button = Gtk.ToggleButton(label=text)
@@ -111,16 +105,12 @@ class Quick(Card):
 
     def update(self):
         s, self.busy = self.status, True
-        self.blue.set_active(self.dock.blue.on)
-        self.blue.set_sensitive(bool(self.dock.blue.adapter))
         self.still.set_sensitive(self.quiet is not None)
         self.still.set_active(bool(self.quiet and self.quiet.get_boolean("do-not-disturb")))
         self.sound.set_value(0 if s.muted else s.volume)
         self.mute.set_label("Sound off" if s.muted else "Sound")
-        words = [s.ssid or "Wi-Fi is off", s.cell]
         if s.percent is not None:
-            words.append(f"battery {s.percent}%" + (", charging" if s.charging else ""))
-        self.words.set_text("   ".join(w for w in words if w))
+            self.words.set_text(f"Battery {s.percent}%" + (", charging" if s.charging else ""))
         self.busy = False
 
     def _light(self, percent):
@@ -131,10 +121,17 @@ class Quick(Card):
             for part in (self.lit, *self.lit.get_children()):
                 part.show()
 
-    def toggle(self, x, bottom, stamp=0):
+    def toggle(self, key, x, bottom, stamp=0):
         self.update()
-        self._light(brightness())
-        self._listen()
+        for part in (self.top, self.sound.get_parent(), self.foot, self.lit, self.play):
+            part.set_no_show_all(True)
+            part.hide()
+        for part in (self.top, self.sound.get_parent()) if key == "sound" else (self.foot,):
+            part.set_no_show_all(False)
+        if key == "sound":
+            self._listen()
+        else:
+            self._light(brightness())
         super().toggle(x, bottom, stamp)
 
 

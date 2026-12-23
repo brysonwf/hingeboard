@@ -20,7 +20,7 @@ class Dock:
         panels.style()
         self.status, self.tray = Status(self.changed), Tray(self.changed)
         self.blue, self.notices = Bluetooth(self.changed), notices.Notices(self.changed)
-        self.notice_list, self.calendar = notices.NoticeList(self.notices), notices.Calendar()
+        self.notice_list = notices.NoticeList(self.notices)
         self.apps = Apps(self.changed, ours)
         self.settings = self.apps.settings
         layout.SIZE, layout.ZOOM = self.settings["size"], self.settings["zoom"]
@@ -70,17 +70,25 @@ class Dock:
         self.start.toggle(*self.above("start"), event.time if event else 0)
 
     def open_quick(self, key):
-        return lambda event: self.quick.toggle(*self.above(key), event.time)
+        return lambda event: self.quick.toggle(key, *self.above(key), event.time)
 
     def open_notices(self, event):
         self.notice_list.toggle(*self.above("notices"), event.time)
 
-    def open_calendar(self, event):
-        self.calendar.toggle(*self.above("clock"), event.time)
-
     def open_bluetooth(self, event):
-        self.blue_menu = menus.bluetooth_menu(self.blue)     # kept: a menu nobody holds goes away
-        self.blue_menu.popup_at_pointer(event)
+        self._pop(menus.bluetooth_menu(self.blue), event)
+
+    def open_wifi(self, event):
+        s = self.status
+        state = f"{s.ssid}, {s.signal}%" if s.ssid else "Not connected"
+        self._pop(menus.radio_menu(state, "Wi-Fi Settings...", "wifi"), event)
+
+    def open_mobile(self, event):
+        self._pop(menus.radio_menu(self.status.cell, "SIM Settings...", "sim"), event)
+
+    def _pop(self, menu, event):
+        self.menu = menu                      # kept: a menu nobody holds goes away
+        menu.popup_at_pointer(event)
 
 
 def main(argv):

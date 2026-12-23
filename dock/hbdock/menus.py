@@ -50,6 +50,20 @@ def bluetooth_menu(blue):
     return menu
 
 
+def radio_menu(state, text, page):
+    """Wi-Fi's or the mobile network's own menu: how it is, and the settings this system has for it."""
+    menu = Gtk.Menu()
+    menu.append(Gtk.MenuItem(label=state, sensitive=False))
+    command = settings_page(page)
+    if command:
+        menu.append(Gtk.SeparatorMenuItem())
+        entry = Gtk.MenuItem(label=text)
+        entry.connect("activate", lambda _e: GLib.spawn_command_line_async(command))
+        menu.append(entry)
+    menu.show_all()
+    return menu
+
+
 def dock_menu(menu, dock):
     """The dock's own settings, at the end of every menu (alone when the bar itself is right-clicked)."""
     def sub(text):
@@ -79,7 +93,8 @@ def dock_menu(menu, dock):
     menu.append(hide)
     shown = sub("Show in Dock")
     for name in ("Google Voice", "Doorman", "Doorman's number", "Porchlight", "Bluetooth", "Bluetooth devices", "Network",
-                 "Sound", "Battery", "Notifications", "Settings"):
+                 "Mobile network", "Sound", "Battery", "Notifications", "Settings",
+                 "Calendar", "Clock"):
         entry = Gtk.CheckMenuItem(label=name, active=name not in dock.settings["hidden"])
         entry.connect("toggled", lambda _e, n=name: toggle(n))
         shown.append(entry)

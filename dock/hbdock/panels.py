@@ -25,8 +25,6 @@ window.hb { background: transparent; }
 .hb-card flowboxchild, .hb-card flowbox, .hb-card scrolledwindow, .hb-card viewport { background: transparent; }
 .hb-card button.hb-switch { background: rgba(255,255,255,.12); padding: 12px; }
 .hb-card button.hb-switch:checked { background: #6d5df0; }
-.hb-card calendar { background: transparent; color: #fff; border: none; font-size: 15px; padding: 4px; }
-.hb-card calendar:selected { background: #6d5df0; border-radius: 8px; }
 .hb-card scale trough { background: rgba(255,255,255,.2); border-radius: 4px; min-height: 8px; }
 .hb-card scale highlight { background: #8f7bff; border-radius: 4px; }
 """
