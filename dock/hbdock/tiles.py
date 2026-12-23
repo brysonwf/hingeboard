@@ -6,7 +6,8 @@ import time
 
 from gi.repository import Gio, GLib, Gtk, Wnck
 
-from . import icons, layout, menus
+from . import icons, layout, menus, order
+from .apps import STAYS
 from .quick import settings_page
 
 VOICE = "google-voice-tray"
@@ -139,17 +140,35 @@ class Tiles:
         return build
 
     def all(self):
+        """Launcher | programs | folders | settings, or as the owner dragged them (order.py)."""
         d, g = self.dock, icons.GLYPHS
-        out = [Tile("start", "Start", g["start"], click=d.open_start,
-                    menu=lambda _e: menus.start_menu(d, d.open_start)),
-               Tile("drive", "Hard Drive", None, Gio.ThemedIcon.new("drive-harddisk"), click=start_program("caja /"),
-                    menu=lambda _e: menus.simple(("Open", lambda: start_program("caja /")(None))))]
+        start = Tile("start", "Start", g["start"], click=d.open_start, menu=lambda _e: menus.start_menu(d, d.open_start))
+        apps, files = [], []
         for app in d.apps.items():
             glyph, live = (icons.cpu(d.status.cpu), "cpu") if app.glyph == "monitor" else (g.get(app.glyph), None)
             name = f"Activity: processor {d.status.cpu[-1]}%" if live else app.name
             icon = app.info.get_icon() if app.info else Gio.ThemedIcon.new(app.key)
-            out.append(Tile(app.key, name, glyph, icon, app=app, live=live))
-        out += [line("line-apps"), *self.tray(g), *self.system(g), line("line-places")]
+            (files if app.key == STAYS else apps).append(Tile(app.key, name, glyph, icon, app=app, live=live))
+        groups = [start], apps + self.tray(g), files + self.folders(), self.system(g)
+        self.order = order.merged([[t.key for t in group] for group in groups], d.settings["order"])
+        tiles = {t.key: t for group in groups for t in group}
+        return [tiles.get(k) or line(k) for k in order.shown(self.order, tiles)]
+
+    def move(self, tile, to):
+        """Dragged along the dock, onto the icon or line `to`. A program that only runs is kept in the dock then."""
+        new = order.moved(self.order, tile.key, to)
+        if new != self.order:
+            self.dock.settings["order"] = new
+            if tile.app and tile.app.info and not tile.app.pinned and tile.key not in self.dock.apps.right:
+                self.dock.apps.pin(tile.key, True)
+            else:
+                self.dock.apps.save()
+            self.dock.update()                # at once: the next move of the hand needs the new places
+
+    def folders(self):
+        d, out = self.dock, []
+        out.append(Tile("drive", "Hard Drive", None, Gio.ThemedIcon.new("drive-harddisk"), click=start_program("caja /"),
+                        menu=lambda _e: menus.simple(("Open", lambda: start_program("caja /")(None)))))
         if d.downloads and d.shows("Downloads"):
             out.append(Tile("downloads", "Downloads", None, Gio.ThemedIcon.new("folder-download"), click=d.open_downloads,
                             menu=lambda _e: menus.folder_menu(d.downloads.path, lambda: d.set(

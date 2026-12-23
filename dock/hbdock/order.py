@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Which icon stands where: launcher | programs | folders | settings, and what the owner dragged elsewhere. Only keys, so it
+can be tested. A saved order also holds the lines, and icons that are away just now: they come back to their place."""
+LINES = ("line-1", "line-2", "line-3")
+
+
+def part(order, i):
+    """How many lines are before place i: the group it is in."""
+    return sum(k in LINES for k in order[:i])
+
+
+def merged(groups, saved):
+    """All keys with their lines: the saved order, and what is new at its usual place in its own group."""
+    out = [k for k in saved if k not in LINES or saved.count(k) == 1] if all(n in saved for n in LINES) else []
+    if not out:
+        return [k for i, group in enumerate(groups) for k in (*LINES[i - 1:i], *group)]
+    for g, group in enumerate(groups):
+        for i, key in enumerate(group):
+            if key in out:
+                continue
+            before = [out.index(k) for k in group[:i] if part(out, out.index(k)) == g]     # those still at home
+            out.insert(before[-1] + 1 if before else out.index(LINES[g - 1]) + 1 if g else 0, key)
+    return out
+
+
+def shown(order, here):
+    """What is there now, without a line at an end or two in a row."""
+    out = []
+    for key in order:
+        if key in here or key in LINES and out and out[-1] not in LINES:
+            out.append(key)
+    return out[:-1] if out and out[-1] in LINES else out
+
+
+def moved(order, key, to):
+    """The dragged icon takes the place of `to`, an icon or a line."""
+    if key == to or key not in order or to not in order:
+        return order
+    there = order.index(to)
+    out = [k for k in order if k != key]
+    out.insert(there, key)
+    return out

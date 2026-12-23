@@ -12,6 +12,7 @@ Made for the Surface Duo 2 with [OpenDuo](https://github.com/Andy1210/OpenDuo) (
 - A stock MATE desktop, full screen, with its normal windows and settings.
 - A glass dock (right-click an icon for its own menu, Start for the dock's settings): programs you pin and programs that run, a Start menu that also finds files, a tray, a bell with past
   notifications, the stock calendar and clocks, and Bluetooth, Wi-Fi, mobile, sound and battery each with its own icon and menu.
+- The dock has four groups: Start, programs, folders, settings. Drag any icon elsewhere, across groups too; right-click the bar, "Put Icons Back in Order", undoes it.
 - Bluetooth devices, and a sign while the microphone or camera is in use, on the right side of the dock.
 - Drives, the SIM card and the trash as icons on the desktop.
 - Unplug the monitor and the phone is a phone again.
@@ -53,7 +54,7 @@ unplug the cable and plug it in again.
 |---|---|
 | `/etc/hingeboard.conf` | the user (`HB_USER`) and which panel is which; the defaults are the Duo 2's, see `session/hingeboard-user` |
 | `~/.config/hingeboard/trackpad.conf` | `speed` (0.3 to 3), `phone_speed`, `natural`, `tap_drag`, `three_finger_drag`, `system_accel`, `device` |
-| `~/.config/hingeboard/dock.json` | the pinned programs, size and zoom (the dock writes it) |
+| `~/.config/hingeboard/dock.json` | the pinned programs, the order, size and zoom (the dock writes it) |
 
 `sudo systemctl start hingeboard-trackpad` turns the right panel into a trackpad without a monitor; `stop` gives it back.
 

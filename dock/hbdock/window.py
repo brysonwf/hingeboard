@@ -139,12 +139,13 @@ class DockWindow(Paint, Gtk.Window):
     def _motion(self, _w, event):
         self.pointer = event.x
         over = layout.hit(self.places, event.x)
-        held = self.pressed and next((t for t in self.tiles if t.key == self.pressed[0] and t.app and t.app.info), None)
+        held = self.pressed and next((t for t in self.tiles if t.key == self.pressed[0]), None)
         if held and (self.dragged or max(abs(event.x - self.pressed[1]), abs(event.y - self.pressed[2])) > SLIP):
             self.dragged = True
-            self.pulled = held.app.pinned and held.key != STAYS and event.y < self.height - self.tall - layout.SIZE * 1.3
-            if over is not None and not self.pulled and self.tiles[over].app:
-                self.dock.apps.move(held.key, self.tiles[over].key)
+            self.pulled = bool(held.app and held.app.pinned and held.key != STAYS) \
+                and event.y < self.height - self.tall - layout.SIZE * 1.3
+            if over is not None and not self.pulled:
+                self.dock.tiles.move(held, self.tiles[over].key)
         if self.amount < 1:
             self.animate()
         self._place()

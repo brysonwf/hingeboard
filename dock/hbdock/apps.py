@@ -46,7 +46,8 @@ class Apps:
         """hidden(window): it belongs to a tray tile, not to a program in the dock."""
         self.changed, self.hidden = changed, hidden
         self.apps, self.order, self.classes, self.right = {}, [], {}, {}
-        self.settings = {"size": 84, "zoom": 1.7, "color": "Glass", "hidden": ["Doorman's number"], "hide": False}
+        self.settings = {"size": 84, "zoom": 1.7, "color": "Glass", "hidden": ["Doorman's number"], "hide": False,
+                         "order": []}
         try:
             with open(CONFIG) as f:
                 saved = json.load(f)
@@ -54,6 +55,8 @@ class Apps:
             saved = {}
         self.pins = saved.pop("pinned", None) or [p for p in PINNED if by_id(p)]
         self.settings.update({k: v for k, v in saved.items() if k in self.settings})
+        if not isinstance(self.settings["order"], list):
+            self.settings["order"] = []
         self.settings["hidden"] = [h for h in self.settings["hidden"] if h in OPTIONAL]
         if by_id(STAYS) and STAYS not in self.pins:
             self.pins.insert(0, STAYS)
@@ -134,19 +137,6 @@ class Apps:
         self.pins = [p for p in self.pins if p != key] + ([key] if on else [])
         self.save()
         self.refresh()
-
-    def move(self, key, to):
-        """Drag along the dock: this program takes the place of `to` (one that only runs is kept in the dock then)."""
-        if key == to or key in self.right or to in self.right:
-            return
-        order = [k for k in self.order if k in self.pins or k == key]
-        there = order.index(to) if to in order else len(order) - 1
-        order.remove(key)
-        order.insert(there, key)
-        if order != self.pins:
-            self.pins = order
-            self.save()
-            self.refresh()
 
     def show(self, app, stamp):
         """A click, like a Mac's: every window of the program to the front, the last used one active."""

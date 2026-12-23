@@ -40,7 +40,7 @@ class Dock:
         self.keys = panelkeys.PanelKeys(self.open_start)
         self.ready = True
         self.window.show()
-        self._update()
+        self.update()
         self.window.reserve()
         self.window._place()
         self.window.animate()                 # away at once if it hides itself
@@ -72,9 +72,9 @@ class Dock:
         """Many signals come together: draw once."""
         if self.ready and not self.waiting:
             self.waiting = True
-            GLib.timeout_add(30, self._update)
+            GLib.timeout_add(30, self.update)
 
-    def _update(self):
+    def update(self):
         self.waiting = False
         tiles = self.tiles.all()
         self.window.update(self.tiles.all() if self.window.fit(tiles) else tiles)

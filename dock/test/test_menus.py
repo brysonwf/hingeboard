@@ -40,7 +40,7 @@ def an_app(*windows, pinned=True):
 class Menus(unittest.TestCase):
     def setUp(self):
         self.apps = mock.Mock(right={})
-        self.dock = mock.Mock(settings={"size": 56, "zoom": 1.7, "color": "Glass", "hidden": [], "hide": False})
+        self.dock = mock.Mock(settings={"size": 56, "zoom": 1.7, "color": "Glass", "hidden": [], "hide": False, "order": []})
 
     def test_a_program(self):
         found = labels(menus.app_menu(self.apps, an_app(a_window("One", True), a_window("Two")), mock.Mock(), mock.Mock()))

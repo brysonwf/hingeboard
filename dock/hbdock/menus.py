@@ -178,6 +178,10 @@ def dock_menu(menu, dock):
     hide = Gtk.CheckMenuItem(label="Hide Automatically", active=dock.settings["hide"])
     hide.connect("toggled", lambda e: dock.set(hide=e.get_active()))
     menu.append(hide)
+    if dock.settings["order"]:
+        back = Gtk.MenuItem(label="Put Icons Back in Order")
+        back.connect("activate", lambda _e: dock.set(order=[]))
+        menu.append(back)
     shown = sub("Show in Dock")
     for name in OPTIONAL:
         entry = Gtk.CheckMenuItem(label=name, active=name not in dock.settings["hidden"])
