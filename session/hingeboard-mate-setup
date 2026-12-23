@@ -4,6 +4,7 @@
 g() { gsettings set "$@" 2> /dev/null; }
 ART=/usr/lib/hingeboard/dock/wallpaper/aurora.jpg
 g org.mate.session required-components-list "['windowmanager', 'filemanager']"
+[ -e /usr/share/backgrounds/hingeboard/river-rapids.jpg ] && ART=/usr/share/backgrounds/hingeboard/river-rapids.jpg
 g org.mate.background picture-options zoom; g org.mate.background picture-filename "$ART"
 g org.mate.interface icon-theme Hingeboard; g org.mate.interface gtk-theme Arc-Dark
 # Arc's window edges are 1 px wide (about 11 px can be grabbed): the same look with wider ones, 17 px; and its window
@@ -44,9 +45,11 @@ g org.mate.caja.desktop home-icon-visible false
 g org.mate.caja.desktop trash-icon-visible false; g org.mate.caja.desktop volumes-visible true
 g org.mate.caja.icon-view default-zoom-level standard
 g org.mate.session idle-delay 15; g org.mate.screensaver lock-enabled false # the stock screensaver, no password
-# it does not start by itself for now: with it running on a dark monitor the memory filled up in half an hour (12-22)
+# it does not start by itself for now: with it running on a dark monitor the memory filled up in half an hour (12-22),
+# until duo-wc frees the textures of gone buffers while every output is dark; with that fix: true, idle-delay 5
 g org.mate.screensaver idle-activation-enabled false
-g org.mate.screensaver mode single; g org.mate.screensaver themes "['screensavers-hingeboard-matrix']"
+g org.mate.screensaver mode single; saver=matrix; [ -d /usr/share/backgrounds/hingeboard ] && saver=photos # desktop/photos.sh fetches those
+g org.mate.screensaver themes "['screensavers-hingeboard-$saver']"
 # the hard drive and the trash are in the dock; the desktop has every drive that is plugged in (hingeboard-sim --watch adds the SIM card)
 if [ ! -e "$HOME/.config/caja/desktop-metadata" ]; then
   mkdir -p "$HOME/.config/caja"
