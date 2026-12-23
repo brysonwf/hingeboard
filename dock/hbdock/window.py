@@ -24,7 +24,8 @@ class DockWindow(Gtk.Window):
                          app_paintable=True, title="Hingeboard dock", resizable=False, accept_focus=False)
         self.dock, self.tiles, self.places, self.bar = dock, [], [], (0, 0)
         self.pointer, self.amount, self.ticking, self.pressed, self.dragged = None, 0.0, False, None, False
-        self.starting, self.gone, self.pulled = {}, 0.0, False        # gone: 0 shown .. 1 hidden; pulled: off the dock
+        self.starting, self.gone, self.pulled, self.taking = {}, 0.0, False, None
+        # gone: 0 shown .. 1 hidden; pulled: an icon off the dock; taking: the part that takes the mouse
         self.measure()
         self.glass = glass.Glass(self.queue_draw)
         self.set_visual(self.get_screen().get_rgba_visual())
@@ -101,11 +102,13 @@ class DockWindow(Gtk.Window):
                 window.set_icon_geometry(int(self.left + x), self.top + self.height - self.tall, int(w), layout.SIZE)
 
     def _place(self):
-        old = self.bar
         self.places, a, b = layout.place([t.width for t in self.tiles], WIDTH / 2, self.pointer, self.amount)
         self.bar = (a - PAD - 4, b + PAD + 4)
-        if self.get_realized() and (old != self.bar):
-            tall = 3 if self.gone == 1 else self.height - NAME if self.amount else self.tall + EDGE
+        # hidden: a thin strip at the edge; all of it from the moment it starts to come up, or the pointer that goes on to
+        # an icon "leaves" the strip and the dock hides under the click
+        tall = 3 if self.gone == 1 and self.pointer is None else self.height - NAME if self.amount else self.tall + EDGE
+        if self.get_realized() and self.taking != (self.bar, tall):
+            self.taking = self.bar, tall
             box = cairo.RectangleInt(int(self.bar[0]), self.height - tall, int(self.bar[1] - self.bar[0]) + 1, tall)
             self.input_shape_combine_region(cairo.Region(box))
 
@@ -216,9 +219,8 @@ class DockWindow(Gtk.Window):
             self._place()
         self.queue_draw()
         self.ticking = self.amount != goal or self.gone != away or bool(self.starting)
-        if self.gone in (0, 1) and not self.ticking:
-            self.bar = (0, 0)                 # the part that takes clicks changed: set it again
-            self._place()
+        if not self.ticking:
+            self._place()                     # the part that takes clicks may have changed
         return self.ticking
 
     def _motion(self, _w, event):
