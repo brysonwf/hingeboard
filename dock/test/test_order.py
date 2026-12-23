@@ -11,8 +11,7 @@ HERE = sum(GROUPS, [])
 
 
 def look(saved=(), groups=GROUPS):
-    keys = order.shown(order.merged(groups, list(saved)), sum(groups, []))
-    return " ".join("|" if k in order.LINES else k for k in keys)
+    return " ".join(order.shown(order.merged(groups, list(saved)), sum(groups, [])))
 
 
 class Order(unittest.TestCase):
@@ -23,7 +22,7 @@ class Order(unittest.TestCase):
         return saved
 
     def test_four_groups(self):
-        self.assertEqual(look(), "start | web mail | files drive trash | wifi clock")
+        self.assertEqual(look(), "start web mail files drive trash wifi clock")
 
     def test_two_sets(self):
         keys, hard = ["start", "web", "wifi", "battery", "gear", "trash"], {"wifi", "battery", "gear"}
@@ -32,26 +31,26 @@ class Order(unittest.TestCase):
         self.assertEqual(order.second(keys, hard), ["wifi", "battery"])
 
     def test_launcher_and_drive_move(self):
-        self.assertEqual(look(self.drag("start", "line-1", "web")), "web start mail | files drive trash | wifi clock")
-        self.assertEqual(look(self.drag("drive", "files")), "start | web mail | drive files trash | wifi clock")
-        self.assertEqual(look(self.drag("drive", "files", "line-2")), "start | web mail drive | files trash | wifi clock")
-        self.assertEqual(look(self.drag("start", "clock")), "web mail | files drive trash | wifi clock start")
+        self.assertEqual(look(self.drag("start", "line-1", "web")), "web start mail files drive trash wifi clock")
+        self.assertEqual(look(self.drag("drive", "files")), "start web mail drive files trash wifi clock")
+        self.assertEqual(look(self.drag("drive", "files", "line-2")), "start web mail drive files trash wifi clock")
+        self.assertEqual(look(self.drag("start", "clock")), "web mail files drive trash wifi clock start")
 
     def test_new_ones_go_to_their_own_group(self):
         saved = self.drag("mail", "clock")
         self.assertEqual(look(saved, [["start"], ["web", "mail", "new"], *GROUPS[2:]]),
-                         "start | web new | files drive trash | wifi clock mail")
+                         "start web new files drive trash wifi clock mail")
         self.assertEqual(look(saved, [["start"], ["web", "mail"], GROUPS[2], ["mic", "wifi", "clock"]]),
-                         "start | web | files drive trash | mic wifi clock mail")
+                         "start web files drive trash mic wifi clock mail")
 
     def test_one_that_was_away_comes_back_to_its_place(self):
         saved = self.drag("drive", "files", "line-2", "mail")
         away = [["start"], ["web", "mail"], ["files", "trash"], ["wifi", "clock"]]
-        self.assertEqual(look(saved, away), "start | web mail | files trash | wifi clock")
-        self.assertEqual(look(saved), "start | web drive mail | files trash | wifi clock")
+        self.assertEqual(look(saved, away), "start web mail files trash wifi clock")
+        self.assertEqual(look(saved), "start web drive mail files trash wifi clock")
 
     def test_empty_groups_and_broken_files(self):
-        self.assertEqual(look((), [["start"], [], ["trash"], []]), "start | trash")
+        self.assertEqual(look((), [["start"], [], ["trash"], []]), "start trash")
         self.assertEqual(look(["web", "line-1"]), look())
         self.assertEqual(sorted(k for k in order.merged(GROUPS, self.drag("web", "trash")) if k not in order.LINES), sorted(HERE))
 

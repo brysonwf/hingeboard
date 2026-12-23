@@ -36,12 +36,8 @@ def merged(groups, saved):
 
 
 def shown(order, here):
-    """What is there now, without a line at an end or two in a row."""
-    out = []
-    for key in order:
-        if key in here or key in LINES and out and out[-1] not in LINES:
-            out.append(key)
-    return out[:-1] if out and out[-1] in LINES else out
+    """What is there now. The lines are only in the order, to keep the groups: nothing is drawn for them."""
+    return [k for k in order if k in here and k not in LINES]
 
 
 def moved(order, key, to):

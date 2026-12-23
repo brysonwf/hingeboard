@@ -59,9 +59,8 @@ class Paint:
         picture = cairo.ImageSurface(cairo.FORMAT_ARGB32, self.wide, tall)
         cr = cairo.Context(picture)
         for tile, (x, _w, _s) in self.under:
-            if not tile.line:
-                cr.set_source_surface(tile.surface(layout.SIZE), round(x), layout.PAD)
-                cr.paint()
+            cr.set_source_surface(tile.surface(layout.SIZE), round(x), layout.PAD)
+            cr.paint()
         out = blurred(Gdk.pixbuf_get_from_surface(picture, 0, 0, self.wide, tall), max(2, round(layout.SIZE * .11)))
         cr = cairo.Context(out)
         cr.set_operator(cairo.OPERATOR_ATOP)
@@ -91,11 +90,7 @@ class Paint:
         held = self.pressed[0] if self.pressed and self.dragged else None
         for tile, (x, w, scale) in zip(self.tiles, self.places):
             x += self.off.get(tile.key, 0) * late
-            if tile.line:
-                cr.set_source_rgba(1, 1, 1, .3)
-                cr.rectangle(round(x), base - layout.SIZE * .92, tile.width, layout.SIZE * .84)
-                cr.fill()
-            elif tile.key == held:            # in the hand: over the others, a little lifted
+            if tile.key == held:            # in the hand: over the others, a little lifted
                 lift = min(layout.SIZE * .9, base - layout.SIZE * scale) if self.pulled else 10     # inside the window
                 last = (tile, self.pointer - w / 2, w, scale, base - lift)
             elif tile.key in self.fresh and late:                                                   # a new one grows
@@ -156,7 +151,7 @@ class Paint:
 
     def _name(self, cr, base):
         i = None if self.pointer is None or self.pressed and not self.pulled else layout.hit(self.places, self.pointer)
-        if i is None or self.amount < .5 or self.tiles[i].line or self.shown and self.shown.get_visible():
+        if i is None or self.amount < .5 or self.shown and self.shown.get_visible():
             return
         name = "Remove" if self.pulled else self.hint or self.tiles[i].name
         x, w, scale = self.places[i]

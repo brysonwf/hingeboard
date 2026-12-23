@@ -173,7 +173,7 @@ class DockWindow(Paint, Gtk.Window):
 
     def _tile(self, event):
         i = layout.hit(self.places, event.x)
-        return None if i is None or self.tiles[i].line else self.tiles[i]
+        return None if i is None else self.tiles[i]
 
     def _press(self, _w, event):
         tile = self._tile(event)

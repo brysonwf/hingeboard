@@ -22,16 +22,7 @@ def ours(window):
     return (window.get_class_group_name() or "").lower() in CLASSES
 
 
-def line(key):
-    """The thin line between two parts of the dock."""
-    tile = Tile(key, "")
-    tile.width, tile.line = max(1, round(layout.SIZE * .02)), True
-    return tile
-
-
 class Tile:
-    line = False
-
     def __init__(self, key, name, glyph=None, icon=None, click=None, menu=None, app=None, badge=0, live=None):
         self.key, self.name, self.glyph, self.icon, self.click, self.menu = key, name, glyph, icon, click, menu
         self.app, self.badge, self.live = app, badge, live
@@ -160,7 +151,7 @@ class Tiles:
         self.order = order.merged([[t.key for t in group] for group in groups], d.settings["order"])
         tiles, names = {t.key: t for group in groups for t in group}, {t.key for t in hard}
         self.second = [tiles[k] for k in order.second(self.order, names)]
-        return [tiles.get(k) or line(k) for k in order.shown(self.order, order.first(tiles, names, urgent))]
+        return [tiles[k] for k in order.shown(self.order, order.first(tiles, names, urgent))]
 
     def move(self, tile, to):
         """Dragged along the dock, onto the icon or line `to`. A program that only runs is kept in the dock then."""
