@@ -141,7 +141,7 @@ class Tiles:
         return build
 
     def all(self):
-        """Launcher | programs | folders | settings, or as the owner dragged them (order.py)."""
+        """Hard drive and Start | programs | settings | Downloads and Trash, or as the owner dragged them (order.py)."""
         d, g = self.dock, icons.GLYPHS
         start = Tile("start", "Start", g["start"], click=d.open_start, menu=lambda _e: menus.start_menu(d, d.open_start))
         apps, files = [], []
@@ -152,7 +152,7 @@ class Tiles:
             if app.key == STAYS:                # the file manager is the hard drive, as on a Mac
                 name, glyph, icon = "Hard Drive", None, Gio.ThemedIcon.new("drive-harddisk")
             (files if app.key == STAYS else apps).append(Tile(app.key, name, glyph, icon, app=app, live=live))
-        groups = [start], apps + self.tray(g), files + self.folders(), self.system(g)
+        groups = [*files, start], apps + self.tray(g) + self.calendar(), self.system(g), self.folders()
         self.order = order.merged([[t.key for t in group] for group in groups], d.settings["order"])
         tiles = {t.key: t for group in groups for t in group}
         return [tiles.get(k) or line(k) for k in order.shown(self.order, tiles)]
@@ -167,6 +167,12 @@ class Tiles:
             else:
                 self.dock.apps.save()
             self.dock.update()                # at once: the next move of the hand needs the new places
+
+    def calendar(self):
+        """Among the programs, with today's date on it."""
+        app, now = self.dock.apps.right.get("org.gnome.Calendar.desktop"), time.localtime()
+        return [Tile(app.key, time.strftime("%A, %B %-d", now), icons.calendar(time.strftime("%b", now), now.tm_mday),
+                     app=app)] if app else []
 
     def folders(self):
         d, out = self.dock, []
@@ -259,19 +265,15 @@ class Tiles:
                             icons.battery(s.percent, s.charging),
                             click=d.open_quick("battery"), menu=d.open_quick("battery"), live="battery"))
         right = d.apps.right                                # stock programs: a click opens them or brings them forward
-        app = right.get("matecc.desktop")
-        if app:
-            out.append(Tile(app.key, app.name, g["settings"], app=app))
         if d.shows("Notifications"):
             new, quiet = d.notices.unseen, d.quick.quiet and d.quick.quiet.get_boolean("do-not-disturb")
             name = f"Notifications: {new} new" if new else "Do Not Disturb is on" if quiet \
                 else "Notifications"
             out.append(Tile("notices", name, icons.bell(new, quiet),
                             click=d.open_notices, menu=d.open_notices, badge=new))
-        app = right.get("org.gnome.Calendar.desktop")
+        app = right.get("matecc.desktop")
         if app:
-            out.append(Tile(app.key, time.strftime("%A, %B %-d", now),
-                            icons.calendar(time.strftime("%b", now), now.tm_mday), app=app))
+            out.append(Tile(app.key, app.name, g["settings"], app=app))
         app = right.get("org.gnome.clocks.desktop")
         if app:
             out.append(Tile(app.key, time.strftime("%-I:%M %p", now),

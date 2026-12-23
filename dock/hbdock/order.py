@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Which icon stands where: launcher | programs | folders | settings, and what the owner dragged elsewhere. Only keys, so it
-can be tested. A saved order also holds the lines, and icons that are away just now: they come back to their place."""
+"""Which icon stands where: hard drive and Start | programs | settings | folders, and what the owner dragged elsewhere.
+Only keys, so it can be tested. A saved order also holds the lines, and icons that are away just now: they come back to
+their place."""
 LINES = ("line-1", "line-2", "line-3")
 
 
