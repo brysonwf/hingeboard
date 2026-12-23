@@ -6,7 +6,8 @@ import time
 
 from gi.repository import Gio, GLib, Gtk, Wnck
 
-from . import icons, layout
+from . import icons, layout, menus
+from .quick import settings_page
 
 VOICE = "google-voice-tray"
 DOORMAN, SEEN = "doorman-window", os.path.join(GLib.get_user_config_dir(), "hingeboard", "doorman-seen")
@@ -128,8 +129,10 @@ class Tiles:
 
     def all(self):
         d, g = self.dock, icons.GLYPHS
-        out = [Tile("start", "Start", g["start"], click=d.open_start),
-               Tile("drive", "Hard Drive", None, Gio.ThemedIcon.new("drive-harddisk"), click=start_program("caja /"))]
+        out = [Tile("start", "Start", g["start"], click=d.open_start,
+                    menu=lambda _e: menus.start_menu(d, d.open_start)),
+               Tile("drive", "Hard Drive", None, Gio.ThemedIcon.new("drive-harddisk"), click=start_program("caja /"),
+                    menu=lambda _e: menus.simple(("Open", lambda: start_program("caja /")(None))))]
         for app in d.apps.items():
             glyph, live = (icons.cpu(d.status.cpu), "cpu") if app.glyph == "monitor" else (g.get(app.glyph), None)
             name = f"Activity: processor {d.status.cpu[-1]}%" if live else app.name
@@ -139,7 +142,8 @@ class Tiles:
         full = trash_full()
         name = "user-trash-full" if full else "user-trash"
         out.append(Tile("trash", "Trash" if full else "Trash is empty", None, Gio.ThemedIcon.new(name),
-                        click=start_program("caja trash:///")))
+                        click=start_program("caja trash:///"),
+                        menu=lambda _e: menus.trash_menu(full, lambda: start_program("caja trash:///")(None))))
         return out
 
     def tray(self, g):
@@ -151,9 +155,12 @@ class Tiles:
                             click=lambda _e: self.voice(voice), menu=self.voice_menu(voice)))
         if d.shows("Doorman") and GLib.find_program_in_path(DOORMAN):
             out.append(Tile("doorman", "Doorman", g["doorman"], click=self.doorman,
+                            menu=lambda e: menus.program("Doorman", lambda: self.doorman(e), self.windows("doorman")),
                             badge=new_messages() if d.shows("Doorman's number") else 0))
         if d.shows("Porchlight") and GLib.find_program_in_path("porchlight"):
-            out.append(Tile("porchlight", "Porchlight", g["porchlight"], click=start_program("porchlight")))
+            out.append(Tile("porchlight", "Porchlight", g["porchlight"], click=start_program("porchlight"),
+                            menu=lambda _e: menus.program("Porchlight", lambda: start_program("porchlight")(None),
+                                                          self.windows("porchlight"))))
         for key, item in list(d.tray.items.items()):
             if item not in voice and item.props and "opensnitch" not in str(item.props.get("Id")):
                 out.append(Tile(key, item.title, None, item.gicon(), click=lambda _e, i=item: i.activate(), menu=item.popup))
@@ -170,11 +177,19 @@ class Tiles:
                 level = f", battery {one['battery']}%" if one["battery"] is not None and one["on"] else ""
                 out.append(Tile("bt" + one["path"], f"{one['name']}: {state}{level}",
                                 icons.device(one["icon"], one["on"], one["battery"]),
-                                click=lambda _e, x=one: blue.switch(x)))
+                                click=lambda _e, x=one: blue.switch(x),
+                                menu=lambda _e, x=one: self.device_menu(x)))
         if d.shows("Bluetooth"):
             out.append(Tile("bluetooth", "Bluetooth" if blue.on else "Bluetooth is off", icons.bluetooth(blue.on),
-                            click=d.open_bluetooth))
+                            click=d.open_bluetooth, menu=d.open_bluetooth))
         return out
+
+    def device_menu(self, one):
+        page = settings_page("bluetooth")
+        rows = [("Disconnect" if one["on"] else "Connect", lambda: self.dock.blue.switch(one))]
+        if page:
+            rows += [None, ("Bluetooth Settings...", lambda: start_program(page)(None))]
+        return menus.simple(*rows)
 
     def system(self, g):
         s, d, now = self.dock.status, self.dock, time.localtime()
@@ -185,16 +200,17 @@ class Tiles:
         out += self.bluetooth()
         if d.shows("Network"):
             out.append(Tile("network", s.ssid or "Wi-Fi is off", icons.wifi(s.signal),
-                            click=d.open_wifi, live="wifi"))
+                            click=d.open_wifi, menu=d.open_wifi, live="wifi"))
         if s.cell and d.shows("Mobile network"):
-            out.append(Tile("mobile", s.cell, icons.mobile(s.bars, s.kind), click=d.open_mobile, live="mobile"))
+            out.append(Tile("mobile", s.cell, icons.mobile(s.bars, s.kind), click=d.open_mobile, menu=d.open_mobile,
+                            live="mobile"))
         if d.shows("Sound"):
             out.append(Tile("sound", f"Sound {s.volume}%" + (", muted" if s.muted else ""), icons.sound(s.volume, s.muted),
-                            click=d.open_quick("sound"), live="sound"))
+                            click=d.open_quick("sound"), menu=d.open_quick("sound"), live="sound"))
         if s.percent is not None and d.shows("Battery"):
             out.append(Tile("battery", f"Battery {s.percent}%" + (", charging" if s.charging else ""),
                             icons.battery(s.percent, s.charging),
-                            click=d.open_quick("battery"), live="battery"))
+                            click=d.open_quick("battery"), menu=d.open_quick("battery"), live="battery"))
         right = d.apps.right                                # stock programs: a click opens them or brings them forward
         app = right.get("matecc.desktop")
         if app:
@@ -204,7 +220,7 @@ class Tiles:
             name = f"Notifications: {new} new" if new else "Do Not Disturb is on" if quiet \
                 else "Notifications"
             out.append(Tile("notices", name, icons.bell(new, quiet),
-                            click=d.open_notices, badge=new))
+                            click=d.open_notices, menu=d.open_notices, badge=new))
         app = right.get("org.gnome.Calendar.desktop")
         if app:
             out.append(Tile(app.key, time.strftime("%A, %B %-d", now),

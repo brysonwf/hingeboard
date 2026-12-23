@@ -297,11 +297,10 @@ class DockWindow(Gtk.Window):
         if tile and tile.app:
             self.shown = app_menu(self.dock.apps, tile.app, self._launch)
         elif tile and tile.menu:
-            self.shown = tile.menu(event)            # a tray program shows its own menu itself: None
+            self.shown = tile.menu(event)            # some show their own menu themselves: None
         else:
-            self.shown = Gtk.Menu()
+            self.shown = None if tile else dock_menu(Gtk.Menu(), self.dock)
         if self.shown:
-            dock_menu(self.shown, self.dock)
             self.shown.show_all()
             self.shown.connect("deactivate", self._after_menu)
             self.shown.popup_at_pointer(event)

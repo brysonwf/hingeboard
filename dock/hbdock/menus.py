@@ -1,10 +1,57 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""The right-click menu of a program: the normal GTK menu, with what a Mac's dock has in it."""
+"""The right-click menus, each about its own icon, like a Mac's dock. The dock's settings: on the bar's ends and Start."""
 from gi.repository import Gdk, GLib, Gtk
 
 from . import glass
 from .apps import OPTIONAL, STAYS
 from .quick import settings_page
+
+
+def simple(*entries):
+    """[(text, action)]: an action of None is only a line of text, None instead of a pair a separator."""
+    menu = Gtk.Menu()
+    for one in entries:
+        entry = Gtk.MenuItem(label=one[0], sensitive=one[1] is not None) if one else Gtk.SeparatorMenuItem()
+        if one and one[1]:
+            entry.connect("activate", lambda _e, action=one[1]: action())
+        menu.append(entry)
+    return menu
+
+
+def program(name, start, windows):
+    """One of ours with a place of its own on the right."""
+    if windows:                               # a click on its icon would close it when it is in front
+        start = lambda: windows[0].activate(Gtk.get_current_event_time())  # noqa: E731
+    rows = [(f"Open {name}", start)]
+    if windows:
+        rows += [None, ("Quit", lambda: [w.close(Gtk.get_current_event_time()) for w in windows])]
+    return simple(*rows)
+
+
+def trash_menu(full, start):
+    return simple(("Open", start), None, ("Empty Trash...", empty_trash if full else None))
+
+
+def empty_trash():
+    ask = Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION, text="Empty the Trash?",
+                            secondary_text="Everything in it is deleted for good.")
+    ask.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Empty Trash", Gtk.ResponseType.OK)
+    ask.set_default_response(Gtk.ResponseType.CANCEL)
+    ask.set_position(Gtk.WindowPosition.CENTER)
+
+    def answer(_d, choice):
+        ask.destroy()
+        if choice == Gtk.ResponseType.OK:
+            GLib.spawn_command_line_async("gio trash --empty")
+    ask.connect("response", answer)
+    ask.show_all()
+
+
+def start_menu(dock, start):
+    menu, settings = simple(("Open Start Menu", start), None), Gtk.MenuItem(label="Dock Settings")
+    settings.set_submenu(dock_menu(Gtk.Menu(), dock))
+    menu.append(settings)
+    return menu
 
 
 def app_menu(apps, app, launch):
@@ -16,7 +63,9 @@ def app_menu(apps, app, launch):
         menu.append(entry)
 
     for window in app.windows:
-        add(window.get_name()[:60], lambda w=window: w.activate(Gtk.get_current_event_time()))
+        entry = Gtk.CheckMenuItem(label=window.get_name()[:60], active=window.is_active())
+        entry.connect("activate", lambda _e, w=window: w.activate(Gtk.get_current_event_time()))
+        menu.append(entry)
     if app.windows:
         menu.append(Gtk.SeparatorMenuItem())
     if app.info:
@@ -29,6 +78,12 @@ def app_menu(apps, app, launch):
         if app.key not in apps.right and app.key != STAYS:
             add("Remove from Dock" if app.pinned else "Keep in Dock", lambda: apps.pin(app.key, not app.pinned))
     if app.windows:
+        if len(app.windows) > 1:
+            add("Show All Windows", lambda: [w.activate(Gtk.get_current_event_time()) for w in app.windows])
+        if all(w.is_minimized() for w in app.windows):
+            add("Show", lambda: apps.show(app, Gtk.get_current_event_time()))
+        else:
+            add("Hide", lambda: [w.minimize() for w in app.windows])
         add("Quit", lambda: [w.close(Gtk.get_current_event_time()) for w in app.windows])
     return menu
 
@@ -67,7 +122,7 @@ def radio_menu(state, text, page):
 
 
 def dock_menu(menu, dock):
-    """The dock's own settings, at the end of every menu (alone when the bar itself is right-clicked)."""
+    """The dock's own settings: never in an icon's menu, only on the bar's ends and in Start's submenu."""
     def sub(text):
         entry, inner = Gtk.MenuItem(label=text), Gtk.Menu()
         entry.set_submenu(inner)
@@ -84,8 +139,6 @@ def dock_menu(menu, dock):
         hidden = dock.settings["hidden"]
         dock.set(hidden=[h for h in hidden if h != name] if name in hidden else [*hidden, name])
 
-    if menu.get_children():
-        menu.append(Gtk.SeparatorMenuItem())
     choose(sub("Dock Size"),
            (("Small", 40), ("Medium", 48), ("Large", 56), ("Larger", 68), ("Huge", 84), ("Giant", 112)), "size")
     choose(sub("Magnification"), (("Off", 1.0), ("A little", 1.35), ("Normal", 1.7), ("A lot", 2.2)), "zoom")
@@ -98,3 +151,4 @@ def dock_menu(menu, dock):
         entry = Gtk.CheckMenuItem(label=name, active=name not in dock.settings["hidden"])
         entry.connect("toggled", lambda _e, n=name: toggle(n))
         shown.append(entry)
+    return menu
