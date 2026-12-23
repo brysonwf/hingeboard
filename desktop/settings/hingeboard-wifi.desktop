@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Wi-Fi
+Comment=Join a network, see the ones in range
+Exec=duo-settings wifi
+TryExec=duo-settings
+Icon=preferences-system-network
+Categories=Settings;X-MATE-NetworkSettings;
+Keywords=wifi;wlan;network;internet;
+OnlyShowIn=MATE;

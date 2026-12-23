@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Battery
+Comment=Charge, health and saving power
+Exec=duo-settings battery
+TryExec=duo-settings
+Icon=preferences-system-power
+Categories=Settings;HardwareSettings;
+Keywords=battery;power;charge;
+OnlyShowIn=MATE;

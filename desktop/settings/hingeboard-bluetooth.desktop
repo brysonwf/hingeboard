@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Bluetooth
+Comment=Pair and connect mice, keyboards and headphones
+Exec=duo-settings bluetooth
+TryExec=duo-settings
+Icon=preferences-system-bluetooth
+Categories=Settings;HardwareSettings;
+Keywords=bluetooth;mouse;keyboard;headphones;
+OnlyShowIn=MATE;

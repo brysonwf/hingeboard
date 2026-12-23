@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=About This Phone
+Comment=Model, storage and version
+Exec=duo-settings about
+TryExec=duo-settings
+Icon=computer
+Categories=Settings;System;
+Keywords=about;version;storage;
+OnlyShowIn=MATE;

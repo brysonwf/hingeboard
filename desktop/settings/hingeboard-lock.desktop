@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Lock and Fingerprint
+Comment=PIN, fingerprint and when the phone locks
+Exec=duo-settings lock
+TryExec=duo-settings
+Icon=system-lock-screen
+Categories=Settings;X-MATE-PersonalSettings;
+Keywords=lock;pin;fingerprint;password;security;
+OnlyShowIn=MATE;
