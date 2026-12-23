@@ -14,8 +14,10 @@ caps = {e.EV_ABS: [(e.ABS_X, AbsInfo(0, 0, size, 0, 0, 0)), (e.ABS_Y, AbsInfo(0,
         e.EV_KEY: [e.BTN_LEFT]}
 with UInput(caps, name="hingeboard warp pointer", input_props=[e.INPUT_PROP_POINTER]) as ui:
     time.sleep(0.8)                       # let the compositor take the new device
-    for _ in range(3):
-        ui.write(e.EV_ABS, e.ABS_X, int(x * size))
+    # The first move can only wake dark screens (it lands on a panel then); the kernel drops a move to the same place, so
+    # each next one differs by a hair.
+    for i in range(4):
+        ui.write(e.EV_ABS, e.ABS_X, min(size, int(x * size) + i))
         ui.write(e.EV_ABS, e.ABS_Y, int(y * size))
         ui.syn()
-        time.sleep(0.1)
+        time.sleep(0.2)

@@ -17,12 +17,13 @@ esac >> "$FAKE/calls"
 END
 printf '#!/bin/sh\necho "${1%%%%_*}" >> "$FAKE/calls"\n' > $R/bin/duoctl
 printf '#!/bin/sh\necho later >> "$FAKE/calls"\n' > $R/bin/systemd-run
+printf '#!/bin/sh\necho pointer >> "$FAKE/calls"\n' > $R/bin/hingeboard-warp
 chmod +x $R/bin/*; export FAKE=$R PATH=$R/bin:$PATH
 S=$R/drm/card0-DP-1/status; f=0
 t() { got=$(tr '\n' ' ' < $R/calls 2>/dev/null); [ "$got" = "$2" ] && echo "ok $1" || { echo "FAIL $1: got '$got' want '$2'"; f=1; }; : > $R/calls; }
 echo connected > $S; sh $T; t "plugged in" "start "
 sh $T; t "nothing changed" ""
-echo disconnected > $S; (sleep 1.5; echo connected > $S) & sh $T; wait; t "gone for a moment" "USR1 "
+echo disconnected > $S; (sleep 1.5; echo connected > $S) & sh $T; wait; t "gone for a moment" "USR1 pointer "
 echo disconnected > $S; sh $T; t "gone: a phone, the desktop waits" "stop USR2 minimize later "
 echo connected > $S; sh $T; t "back: the same desktop" "start activate USR1 "
 echo disconnected > $S; sh $T; rm $R/up; : > $R/calls; echo connected > $S; sh $T; t "back after it was closed: a new one" "start "
