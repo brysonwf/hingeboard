@@ -7,6 +7,7 @@ import time
 from gi.repository import Gio, GLib, Gtk, Wnck
 
 from . import icons, layout, menus, order
+from .status import card
 from .apps import STAYS
 from .files import downloads, open_path
 from .quick import settings_page
@@ -195,7 +196,7 @@ class Tiles:
             out.append(Tile("voice", "Google Voice" + (": something new" if new else ""), g["voice-new" if new else "voice"],
                             click=lambda e: self.voice(voice, e.time), menu=self.voice_menu(voice)))
         if d.shows("Doorman") and GLib.find_program_in_path(DOORMAN):
-            out.append(Tile("doorman", "Doorman", g["doorman"], click=self.doorman,
+            out.append(Tile("doorman", "Doorman", None, Gio.ThemedIcon.new("app.doorman"), click=self.doorman,
                             menu=lambda e: menus.program("Doorman", lambda: self.doorman(e), self.windows("doorman")),
                             badge=new_messages() if d.shows("Doorman's number") else 0))
         if d.shows("Porchlight") and GLib.find_program_in_path("porchlight"):
@@ -256,9 +257,8 @@ class Tiles:
             out.append(Tile("mobile", s.cell, icons.mobile(s.bars, s.kind), click=d.open_mobile, menu=d.open_mobile,
                             live="mobile"))
         if s.sim and d.shows("SIM card") and GLib.find_program_in_path(SIM):
-            show = start_program(SIM)
-            out.append(Tile("sim", "SIM card", None, Gio.ThemedIcon.new("sim-card"), click=show,
-                            menu=lambda _e: menus.program("SIM card", lambda: show(None), [])))
+            out.append(Tile("sim", card(s), None, icons.sim(s.carrier) or Gio.ThemedIcon.new("sim-card"),
+                            click=start_program(SIM), menu=d.open_sim))
         if d.shows("Sound"):
             out.append(Tile("sound", f"Sound {s.volume}%" + (", muted" if s.muted else ""), icons.sound(s.volume, s.muted),
                             click=d.open_quick("sound"), menu=d.open_quick("sound"), live="sound"))

@@ -49,6 +49,16 @@ class Parts(unittest.TestCase):
             gear.menu(None)
         self.assertEqual(shown.call_args[0][0][0], "matecc.desktop")
 
+    def test_phone_numbers(self):
+        for number in ("+15551234567", "15551234567", "5551234567"):
+            self.assertEqual(status.pretty(number), "(555) 123-4567")
+        self.assertEqual([status.pretty(n) for n in ("+442071234567", "")], ["+442071234567", ""])
+
+    def test_the_sim_card_says_whose_it_is(self):
+        self.assertEqual(status.card(mock.Mock(carrier="Any & Co", number="(555) 123-4567")), "Any & Co (555) 123-4567")
+        self.assertEqual(status.card(mock.Mock(carrier="", number="")), "SIM card")
+        self.assertIsNone(icons.sim(""))
+
     def test_what_plays(self):
         song = {"Metadata": {"xesam:title": "Song", "xesam:artist": ["A", "B"]}, "PlaybackStatus": "Paused"}
         self.assertEqual(media.describe(song), ("Song", "A, B", False))
