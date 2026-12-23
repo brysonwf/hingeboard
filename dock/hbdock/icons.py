@@ -152,16 +152,20 @@ def sound(percent, muted):
 
 
 def battery(percent, charging):
-    """Flat and white like its neighbours: how full it is, the number over it, a bolt while it charges, red when low."""
-    low = percent <= 20 and not charging
-    bolt = '<path d="M80 13L67 30h8l-4 12 13-17h-8z" fill="#fff"/>' if charging else ""
-    return BARE, ('<rect x="11" y="47" width="70" height="35" rx="11" fill="none" stroke="#fff" stroke-width="5.5" '
-                  'opacity=".55"/>'
-                  '<path d="M87 58q6 2 6 6.5t-6 6.5z" fill="#fff" opacity=".55"/>'
-                  f'<rect x="17" y="53" width="{max(5, 58 * percent / 100):.0f}" height="23" rx="6" '
-                  f'fill="{"#ff5a5f" if low else "#fff"}"/>{bolt}'
-                  f'<text x="{38 if charging else 46}" y="38" {WORD} font-size="29" font-weight="700" fill="#fff">'
-                  f'{percent}</text>')
+    """Flat like its neighbours: it fills up in white (red when low), the number inside, a bolt while it charges.
+    What is written stands dark on the full part and white on the empty one."""
+    level, low = 5 + 82 * percent / 100, percent <= 20 and not charging
+    size, middle = (29, 37) if charging and percent == 100 else (33, 38) if charging else (35, 46)
+    inside = (f'<text x="{middle}" y="{50 + size * .36:.0f}" {WORD} font-size="{size}" font-weight="700">{percent}</text>'
+              + ('<path d="M75 33L62 52h8l-4 15 13-20h-8z"/>' if charging else ""))
+    return BARE, ('<clipPath id="body"><rect x="5" y="26" width="82" height="48" rx="15"/></clipPath>'
+                  f'<clipPath id="full"><rect x="0" y="0" width="{level:.1f}" height="100"/></clipPath>'
+                  f'<clipPath id="empty"><rect x="{level:.1f}" y="0" width="100" height="100"/></clipPath>'
+                  '<g clip-path="url(#body)"><rect x="5" y="26" width="82" height="48" fill="#fff" opacity=".32"/>'
+                  f'<rect x="5" y="26" width="{level - 5:.1f}" height="48" fill="{"#ff5a5f" if low else "#fff"}"/></g>'
+                  '<path d="M90.5 42q6 3 6 8t-6 8z" fill="#fff" opacity=".45"/>'
+                  f'<g clip-path="url(#full)" fill="{"#fff" if low else "#34306a"}">{inside}</g>'
+                  f'<g clip-path="url(#empty)" fill="#fff">{inside}</g>')
 
 
 def cpu(history):
