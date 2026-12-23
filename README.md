@@ -4,17 +4,19 @@ Plug a monitor into a two-screen Linux phone and get a desktop: MATE with a dock
 as its keyboard and trackpad. Plug the phone into a computer instead, and it can be that computer's keyboard, trackpad and
 drive.
 
-Made for the Surface Duo 2 with [OpenDuo](https://github.com/Andy1210/OpenDuo) (Debian 13). Version 0.3.1.
+Made for the Surface Duo 2 with [OpenDuo](https://github.com/Andy1210/OpenDuo) (Debian 13). Version 0.4.0.
 
 ## What you get
 
 **On a monitor**
 - A stock MATE desktop, full screen, with its normal windows and settings.
-- A glass dock (right-click an icon for its own menu, Start for the dock's settings): programs you pin and programs that run, a Start menu that also finds files, a tray, a bell with past
-  notifications, the stock calendar and clocks, and Bluetooth, Wi-Fi, mobile, sound and battery each with its own icon and menu.
-- The dock has four groups: the hard drive and Start, programs, settings, Downloads and Trash. The gear shows the settings icons over the programs. The desktop's background changes every 15 minutes through 13 designs of our own (`dock/tools/wallpapers.mjs`); right-click the bar for the time. Drag any icon elsewhere, across groups too; right-click the bar, "Put Icons Back in Order", undoes it.
-- Bluetooth devices, and a sign while the microphone or camera is in use, on the right side of the dock.
-- Drives, the SIM card and the trash as icons on the desktop.
+- A glass dock: the hard drive, Start (it also finds files), programs you pin and programs that run, the calendar, settings,
+  the clock, Downloads and Trash. Drag the icons where you want them; right-click one for its own menu.
+- The gear shows the settings icons over the programs: Bluetooth and its devices, Wi-Fi, mobile, sound, battery, past
+  notifications and the control center. A sign appears while the microphone or camera is in use.
+- 13 desktop backgrounds of our own, 3840x2160 (`dock/tools/wallpapers.mjs` draws them), a new one every 15 minutes.
+- Right-click the end of the dock for its size, color, hiding and the background's timing.
+- Drives you plug in show up on the desktop.
 - Unplug the monitor and the phone is a phone again.
 
 **On the phone's panels**
@@ -30,11 +32,13 @@ Made for the Surface Duo 2 with [OpenDuo](https://github.com/Andy1210/OpenDuo) (
 
 ## Install
 
-There is no ready-made package of this version yet; build it on the phone:
+Download `hingeboard_*_arm64.deb` from the [latest release](https://github.com/brysonwf/hingeboard/releases/latest), then on the
+phone:
 
-    sudo apt install cargo libgtk-4-dev libgtk4-layer-shell-dev pkg-config
-    sh packaging/build-deb.sh
-    sudo apt install ./dist/hingeboard_*_arm64.deb
+    sudo apt install ./hingeboard_*_arm64.deb
+
+Or build it on the phone: `sudo apt install cargo libgtk-4-dev libgtk4-layer-shell-dev pkg-config`, then
+`sh packaging/build-deb.sh`; the package is in `dist/`.
 
 This brings MATE, the icons and the fonts along. Plug in a monitor and the desktop opens on it. To remove it:
 `sudo apt remove hingeboard`.
