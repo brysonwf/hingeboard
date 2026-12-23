@@ -56,7 +56,7 @@ if [ "$1" = pad ] && computer && USB_GROUP=$HB_USER USB_FILES=$HB_HOME \
 elif [ "$1" = desk ]; then
 	buttons set ":minimize,maximize,close"
 	both HINGEBOARD_PAD_DEVICE=touchpad
-	echo 90 > /run/camera-turn # the phone lies sideways: its cameras tell the programs (libcamera, 0010-sensor-desk-turn)
+	echo 270 > /run/camera-turn # the phone lies sideways: its cameras tell the programs (libcamera, 0010-sensor-desk-turn)
 	"$0" camera &
 	V=$!
 else

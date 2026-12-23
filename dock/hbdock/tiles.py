@@ -138,27 +138,31 @@ class Tiles:
         d, g = self.dock, icons.GLYPHS
         start = Tile("start", "Start", None, Gio.ThemedIcon.new_from_names(["hingeboard-apps", "view-app-grid"]), click=d.open_start,
                      menu=lambda _e: menus.start_menu(d, d.open_start))
-        apps, files = [], []
+        apps, files, opened = [], [], []
         for app in d.apps.items():
             glyph, live = (icons.cpu(d.status.cpu), "cpu") if app.glyph == "monitor" else (g.get(app.glyph), None)
             name = f"Activity: processor {d.status.cpu[-1]}%" if live else app.name
             icon = app.info.get_icon() if app.info else Gio.ThemedIcon.new(app.key)
             if app.key == STAYS:                # the file manager is the hard drive, as on a Mac
                 name, glyph, icon = "Hard Drive", None, Gio.ThemedIcon.new("drive-harddisk")
-            (files if app.key == STAYS else apps).append(Tile(app.key, name, glyph, icon, app=app, live=live))
+            (files if app.key == STAYS else apps if app.pinned else opened).append(Tile(app.key, name, glyph, icon, app=app, live=live))
         hard, s = self.system(g), d.status
         urgent = {"in-use"} | {t.key for t in hard if t.key == "notices" and t.badge or t.app and t.app.windows}
         if s.percent is not None and s.percent <= 20 and not s.charging:
             urgent.add("battery")
         groups = [*files, start], apps + self.tray(g) + self.calendar(), hard, self.folders()
         self.order = order.merged([[t.key for t in group] for group in groups], d.settings["order"])
-        tiles, names = {t.key: t for group in groups for t in group}, {t.key for t in hard}
+        tiles, names = {t.key: t for group in (*groups, opened) for t in group}, {t.key for t in hard}
+        self.opened = [t.key for t in opened]               # not kept: at the right end, in the order they came
         self.second = [tiles[k] for k in order.second(self.order, names)]
-        return [tiles[k] for k in order.shown(self.order, order.first(tiles, names, urgent))]
+        return [tiles[k] for k in order.shown(self.order, order.first(tiles, names, urgent), self.opened)]
 
     def move(self, tile, to):
         """Dragged along the dock, onto the icon or line `to`. A program that only runs is kept in the dock then."""
-        new = order.moved(self.order, tile.key, to)
+        if to in self.opened:                               # behind the trash nothing has a place of its own
+            return
+        mine = self.order if tile.key in self.order else [*self.order, tile.key]
+        new = order.moved(mine, tile.key, to)
         if new != self.order:
             self.dock.settings["order"] = new
             if tile.app and tile.app.info and not tile.app.pinned and tile.key not in self.dock.apps.right:
