@@ -4,14 +4,16 @@ import math
 import time
 
 import cairo
-from gi.repository import Pango, PangoCairo
+from gi.repository import Gdk, Pango, PangoCairo
 
 from . import layout
-from .glass import rounded
+from .glass import blurred, rounded
+from .order import BOTH
 from .layout import ease
 
 HOPS = 8                                      # at most, while a program starts
 BOUNCE = .55                                  # seconds per hop of a starting program
+TURN = .2                                     # seconds: the settings icons come over the programs, or go
 SLIDE = .28                                   # seconds: icons move over when one comes, goes or is moved
 
 
@@ -43,17 +45,52 @@ class Paint:
         self.fresh, self.slid = now.keys() - old.keys(), time.monotonic()
         self.animate()
 
+    def _second(self, gear, a, b):
+        """The settings icons stand right to left from the gear, over the first ones; the dock keeps its size if it can."""
+        new = layout.over(self.places, gear, [t.width for t in self.over])
+        start, end = new[0][0], new[-1][0] + new[-1][1]
+        rest = list(zip(self.first, self.places))
+        keep = [(t, p) for t, p in rest if t.key in BOTH and (p[0] >= end or p[0] + p[1] <= start)]
+        kept = {t.key for t, _p in keep}
+        self.under = [(t, p) for t, p in rest if t.key not in kept]
+        self.tiles, self.places = zip(*sorted([*zip(self.over, new), *keep], key=lambda both: both[1][0]))
+        return min(a, start), max(b, end)
+
+    def _fog(self):
+        """The first icons, out of focus and darker."""
+        tall = int(self.tall)
+        picture = cairo.ImageSurface(cairo.FORMAT_ARGB32, self.wide, tall)
+        cr = cairo.Context(picture)
+        for tile, (x, _w, _s) in self.under:
+            if not tile.line:
+                cr.set_source_surface(tile.surface(layout.SIZE), round(x), layout.PAD)
+                cr.paint()
+        out = blurred(Gdk.pixbuf_get_from_surface(picture, 0, 0, self.wide, tall), max(2, round(layout.SIZE * .11)))
+        cr = cairo.Context(out)
+        cr.set_operator(cairo.OPERATOR_ATOP)
+        cr.set_source_rgba(0, 0, 0, .4)
+        cr.paint()
+        return out
+
     def _draw(self, _w, cr):
         cr.set_operator(cairo.OPERATOR_SOURCE)
         cr.set_source_rgba(0, 0, 0, 0)
         cr.paint()
         cr.set_operator(cairo.OPERATOR_OVER)
         cr.translate(0, ease(self.gone) * (self.tall + layout.EDGE + 2))
-        late = self._late()
+        late, turn = self._late(), ease((time.monotonic() - self.turned) / TURN)
+        deep = turn if self.over else 1 - turn
         (a, b), top = (p + e * late for p, e in zip(self.bar, self.ends)), self.height - layout.EDGE - self.tall
         self.glass.paint(cr, lambda inset: rounded(cr, a + inset, top + inset, b - a - 2 * inset, self.tall - 2 * inset,
-                                                   self.tall * .29 - inset), top, self.tall, self.dock.settings["color"])
+                                                   self.tall * (.29 - .17 * deep) - inset), top, self.tall,
+                         self.dock.settings["color"])
         base = self.height - layout.EDGE - layout.PAD
+        if self.over:
+            self.fog = self.fog or self._fog()
+            cr.set_source_surface(self.fog, 0, top)
+            cr.paint()
+        if self.over and deep < 1:                # they come up
+            cr.push_group()
         held = self.pressed[0] if self.pressed and self.dragged else None
         for tile, (x, w, scale) in zip(self.tiles, self.places):
             x += self.off.get(tile.key, 0) * late
@@ -69,6 +106,9 @@ class Paint:
                 self._icon(cr, tile, x + w * late / 2, w * small, scale * small, base - layout.SIZE * scale * late / 2)
             else:
                 self._icon(cr, tile, x, w, scale, base - self._hop(tile.key))
+        if self.over and deep < 1:
+            cr.pop_group_to_source()
+            cr.paint_with_alpha(deep)
         if held and any(t.key == held for t in self.tiles):
             self._icon(cr, *last)
         self._name(cr, base)

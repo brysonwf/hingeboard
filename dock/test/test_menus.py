@@ -14,7 +14,7 @@ try:
 except (ImportError, ValueError) as e:
     raise unittest.SkipTest(str(e)) from e
 
-DOCK = ("Dock Size", "Magnification", "Dock Color", "Hide Automatically", "Show in Dock")
+DOCK = ("Dock Size", "Magnification", "Dock Color", "Desktop Background", "Hide Automatically", "Show in Dock")
 
 
 def labels(menu):
@@ -40,7 +40,8 @@ def an_app(*windows, pinned=True):
 class Menus(unittest.TestCase):
     def setUp(self):
         self.apps = mock.Mock(right={})
-        self.dock = mock.Mock(settings={"size": 56, "zoom": 1.7, "color": "Glass", "hidden": [], "hide": False, "order": []})
+        self.dock = mock.Mock(settings={"size": 56, "zoom": 1.7, "color": "Glass", "hidden": [], "hide": False,
+                                        "order": [], "scene": 15})
 
     def test_a_program(self):
         found = labels(menus.app_menu(self.apps, an_app(a_window("One", True), a_window("Two")), mock.Mock(), mock.Mock()))

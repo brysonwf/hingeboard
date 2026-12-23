@@ -152,10 +152,15 @@ class Tiles:
             if app.key == STAYS:                # the file manager is the hard drive, as on a Mac
                 name, glyph, icon = "Hard Drive", None, Gio.ThemedIcon.new("drive-harddisk")
             (files if app.key == STAYS else apps).append(Tile(app.key, name, glyph, icon, app=app, live=live))
-        groups = [*files, start], apps + self.tray(g) + self.calendar(), self.system(g), self.folders()
+        hard, s = self.system(g), d.status
+        urgent = {"in-use"} | {t.key for t in hard if t.key == "notices" and t.badge or t.app and t.app.windows}
+        if s.percent is not None and s.percent <= 20 and not s.charging:
+            urgent.add("battery")
+        groups = [*files, start], apps + self.tray(g) + self.calendar(), hard, self.folders()
         self.order = order.merged([[t.key for t in group] for group in groups], d.settings["order"])
-        tiles = {t.key: t for group in groups for t in group}
-        return [tiles.get(k) or line(k) for k in order.shown(self.order, tiles)]
+        tiles, names = {t.key: t for group in groups for t in group}, {t.key for t in hard}
+        self.second = [tiles[k] for k in order.second(self.order, names)]
+        return [tiles.get(k) or line(k) for k in order.shown(self.order, order.first(tiles, names, urgent))]
 
     def move(self, tile, to):
         """Dragged along the dock, onto the icon or line `to`. A program that only runs is kept in the dock then."""
@@ -264,16 +269,18 @@ class Tiles:
             out.append(Tile("battery", f"Battery {s.percent}%" + (", charging" if s.charging else ""),
                             icons.battery(s.percent, s.charging),
                             click=d.open_quick("battery"), menu=d.open_quick("battery"), live="battery"))
-        right = d.apps.right                                # stock programs: a click opens them or brings them forward
+        right, setup = d.apps.right, d.apps.setup          # stock programs: a click opens them or brings them forward
         if d.shows("Notifications"):
             new, quiet = d.notices.unseen, d.quick.quiet and d.quick.quiet.get_boolean("do-not-disturb")
             name = f"Notifications: {new} new" if new else "Do Not Disturb is on" if quiet \
                 else "Notifications"
             out.append(Tile("notices", name, icons.bell(new, quiet),
                             click=d.open_notices, menu=d.open_notices, badge=new))
-        app = right.get("matecc.desktop")
-        if app:
-            out.append(Tile(app.key, app.name, g["settings"], app=app))
+        app = right.get(setup)
+        if app:                                             # the system's own settings program, with its own icon
+            out.append(Tile(app.key, app.name, None, app.info.get_icon(), app=app))
+        out.append(Tile("gear", "Settings", g["settings"], click=d.turn,
+                        menu=lambda _e: app and menus.simple((app.name, lambda: self.dock.window._launch(app)))))
         app = right.get("org.gnome.clocks.desktop")
         if app:
             out.append(Tile(app.key, time.strftime("%-I:%M %p", now),

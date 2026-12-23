@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE wallpapers SYSTEM "mate-wp-list.dtd">
+<wallpapers>
+  <wallpaper deleted="false"><name>Aurora</name><filename>/usr/lib/hingeboard/dock/wallpaper/aurora.jpg</filename><options>zoom</options></wallpaper>
+  <wallpaper deleted="false"><name>Bokeh</name><filename>/usr/lib/hingeboard/dock/wallpaper/bokeh.jpg</filename><options>zoom</options></wallpaper>
+  <wallpaper deleted="false"><name>Contours</name><filename>/usr/lib/hingeboard/dock/wallpaper/contours.jpg</filename><options>zoom</options></wallpaper>
+  <wallpaper deleted="false"><name>Dunes</name><filename>/usr/lib/hingeboard/dock/wallpaper/dunes.jpg</filename><options>zoom</options></wallpaper>
+  <wallpaper deleted="false"><name>Facets</name><filename>/usr/lib/hingeboard/dock/wallpaper/facets.jpg</filename><options>zoom</options></wallpaper>
+  <wallpaper deleted="false"><name>Marble</name><filename>/usr/lib/hingeboard/dock/wallpaper/marble.jpg</filename><options>zoom</options></wallpaper>
+  <wallpaper deleted="false"><name>Nebula</name><filename>/usr/lib/hingeboard/dock/wallpaper/nebula.jpg</filename><options>zoom</options></wallpaper>
+  <wallpaper deleted="false"><name>Neon</name><filename>/usr/lib/hingeboard/dock/wallpaper/neon.jpg</filename><options>zoom</options></wallpaper>
+  <wallpaper deleted="false"><name>Peaks</name><filename>/usr/lib/hingeboard/dock/wallpaper/peaks.jpg</filename><options>zoom</options></wallpaper>
+  <wallpaper deleted="false"><name>Planet</name><filename>/usr/lib/hingeboard/dock/wallpaper/planet.jpg</filename><options>zoom</options></wallpaper>
+  <wallpaper deleted="false"><name>Ribbons</name><filename>/usr/lib/hingeboard/dock/wallpaper/ribbons.jpg</filename><options>zoom</options></wallpaper>
+  <wallpaper deleted="false"><name>Shore</name><filename>/usr/lib/hingeboard/dock/wallpaper/shore.jpg</filename><options>zoom</options></wallpaper>
+  <wallpaper deleted="false"><name>Silk</name><filename>/usr/lib/hingeboard/dock/wallpaper/silk.jpg</filename><options>zoom</options></wallpaper>
+</wallpapers>

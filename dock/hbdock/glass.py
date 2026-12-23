@@ -44,10 +44,7 @@ class Glass:
             x, y = (wide - picture.get_width() * zoom) / 2 - left, (high - picture.get_height() * zoom) / 2 - top
             soft = GdkPixbuf.InterpType.BILINEAR
             picture.scale(part, 0, 0, width, height, x, y, zoom, zoom, soft)
-            for _ in range(2):
-                part = part.scale_simple(max(2, width // SOFT), max(2, height // SOFT), GdkPixbuf.InterpType.HYPER)
-                part = part.scale_simple(width, height, soft)
-            self.back = Gdk.cairo_surface_create_from_pixbuf(part, 1, None)
+            self.back = blurred(part, SOFT)
         self.changed()
 
     def paint(self, cr, shape, top, tall, tint):
@@ -70,6 +67,15 @@ class Glass:
         cr.set_source_rgba(0, 0, 0, .3)
         cr.set_line_width(1)
         cr.stroke()
+
+
+def blurred(picture, reach):
+    """By shrinking and stretching it twice."""
+    wide, high = picture.get_width(), picture.get_height()
+    for _ in range(2):
+        picture = picture.scale_simple(max(2, wide // reach), max(2, high // reach), GdkPixbuf.InterpType.HYPER)
+        picture = picture.scale_simple(wide, high, GdkPixbuf.InterpType.BILINEAR)
+    return Gdk.cairo_surface_create_from_pixbuf(picture, 1, None)
 
 
 def rounded(cr, x, y, w, h, r):

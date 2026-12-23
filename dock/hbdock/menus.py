@@ -175,6 +175,12 @@ def dock_menu(menu, dock):
            (("Small", 40), ("Medium", 48), ("Large", 56), ("Larger", 68), ("Huge", 84), ("Giant", 112)), "size")
     choose(sub("Magnification"), (("Off", 1.0), ("A little", 1.35), ("Normal", 1.7), ("A lot", 2.2)), "zoom")
     choose(sub("Dock Color"), [(c, c) for c in glass.TINTS], "color")
+    scene = sub("Desktop Background")
+    now = Gtk.MenuItem(label="Next Design")
+    now.connect("activate", lambda _e: dock.scenes.next())
+    scene.append(now)
+    choose(scene, (("Change Every 5 Minutes", 5), ("Change Every 15 Minutes", 15), ("Change Every Hour", 60),
+                   ("Do Not Change", 0)), "scene")
     hide = Gtk.CheckMenuItem(label="Hide Automatically", active=dock.settings["hide"])
     hide.connect("toggled", lambda e: dock.set(hide=e.get_active()))
     menu.append(hide)

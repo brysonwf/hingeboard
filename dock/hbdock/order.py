@@ -3,6 +3,17 @@
 Only keys, so it can be tested. A saved order also holds the lines, and icons that are away just now: they come back to
 their place."""
 LINES = ("line-1", "line-2", "line-3")
+BOTH = ("gear", "org.gnome.clocks.desktop")   # in the dock with either set of icons
+
+
+def first(keys, hard, urgent):
+    """The dock's first set of icons: without the settings (`hard`), which the gear brings, but with what is urgent."""
+    return {k for k in keys if k in BOTH or k not in hard or k in urgent}
+
+
+def second(order, hard):
+    """The settings icons, in the owner's order."""
+    return [k for k in order if k in hard and k not in BOTH]
 
 
 def part(order, i):

@@ -55,6 +55,19 @@ def place(widths, middle, pointer, amount):
     return [(left + shift, w * s, s) for left, (a, w), s in zip(lefts, rest, scales)], shift, shift + x - GAP
 
 
+def over(places, at, widths):
+    """[(left, width, scale)] of a second row of icons over the first: right to left from icon `at`, or on its other side
+    if only that one has the room."""
+    need, (left, wide, _s) = sum(widths) + GAP * len(widths), places[at]
+    end = places[-1][0] + places[-1][1]
+    x = left - need if left - places[0][0] >= need or end - left - wide < need else left + wide + GAP
+    out = []
+    for w in widths:
+        out.append((x, w, 1.0))
+        x += w + GAP
+    return out
+
+
 def fitting(widths, room, wanted):
     """The icon size at which all fit into the room, magnified too: the wanted one, or smaller.
     widths are at the size of now."""

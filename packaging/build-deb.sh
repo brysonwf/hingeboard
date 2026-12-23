@@ -28,6 +28,7 @@ put 644 usr/lib/systemd/system packaging/systemd/*.service
 put 644 usr/lib/udev/rules.d packaging/udev/*.rules
 put 644 usr/share/icons/Hingeboard desktop/icons/Hingeboard/index.theme
 put 644 usr/share/icons/Hingeboard/scalable desktop/icons/Hingeboard/scalable/*.svg
+put 644 usr/share/mate-background-properties dock/hingeboard-backgrounds.xml
 put 644 usr/share/applications/screensavers desktop/hingeboard-matrix.desktop
 put 644 usr/share/applications desktop/settings/*.desktop
 put 644 usr/share/doc/hingeboard README.md

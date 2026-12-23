@@ -14,7 +14,9 @@ PINNED = ["caja-browser.desktop", "firefox-esr.desktop", "firefox.desktop", "mat
 OURS = {"caja-browser.desktop": "files", "mate-terminal.desktop": "terminal", "mate-system-monitor.desktop": "monitor"}
 
 # stock programs with a place of their own on the right: their windows belong to that icon, not to a second one
-RIGHT = {"matecc.desktop": "Settings", "org.gnome.Calendar.desktop": "Calendar", "org.gnome.clocks.desktop": "Clock"}
+RIGHT = {"org.gnome.Calendar.desktop": "Calendar", "org.gnome.clocks.desktop": "Clock"}
+SETUPS = ("matecc.desktop", "org.gnome.Settings.desktop", "cinnamon-settings.desktop", "systemsettings.desktop",
+          "xfce-settings-manager.desktop")    # the settings program of each desktop
 
 # what the owner may take out of the dock; everything else on the right, and the file manager, always stays
 OPTIONAL = ("Google Voice", "Doorman's number", "Bluetooth devices", "Calendar", "Downloads")
@@ -26,6 +28,12 @@ def by_id(app_id):
         return Gio.DesktopAppInfo.new(app_id)
     except TypeError:                         # not installed
         return None
+
+
+def setup():
+    """This desktop's own settings program: the one that is meant for it, or any that is there."""
+    here = [k for k in SETUPS if by_id(k)]
+    return next((k for k in here if by_id(k).should_show()), here[0] if here else SETUPS[0])
 
 
 class App:
@@ -47,7 +55,7 @@ class Apps:
         self.changed, self.hidden = changed, hidden
         self.apps, self.order, self.classes, self.right = {}, [], {}, {}
         self.settings = {"size": 84, "zoom": 1.7, "color": "Glass", "hidden": ["Doorman's number"], "hide": False,
-                         "order": []}
+                         "order": [], "scene": 15}
         try:
             with open(CONFIG) as f:
                 saved = json.load(f)
@@ -64,6 +72,7 @@ class Apps:
         monitor = Gio.AppInfoMonitor.get()
         monitor.connect("changed", lambda *_: (self.scan(), self.refresh()))
         self.monitor = monitor
+        self.setup = setup()
         self.screen = Wnck.Screen.get_default()
         self.screen.force_update()
         for signal in ("window-opened", "window-closed", "active-window-changed"):
@@ -112,7 +121,7 @@ class Apps:
                 apps[key] = App(key, by_id(key) if key.endswith(".desktop") else None)
             apps[key].windows.append(window)
         self.right = {}
-        for key, name in RIGHT.items():
+        for key, name in {**RIGHT, self.setup: "Settings"}.items():
             if name not in self.settings["hidden"] and (key in apps or by_id(key)):
                 self.right[key] = apps.pop(key, None) or App(key, by_id(key))
                 self.right[key].pinned = False

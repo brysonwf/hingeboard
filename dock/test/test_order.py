@@ -25,6 +25,12 @@ class Order(unittest.TestCase):
     def test_four_groups(self):
         self.assertEqual(look(), "start | web mail | files drive trash | wifi clock")
 
+    def test_two_sets(self):
+        keys, hard = ["start", "web", "wifi", "battery", "gear", "trash"], {"wifi", "battery", "gear"}
+        self.assertEqual(order.first(keys, hard, set()), {"start", "web", "gear", "trash"})
+        self.assertEqual(order.first(keys, hard, {"battery"}), {"start", "web", "battery", "gear", "trash"})
+        self.assertEqual(order.second(keys, hard), ["wifi", "battery"])
+
     def test_launcher_and_drive_move(self):
         self.assertEqual(look(self.drag("start", "line-1", "web")), "web start mail | files drive trash | wifi clock")
         self.assertEqual(look(self.drag("drive", "files")), "start | web mail | drive files trash | wifi clock")

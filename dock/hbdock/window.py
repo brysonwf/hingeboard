@@ -7,7 +7,7 @@ from gi.repository import Gdk, GLib, Gtk
 
 from .apps import STAYS
 from . import glass, layout, menus, strut
-from .paint import BOUNCE, HOPS, SLIDE, Paint, name_room
+from .paint import BOUNCE, HOPS, SLIDE, TURN, Paint, name_room
 
 SLIP = 30                                    # px the pointer may move in a click; more is a drag
 HIDE = .3                                     # seconds: the dock goes off the screen, or comes back
@@ -24,6 +24,7 @@ class DockWindow(Paint, Gtk.Window):
         # pulled: an icon off the dock; taking: the part that takes the mouse
         self.shown = None                     # the menu that is open
         self.leaving, self.slid, self.off, self.ends, self.fresh = 0, 0.0, {}, (0, 0), set()        # paint.slide
+        self.first, self.under, self.over, self.fog, self.turned = [], [], [], None, 0.0             # paint.Fog
         self.measure()
         self.glass = glass.Glass(self.queue_draw)
         self.set_visual(self.get_screen().get_rgba_visual())
@@ -68,14 +69,23 @@ class DockWindow(Paint, Gtk.Window):
         self.put()
         return True
 
-    def update(self, tiles):
+    def update(self, tiles, over=()):
+        """over: the second set of icons, shown over the first."""
         before, bar = {t.key: p[0] for t, p in zip(self.tiles, self.places)}, self.bar
-        self.tiles = tiles
+        turned = bool(over) != bool(self.over)
+        self.tiles, self.first, self.over = tiles, tiles, list(over)
+        if over or turned:
+            self.fog = None                   # drawn again
         for tile in tiles:
             if tile.app and tile.app.windows:
                 self._land(tile.key)
         self._place()
-        self.slide(before, bar)
+        if turned:
+            self.turned = time.monotonic()
+            self.off, self.fresh = {}, set()
+            self.animate()
+        else:
+            self.slide(before, bar)
         self._targets()
         self.queue_draw()
 
@@ -95,7 +105,11 @@ class DockWindow(Paint, Gtk.Window):
 
     def _place(self):
         at = self.leaving if self.pointer is None else self.pointer                    # it shrinks back from where it was
-        self.places, a, b = layout.place([t.width for t in self.tiles], self.wide / 2, at, layout.ease(self.amount))
+        self.places, a, b = layout.place([t.width for t in self.first], self.wide / 2, at,
+                                         0 if self.over else layout.ease(self.amount))
+        gear = next((i for i, t in enumerate(self.first) if t.key == "gear"), None)
+        if self.over and gear is not None:
+            a, b = self._second(gear, a, b)
         self.bar = (a - layout.PAD, b + layout.PAD)
         # hidden: a thin strip at the edge; all of it from the moment it starts to come up, or the pointer that goes on to
         # an icon "leaves" the strip and the dock hides under the click
@@ -131,7 +145,7 @@ class DockWindow(Paint, Gtk.Window):
         self._place()
         self.queue_draw()
         self.ticking = self.amount != goal or self.gone != away or bool(self.starting) \
-            or now - self.slid < SLIDE
+            or now - self.slid < SLIDE or now - self.turned < TURN
         if not self.ticking:
             self._place()                     # the part that takes clicks may have changed
         return self.ticking
@@ -144,7 +158,7 @@ class DockWindow(Paint, Gtk.Window):
             self.dragged = True
             self.pulled = bool(held.app and held.app.pinned and held.key != STAYS) \
                 and event.y < self.height - self.tall - layout.SIZE * 1.3
-            if over is not None and not self.pulled:
+            if over is not None and not self.pulled and not self.over:
                 self.dock.tiles.move(held, self.tiles[over].key)
         if self.amount < 1:
             self.animate()
