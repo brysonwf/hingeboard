@@ -15,7 +15,9 @@ while sleep 3; do # link training, the compositor's new screen
 	was=$(cat $S 2> /dev/null || echo no); [ "$now" = "$was" ] && exit 0
 	if [ $now = no ]; then
 		i=3; while [ $i -lt $KEEP ] && ! there; do sleep 1; i=$((i + 1)); done
-		there && { echo "monitor: back after $i s"; continue; }
+		there && {
+			echo "monitor: back after $i s"; sleep 1
+			systemctl kill -s USR1 --kill-whom=main hingeboard-mate; continue; }
 	fi
 	echo $now > $S; echo "monitor: $now"
 	if [ $now = yes ]; then systemctl start hingeboard-desk; else systemctl stop hingeboard-desk; fi

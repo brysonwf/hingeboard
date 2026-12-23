@@ -34,4 +34,9 @@ export DISPLAY=$DPY XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=MATE XDG_SESSION_DE
 (sleep 1; hingeboard-dock) &
 (sleep 6; to_mate) & # once the dock's tray is there
 mate-session &
-wait $!
+MS=$!
+# The monitor was away for a moment (hingeboard-monitor): the X server's window is still as small as the phone's panel
+# it sat on meanwhile; a change of mode makes it full size again.
+refit() { sleep 1; xrandr --output XWAYLAND0 --mode 1280x720; sleep .5; xrandr --output XWAYLAND0 --mode "$SIZE"; }
+trap refit USR1
+while kill -0 $MS 2> /dev/null; do wait $MS; done

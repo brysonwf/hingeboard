@@ -8,7 +8,7 @@ S=$R/drm/card0-DP-1/status; f=0
 t() { got=$(tr '\n' ' ' < $R/calls 2>/dev/null); [ "$got" = "$2" ] && echo "ok $1" || { echo "FAIL $1: got '$got' want '$2'"; f=1; }; : > $R/calls; }
 echo connected > $S; sh $T; t "plugged in" "start "
 sh $T; t "nothing changed" ""
-echo disconnected > $S; (sleep 1.5; echo connected > $S) & sh $T; wait; t "gone for a moment" ""
+echo disconnected > $S; (sleep 1.5; echo connected > $S) & sh $T; wait; t "gone for a moment" "kill "
 echo disconnected > $S; sh $T; t "gone for good" "stop "
 echo connected > $S; (sleep 0.1; echo disconnected > $S; sleep 1; echo connected > $S) & sh $T; wait; sh $T; t "a flicker at plug-in" "start "
 exit $f
