@@ -11,6 +11,8 @@ OUT=${OUT:-DP-1} DPY=:7
 XAUTHORITY=$XDG_RUNTIME_DIR/xauth_mate
 export XAUTHORITY SHELL="${SHELL:-/bin/bash}" # HOME and USER: from the service
 cd "$HOME" || exit 1
+# a service has no games folders, a login has: without them Start leaves most games out
+export PATH="$PATH:/usr/local/games:/usr/games"
 # the background apps with a window or a tray icon: on this desktop (on the phone's again: hingeboard-env back)
 hingeboard-env keep
 to_mate() {
