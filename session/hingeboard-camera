@@ -1,0 +1,169 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""hingeboard-camera OUTPUT: what the phone's own camera sees, always on the keyboard's panel, next to the lens.
+
+Started by hingeboard-panels while a camera runs. It shows the picture while another program uses one of the phone's
+cameras (the front one as a mirror) and ends when they are off, or when the panels are the phone's again. The X closes the
+camera; a tap makes the picture small (the keyboard is free again), another one big.
+"""
+import glob
+import json
+import os
+import signal
+import subprocess
+import sys
+from ctypes import CDLL
+
+CDLL("libgtk4-layer-shell.so.0")      # before GTK loads the Wayland library, or its windows are ordinary ones
+import gi  # noqa: E402
+
+for part, version in (("Gst", "1.0"), ("Gtk", "4.0"), ("Gdk", "4.0"), ("Graphene", "1.0"), ("Gtk4LayerShell", "1.0")):
+    gi.require_version(part, version)
+from gi.repository import Gdk, GLib, Graphene, Gst, Gtk  # noqa: E402
+from gi.repository import Gtk4LayerShell as Shell  # noqa: E402
+
+NAME = "hingeboard-camera"
+PANELS = "/run/hingeboard-panels"     # there while the phone's screens are Hingeboard's
+APPS = ("snapshot", "cheese")          # only a camera: the X closes them; a video call loses just this picture
+EDGES = Shell.Edge.TOP, Shell.Edge.BOTTOM, Shell.Edge.LEFT, Shell.Edge.RIGHT
+
+
+def cameras_on():
+    """Whether the phone's camera unit is running."""
+    for d in glob.glob("/sys/class/video4linux/video*/device"):
+        if "camss" in os.path.realpath(d + "/driver"):
+            with open(d + "/power/runtime_status") as f:
+                return f.read().strip() == "active"
+    return False
+
+
+def in_use(objects):
+    """(node name, front or back, program, its process) of the phone's camera that another program shows, else None."""
+    every = {o["id"]: (o.get("info") or {}).get("props") or {} for o in objects}
+    props = {o["id"]: every[o["id"]] for o in objects if o.get("type", "").endswith(":Node")}
+    links = [o["info"] for o in objects if o.get("type", "").endswith(":Link") and o.get("info")]
+    for n, p in props.items():
+        if p.get("media.class") == "Video/Source" and p.get("api.libcamera.location") in ("front", "back"):
+            for k in links:
+                user = props.get(k["input-node-id"], {})
+                if k["output-node-id"] == n and user.get("node.name") != NAME:
+                    user = {**every.get(user.get("client.id"), {}), **user}
+                    return (p["node.name"], p["api.libcamera.location"], user.get("application.process.binary", ""),
+                            int(user.get("application.process.id") or 0))
+    return None
+
+
+class Mirror(Gtk.Widget):
+    """The picture, whole, turned like the keys: the panel lies sideways, the hinge at the top."""
+
+    def __init__(self, paintable, mirror):
+        super().__init__(hexpand=True, vexpand=True)
+        self.paintable, self.mirror = paintable, mirror
+        paintable.connect("invalidate-contents", lambda _p: self.queue_draw())
+        paintable.connect("invalidate-size", lambda _p: self.queue_draw())
+
+    def do_snapshot(self, snapshot):
+        w, h = self.get_height(), self.get_width()                     # as seen by the person at the keyboard
+        ratio = self.paintable.get_intrinsic_aspect_ratio() or 16 / 9
+        pw, ph = (w, w / ratio) if w / ratio <= h else (h * ratio, h)
+        snapshot.translate(Graphene.Point().init(h / 2, w / 2))
+        snapshot.rotate(90)
+        snapshot.scale(-1 if self.mirror else 1, 1)
+        snapshot.translate(Graphene.Point().init(-pw / 2, -ph / 2))
+        self.paintable.snapshot(snapshot, pw, ph)
+
+
+class View:
+    def __init__(self, output):
+        self.loop, self.pipe, self.small, self.shown, self.away = GLib.MainLoop(), None, False, None, None
+        monitors = Gdk.Display.get_default().get_monitors()
+        self.monitor = next((m for m in monitors if m.get_connector() == output), None)
+        if not self.monitor:
+            sys.exit(f"{NAME}: no screen called {output}")
+        css = Gtk.CssProvider()
+        css.load_from_string("""window { background: #000; }
+            button { min-width: 88px; min-height: 88px; margin: 24px; padding: 0; border: none; border-radius: 99px;
+                     background: rgba(60, 60, 60, .8); color: #fff; -gtk-icon-size: 40px; }""")
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, 600)
+        self.window = Gtk.Window(title="Camera")
+        Shell.init_for_window(self.window)
+        Shell.set_layer(self.window, Shell.Layer.OVERLAY)
+        Shell.set_namespace(self.window, NAME)
+        Shell.set_monitor(self.window, self.monitor)
+        Shell.set_exclusive_zone(self.window, -1)
+        # the panel lies sideways: its bottom right corner is the top right one of the person at the keyboard
+        self.x = Gtk.Button(icon_name="window-close-symbolic", halign=Gtk.Align.END, valign=Gtk.Align.END)
+        self.x.connect("clicked", lambda _b: self.close())
+        self.box = Gtk.Overlay()
+        self.box.add_overlay(self.x)
+        self.window.set_child(self.box)
+
+    def place(self, small):
+        """The whole panel, or small in the free strip by the hinge, between the microphone and the gamepad."""
+        self.small, g = small, self.monitor.get_geometry()
+        self.x.set_visible(not small)
+        for e in EDGES:
+            Shell.set_anchor(self.window, e, not small or e in (Shell.Edge.TOP, Shell.Edge.RIGHT))
+        tall, wide = round(g.width * 0.11), round(g.width * 0.11 * 16 / 9)
+        Shell.set_margin(self.window, Shell.Edge.RIGHT, round(g.width * 0.063) if small else 0)
+        Shell.set_margin(self.window, Shell.Edge.TOP, round(g.height * 0.59 - wide / 2) if small else 0)
+        self.window.set_default_size(*((tall, wide) if small else (g.width, g.height)))
+
+    def show(self, camera):
+        self.shown = camera
+        node, where = camera[:2]
+        self.pipe = Gst.parse_launch(
+            f'pipewiresrc target-object={node} client-name={NAME} stream-properties="p,node.name={NAME}" ! video/x-raw '
+            "! queue leaky=downstream max-size-buffers=1 max-size-bytes=0 max-size-time=0 "
+            "! gtk4paintablesink name=sink sync=false")
+        picture = Mirror(self.pipe.get_by_name("sink").get_property("paintable"), where == "front")
+        tap = Gtk.GestureClick()
+        tap.connect("released", lambda *_a: self.place(not self.small))
+        picture.add_controller(tap)
+        self.box.set_child(picture)
+        self.place(self.small)
+        self.window.present()
+        self.pipe.set_state(Gst.State.PLAYING)
+
+    def hide(self):
+        self.pipe.set_state(Gst.State.NULL)
+        self.pipe = self.shown = None
+        self.window.set_visible(False)
+
+    def close(self):
+        """The X: a camera program ends; for a video call only this picture goes, until the camera is used anew."""
+        program, process = self.shown[2:]
+        self.away = self.shown
+        self.hide()
+        if program in APPS and process:
+            os.kill(process, signal.SIGTERM)
+
+    def look(self):
+        if not os.path.isdir(PANELS) or not self.pipe and not cameras_on():
+            self.loop.quit()
+            return False
+        try:
+            camera = in_use(json.loads(subprocess.run(["pw-dump"], capture_output=True, timeout=5).stdout))
+        except (ValueError, subprocess.TimeoutExpired):
+            return True
+        if self.pipe and camera != self.shown:
+            self.hide()
+        if camera != self.away:
+            self.away = None
+        if camera and not self.pipe and not self.away:
+            self.show(camera)
+        return True
+
+
+def main():
+    Gst.init(None)
+    if not Gtk.init_check():
+        sys.exit(f"{NAME}: no screen")
+    view = View(sys.argv[1] if len(sys.argv) > 1 else "DSI-2")
+    view.look()
+    GLib.timeout_add(700, view.look)
+    view.loop.run()
+
+
+if __name__ == "__main__":
+    main()

@@ -38,6 +38,17 @@ def run(argv, done=None):
     p.communicate_utf8_async(None, None, finish)
 
 
+def pretty(number):
+    """+15551234567 -> (555) 123-4567; numbers from elsewhere as they are."""
+    m = re.fullmatch(r"\+?1?(\d{3})(\d{3})(\d{4})", number)
+    return f"({m[1]}) {m[2]}-{m[3]}" if m else number
+
+
+def card(status):
+    """What the SIM card's icon is called: the carrier and the phone number."""
+    return " ".join(x for x in (status.carrier, status.number) if x) or "SIM card"
+
+
 def cameras():
     """The video devices that are cameras (a phone's camera unit, or a USB one), not the video decoder."""
     for d in glob.glob("/sys/class/video4linux/video*"):
@@ -52,6 +63,7 @@ class Status:
         self.percent, self.charging, self.volume, self.muted = None, False, 0, False
         self.signal, self.ssid, self.cell = None, "", ""           # signal: percent, in steps of 5
         self.bars, self.kind = 0, ""                               # the mobile network: percent, and LTE or 5G
+        self.sim, self.number, self.carrier = False, "", ""        # a card is in the phone, its phone number, whose it is
         self.cpu, self.ticks = (0,) * 16, None
         self.mic = self.camera = False
         self.low = LowBattery()
@@ -127,6 +139,8 @@ class Status:
             kind = field("modem.generic.access-technologies.value[1]").upper()
             level = field("modem.generic.signal-quality.value")
             kind = {"5GNR": "5G", "UMTS": "3G", "HSPA": "3G", "HSPA+": "3G", "GSM": "2G", "EDGE": "2G"}.get(kind, kind)
-            self._set(cell=f"{name} {kind}, {level}%" if name else "", bars=int(level or 0), kind=kind)
+            sim = field("modem.generic.sim").startswith("/")
+            self._set(sim=sim, carrier=name or (self.carrier if sim else ""), number=pretty(field("modem.generic.own-numbers.value[1]")),
+                      cell=f"{name} {kind}, {level}%" if name else "", bars=int(level or 0), kind=kind)
         run(["mmcli", "-m", "any", "-K"], got)
         return True

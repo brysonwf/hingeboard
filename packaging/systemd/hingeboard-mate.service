@@ -1,6 +1,7 @@
 [Unit]
 Description=MATE desktop on the monitor
-BindsTo=hingeboard-desk.service
+# not bound to hingeboard-desk: it waits while the cable is moved (hingeboard-monitor)
+PartOf=duo-wc.service
 # sound, Doorman and the tray live in the user's own services: they can be gone after the memory ran out (12-22)
 Wants=user@1000.service
 After=hingeboard-desk.service user@1000.service

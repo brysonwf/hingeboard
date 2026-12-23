@@ -108,7 +108,9 @@ def app_menu(apps, app, launch, spread=None):
         if movable or app.windows:
             menu.append(Gtk.SeparatorMenuItem())
         if movable:
-            add("Remove from Dock" if app.pinned else "Keep in Dock", lambda: apps.pin(app.key, not app.pinned))
+            keep = Gtk.CheckMenuItem(label="Keep in Dock", active=app.pinned)
+            keep.connect("toggled", lambda e: apps.pin(app.key, e.get_active()))
+            menu.append(keep)
     if app.windows:
         if len(app.windows) > 1 and spread:
             add("Show All Windows", lambda: spread(app))
