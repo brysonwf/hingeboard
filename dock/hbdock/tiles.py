@@ -13,6 +13,7 @@ from .quick import settings_page
 
 VOICE = "google-voice-tray"
 DOORMAN, SEEN = "doorman-window", os.path.join(GLib.get_user_config_dir(), "hingeboard", "doorman-seen")
+SIM = "hingeboard-sim"
 MESSAGES = os.path.expanduser("~/Voicemail")
 CLASSES = (DOORMAN, "app.doorman.window", VOICE, "org.altbryson.porchlight", "porchlight", "opensnitch-ui")
 
@@ -134,7 +135,8 @@ class Tiles:
     def all(self):
         """Hard drive and Start | programs | settings | Downloads and Trash, or as the owner dragged them (order.py)."""
         d, g = self.dock, icons.GLYPHS
-        start = Tile("start", "Start", g["start"], click=d.open_start, menu=lambda _e: menus.start_menu(d, d.open_start))
+        start = Tile("start", "Start", None, Gio.ThemedIcon.new_from_names(["hingeboard-apps", "view-app-grid"]), click=d.open_start,
+                     menu=lambda _e: menus.start_menu(d, d.open_start))
         apps, files = [], []
         for app in d.apps.items():
             glyph, live = (icons.cpu(d.status.cpu), "cpu") if app.glyph == "monitor" else (g.get(app.glyph), None)
@@ -253,6 +255,10 @@ class Tiles:
         if s.cell and d.shows("Mobile network"):
             out.append(Tile("mobile", s.cell, icons.mobile(s.bars, s.kind), click=d.open_mobile, menu=d.open_mobile,
                             live="mobile"))
+        if s.sim and d.shows("SIM card") and GLib.find_program_in_path(SIM):
+            show = start_program(SIM)
+            out.append(Tile("sim", "SIM card", None, Gio.ThemedIcon.new("sim-card"), click=show,
+                            menu=lambda _e: menus.program("SIM card", lambda: show(None), [])))
         if d.shows("Sound"):
             out.append(Tile("sound", f"Sound {s.volume}%" + (", muted" if s.muted else ""), icons.sound(s.volume, s.muted),
                             click=d.open_quick("sound"), menu=d.open_quick("sound"), live="sound"))

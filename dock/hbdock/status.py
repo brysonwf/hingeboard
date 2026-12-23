@@ -52,6 +52,7 @@ class Status:
         self.percent, self.charging, self.volume, self.muted = None, False, 0, False
         self.signal, self.ssid, self.cell = None, "", ""           # signal: percent, in steps of 5
         self.bars, self.kind = 0, ""                               # the mobile network: percent, and LTE or 5G
+        self.sim = False                                           # a card is in the phone
         self.cpu, self.ticks = (0,) * 16, None
         self.mic = self.camera = False
         self.low = LowBattery()
@@ -127,6 +128,7 @@ class Status:
             kind = field("modem.generic.access-technologies.value[1]").upper()
             level = field("modem.generic.signal-quality.value")
             kind = {"5GNR": "5G", "UMTS": "3G", "HSPA": "3G", "HSPA+": "3G", "GSM": "2G", "EDGE": "2G"}.get(kind, kind)
-            self._set(cell=f"{name} {kind}, {level}%" if name else "", bars=int(level or 0), kind=kind)
+            self._set(sim=field("modem.generic.sim").startswith("/"),
+                      cell=f"{name} {kind}, {level}%" if name else "", bars=int(level or 0), kind=kind)
         run(["mmcli", "-m", "any", "-K"], got)
         return True
