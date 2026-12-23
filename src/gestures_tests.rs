@@ -292,12 +292,9 @@ fn three_or_four_fingers_swipe_once() {
         p.out
     };
     for n in [3, 4] {
-        for (by, way) in [
-            ((0.0, -30.0), Way::Up),
-            ((4.0, 25.0), Way::Down),
-            ((-40.0, 5.0), Way::Left),
-            ((15.0, 0.0), Way::Right),
-        ] {
+        for (by, way) in
+            [((0.0, -30.0), Way::Up), ((4.0, 25.0), Way::Down), ((-40.0, 5.0), Way::Left), ((15.0, 0.0), Way::Right)]
+        {
             assert_eq!(run(n, by), [Out::Swipe(way)], "{n} fingers {by:?}");
         }
         assert!(run(n, (0.0, -6.0)).is_empty(), "too short");
