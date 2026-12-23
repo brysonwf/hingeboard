@@ -277,7 +277,7 @@ class Tiles:
         if app:                                             # the system's own settings program, with its own icon
             out.append(Tile(app.key, app.name, None, app.info.get_icon(), app=app))
         out.append(Tile("gear", "Settings", g["settings"], click=d.turn,
-                        menu=lambda _e: app and menus.simple((app.name, lambda: self.dock.window._launch(app)))))
+                        menu=lambda _e, a=app: a and menus.simple((a.name, lambda: self.dock.window._launch(a)))))
         app = right.get("org.gnome.clocks.desktop")
         if app:
             out.append(Tile(app.key, time.strftime("%-I:%M %p", now),
