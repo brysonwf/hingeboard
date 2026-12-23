@@ -196,9 +196,11 @@ class Tiles:
             out.append(Tile("voice", "Google Voice" + (": something new" if new else ""), g["voice-new" if new else "voice"],
                             click=lambda e: self.voice(voice, e.time), menu=self.voice_menu(voice)))
         if d.shows("Doorman") and GLib.find_program_in_path(DOORMAN):
-            out.append(Tile("doorman", "Doorman", None, Gio.ThemedIcon.new("app.doorman"), click=self.doorman,
+            new = new_messages()                            # the light on its answering machine is on
+            icon = Gio.ThemedIcon.new_from_names(["app.doorman-new", "app.doorman"][not new:])
+            out.append(Tile("doorman", f"Doorman: {new} new" if new else "Doorman", None, icon, click=self.doorman,
                             menu=lambda e: menus.program("Doorman", lambda: self.doorman(e), self.windows("doorman")),
-                            badge=new_messages() if d.shows("Doorman's number") else 0))
+                            badge=new if d.shows("Doorman's number") else 0))
         if d.shows("Porchlight") and GLib.find_program_in_path("porchlight"):
             out.append(Tile("porchlight", "Porchlight", g["porchlight"], click=start_program("porchlight"),
                             menu=lambda _e: menus.program("Porchlight", lambda: start_program("porchlight")(None),
