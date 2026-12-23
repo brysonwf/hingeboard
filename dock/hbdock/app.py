@@ -4,7 +4,7 @@ import signal
 
 from gi.repository import Gio, GLib, Gtk
 
-from . import drops, folders, layout, menus, notices, panels
+from . import drops, folders, layout, menus, notices, panelkeys, panels
 from .apps import Apps
 from .bluetooth import Bluetooth
 from .quick import Quick
@@ -24,7 +24,8 @@ class Dock:
         self.notice_list = notices.NoticeList(self.notices)
         self.apps = Apps(self.changed, ours)
         self.settings = self.apps.settings
-        layout.SIZE, layout.ZOOM = self.settings["size"], self.settings["zoom"]
+        layout.ZOOM = self.settings["zoom"]
+        layout.resize(self.settings["size"])
         self.tiles, self.window = Tiles(self), DockWindow(self)
         self.start, self.quick = panels.Start(self.apps), Quick(self)
         Gio.AppInfoMonitor.get().connect("changed", lambda *_: self.start.fill())
@@ -35,6 +36,8 @@ class Dock:
         for card in self.cards:
             card.connect("hide", lambda _c: self.window.settle())
             card.connect("hide", lambda _c: self.window.animate())
+            card.connect("show", lambda _c: self.window.animate())          # opened by a key: the dock comes up under it
+        self.keys = panelkeys.PanelKeys(self.open_start)
         self.ready = True
         self.window.show()
         self._update()
@@ -57,7 +60,8 @@ class Dock:
     def set(self, **values):
         """A change from the dock's own settings menu."""
         self.settings.update(values)
-        layout.SIZE, layout.ZOOM = self.settings["size"], self.settings["zoom"]
+        layout.ZOOM = self.settings["zoom"]
+        layout.resize(self.settings["size"])
         self.apps.save()
         self.apps.refresh()
         self.window.put()
@@ -108,9 +112,7 @@ class Dock:
         self.overview.toggle(app)
 
     def _pop(self, menu, event):
-        self.menu = menu                      # kept: a menu nobody holds goes away
-        menu.connect("deactivate", self.window.settle)
-        menu.popup_at_pointer(event)
+        self.window.stand(menu, event)
 
 
 def main(argv):

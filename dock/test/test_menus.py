@@ -77,15 +77,15 @@ class Menus(unittest.TestCase):
         self.assertEqual(labels(start.get_children()[-1].get_submenu()), list(DOCK))
 
     def test_what_the_window_shows(self):
-        w = mock.Mock(dock=self.dock, shown=None)
+        w = mock.Mock(dock=self.dock)
         event = mock.Mock()
-        with mock.patch.object(Gtk.Menu, "popup_at_pointer"):
-            window.DockWindow._menu(w, tiles.Tile("in-use", "In use: microphone"), event)
-            self.assertIsNone(w.shown)
-            window.DockWindow._menu(w, tiles.Tile("x", "X", menu=lambda _e: menus.simple(("Open", mock.Mock()))), event)
-            self.assertEqual(labels(w.shown), ["Open"])
-            window.DockWindow._menu(w, None, event)
-            self.assertEqual(labels(w.shown), list(DOCK))
+        window.DockWindow._menu(w, tiles.Tile("in-use", "In use: microphone"), event)
+        window.DockWindow._menu(w, tiles.Tile("own", "shows its own", menu=lambda _e: None), event)
+        w.stand.assert_not_called()
+        window.DockWindow._menu(w, tiles.Tile("x", "X", menu=lambda _e: menus.simple(("Open", mock.Mock()))), event)
+        self.assertEqual(labels(w.stand.call_args[0][0]), ["Open"])
+        window.DockWindow._menu(w, None, event)
+        self.assertEqual(labels(w.stand.call_args[0][0]), list(DOCK))
 
 
 if __name__ == "__main__":

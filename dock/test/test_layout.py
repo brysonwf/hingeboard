@@ -39,24 +39,27 @@ class Layout(unittest.TestCase):
     def test_a_narrow_screen_gets_smaller_icons(self):
         size = layout.fitting(WIDTHS, 700, 56)
         self.assertLess(size, 56)
-        self.assertLessEqual(sum(w * size / layout.SIZE for w in WIDTHS) + layout.GAP * (len(WIDTHS) - 1), 700)
+        self.assertLessEqual(sum(w * size / layout.SIZE for w in WIDTHS) + size * layout.BETWEEN * (len(WIDTHS) - 1), 700)
         self.assertEqual(layout.fitting(WIDTHS, 3840, 56), 56)
 
+    def test_easing_starts_and_ends_softly(self):
+        self.assertEqual([layout.ease(t) for t in (-1, 0, .5, 1, 2)], [0, 0, .5, 1, 1])
+        self.assertLess(layout.ease(.1), .05)
 
     def test_magnified_it_still_fits(self):
         old = layout.SIZE
         try:
             for wanted in (56, 84, 112):
                 size = layout.fitting([old] * 28, 2400, wanted)
-                layout.SIZE = size
+                layout.resize(size)
                 _p, a, b = layout.place([size] * 28, 1200, None, 0)
                 for x in range(int(a), int(b), 7):
                     _p, left, right = layout.place([size] * 28, 1200, x, 1)
                     self.assertGreaterEqual(left, 0, (wanted, size, x))
                     self.assertLessEqual(right, 2400, (wanted, size, x))
-                layout.SIZE = old
+                layout.resize(old)
         finally:
-            layout.SIZE = old
+            layout.resize(old)
 
 
 if __name__ == "__main__":

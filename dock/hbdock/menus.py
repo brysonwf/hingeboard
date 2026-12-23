@@ -104,8 +104,10 @@ def app_menu(apps, app, launch, spread=None):
             entry.set_submenu(simple(*((name[:60], lambda u=uri: app.info.launch_uris(
                 [u], Gdk.Display.get_default().get_app_launch_context())) for name, uri in files)))
             menu.append(entry)
-        menu.append(Gtk.SeparatorMenuItem())
-        if app.key not in apps.right and app.key != STAYS:
+        movable = app.key not in apps.right and app.key != STAYS
+        if movable or app.windows:
+            menu.append(Gtk.SeparatorMenuItem())
+        if movable:
             add("Remove from Dock" if app.pinned else "Keep in Dock", lambda: apps.pin(app.key, not app.pinned))
     if app.windows:
         if len(app.windows) > 1 and spread:

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""The bar as a sheet of glass: the wallpaper behind it, blurred, with a tint, a sheen and a bright rim.
+"""The bar as frosted glass, as on a Mac: the wallpaper behind it, blurred, an even tint and a hairline rim.
 
 MATE's window manager cannot blur what is behind a window, so the dock blurs the wallpaper itself: once, not per frame.
 """
@@ -8,7 +8,8 @@ import math
 import cairo
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib
 
-TINTS = {"Glass": (1, 1, 1, .16), "Purple": (.5, .42, .95, .5), "Blue": (.25, .5, .98, .5), "Dark": (.06, .06, .1, .62)}
+TINTS = {"Glass": (1, 1, 1, .24), "Purple": (.45, .38, .85, .45), "Blue": (.25, .48, .92, .45),
+         "Dark": (.1, .1, .13, .55)}
 SCHEMA, KEY = "org.mate.background", "picture-filename"
 SOFT = 22                                     # px: how far the blur reaches
 
@@ -57,21 +58,16 @@ class Glass:
             cr.fill_preserve()
         r, g, b, a = TINTS.get(tint, TINTS["Glass"])
         cr.set_source_rgba(r, g, b, a if self.back else max(a, .45))
-        cr.fill_preserve()
-        sheen = cairo.LinearGradient(0, top, 0, top + tall)
-        for at, alpha in ((0, .34), (.42, .1), (.5, .02), (.85, .02), (1, .14)):
-            sheen.add_color_stop_rgba(at, 1, 1, 1, alpha)
-        cr.set_source(sheen)
         cr.fill()
         rim = cairo.LinearGradient(0, top, 0, top + tall)
-        for at, alpha in ((0, .85), (.35, .28), (.7, .2), (1, .5)):
-            rim.add_color_stop_rgba(at, 1, 1, 1, alpha)
-        shape(.75)
+        rim.add_color_stop_rgba(0, 1, 1, 1, .42)
+        rim.add_color_stop_rgba(1, 1, 1, 1, .2)
+        shape(.5)
         cr.set_source(rim)
-        cr.set_line_width(1.5)
+        cr.set_line_width(1)
         cr.stroke()
         shape(-.5)
-        cr.set_source_rgba(0, 0, 0, .28)
+        cr.set_source_rgba(0, 0, 0, .3)
         cr.set_line_width(1)
         cr.stroke()
 

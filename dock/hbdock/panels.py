@@ -12,7 +12,8 @@ CENTERS = ("matecc.desktop", "org.duo2os.Settings.desktop")
 
 def belongs(info):
     """Pages of the control center are found there, not in Start."""
-    return info.should_show() and ("Settings" not in (info.get_categories() or "").split(";") or info.get_id() in CENTERS)
+    kinds = (info.get_categories() or "").split(";")
+    return info.should_show() and "Screensaver" not in kinds and ("Settings" not in kinds or info.get_id() in CENTERS)
 
 CSS = b"""
 window.hb { background: transparent; }

@@ -20,7 +20,16 @@ def ours(window):
     return (window.get_class_group_name() or "").lower() in CLASSES
 
 
+def line(key):
+    """The thin line between two parts of the dock."""
+    tile = Tile(key, "")
+    tile.width, tile.line = max(1, round(layout.SIZE * .02)), True
+    return tile
+
+
 class Tile:
+    line = False
+
     def __init__(self, key, name, glyph=None, icon=None, click=None, menu=None, app=None, badge=0, live=None):
         self.key, self.name, self.glyph, self.icon, self.click, self.menu = key, name, glyph, icon, click, menu
         self.app, self.badge, self.live = app, badge, live
@@ -140,7 +149,7 @@ class Tiles:
             name = f"Activity: processor {d.status.cpu[-1]}%" if live else app.name
             icon = app.info.get_icon() if app.info else Gio.ThemedIcon.new(app.key)
             out.append(Tile(app.key, name, glyph, icon, app=app, live=live))
-        out += self.tray(g) + self.system(g)
+        out += [line("line-apps"), *self.tray(g), *self.system(g), line("line-places")]
         if d.downloads and d.shows("Downloads"):
             out.append(Tile("downloads", "Downloads", None, Gio.ThemedIcon.new("folder-download"), click=d.open_downloads,
                             menu=lambda _e: menus.folder_menu(d.downloads.path, lambda: d.set(
