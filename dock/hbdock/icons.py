@@ -135,11 +135,10 @@ def calendar(month, day):
         f'<text x="50" y="82" {WORD} font-size="50" font-weight="600" fill="#26243a">{day}</text>')
 
 
-def clock(now, half):
-    """The time, as large as a tile allows."""
-    size = 29 if len(now) > 4 else 35
-    return DARK, (f'<text x="50" y="57" {WORD} font-size="{size}" font-weight="700" fill="#fff">{now}</text>'
-                  f'<text x="50" y="81" {WORD} font-size="17" font-weight="600" fill="#b9b6d8">{half}</text>')
+def clock(hour, minute):
+    """The hour over the minutes, as on an Android phone."""
+    return DARK, "".join(f'<text x="50" y="{y}" {WORD} font-size="45" font-weight="700" fill="{color}">{part}</text>'
+                         for part, y, color in ((hour, 47, "#fff"), (minute, 85, "#b8a9ff")))
 
 
 def sound(percent, muted):

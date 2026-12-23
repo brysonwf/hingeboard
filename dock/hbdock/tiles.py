@@ -178,6 +178,6 @@ class Tiles:
         app = right.get("org.gnome.clocks.desktop")
         if app:
             out.append(Tile(app.key, time.strftime("%-I:%M %p", now),
-                            icons.clock(time.strftime("%-I:%M", now), time.strftime("%p", now)),
+                            icons.clock(time.strftime("%I", now), time.strftime("%M", now)),
                             app=app, live="clock"))
         return out
