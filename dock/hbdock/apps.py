@@ -17,7 +17,7 @@ OURS = {"caja-browser.desktop": "files", "mate-terminal.desktop": "terminal", "m
 RIGHT = {"matecc.desktop": "Settings", "org.gnome.Calendar.desktop": "Calendar", "org.gnome.clocks.desktop": "Clock"}
 
 # what the owner may take out of the dock; everything else on the right, and the file manager, always stays
-OPTIONAL = ("Google Voice", "Doorman's number", "Bluetooth devices", "Calendar")
+OPTIONAL = ("Google Voice", "Doorman's number", "Bluetooth devices", "Calendar", "Downloads")
 STAYS = "caja-browser.desktop"
 
 

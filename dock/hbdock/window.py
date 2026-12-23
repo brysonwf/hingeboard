@@ -23,8 +23,9 @@ class DockWindow(Gtk.Window):
                          app_paintable=True, title="Hingeboard dock", resizable=False, accept_focus=False)
         self.dock, self.tiles, self.places, self.bar = dock, [], [], (0, 0)
         self.pointer, self.amount, self.ticking, self.pressed, self.dragged = None, 0.0, False, None, False
-        self.starting, self.gone, self.pulled, self.taking = {}, 0.0, False, None
-        # gone: 0 shown .. 1 hidden; pulled: an icon off the dock; taking: the part that takes the mouse
+        self.starting, self.gone, self.pulled, self.taking, self.hint = {}, 0.0, False, None, None
+        # hint: what a dragged file would do here; gone: 0 shown .. 1 hidden;
+        # pulled: an icon off the dock; taking: the part that takes the mouse
         self.measure()
         self.glass = glass.Glass(self.queue_draw)
         self.set_visual(self.get_screen().get_rgba_visual())
@@ -179,7 +180,7 @@ class DockWindow(Gtk.Window):
         i = None if self.pointer is None or self.pressed and not self.pulled else layout.hit(self.places, self.pointer)
         if i is None or self.amount < .5:
             return
-        name = "Remove from Dock" if self.pulled else self.tiles[i].name
+        name = "Remove from Dock" if self.pulled else self.hint or self.tiles[i].name
         x, w, scale = self.places[i]
         wide, y = self._words(cr, name, 15, False)[1] + 22, base - layout.SIZE * scale - 38
         rounded(cr, x + w / 2 - wide / 2, y, wide, 28, 9)
@@ -226,6 +227,14 @@ class DockWindow(Gtk.Window):
         if self.amount < 1:
             self.animate()
         self._place()
+        self.queue_draw()
+
+    def hold(self, x, hint):
+        """A file is dragged over the dock at x (None: not any more)."""
+        self.leaving, self.pointer, self.hint = self.pointer or 0 if x is None else x, x, hint
+        self.animate()
+        if x is not None:
+            self._place()
         self.queue_draw()
 
     def _leave(self, _w, event):

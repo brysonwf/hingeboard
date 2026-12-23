@@ -7,8 +7,8 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 try:
-    from gi.repository import Gtk
     from hbdock import apps, menus, tiles, window
+    from gi.repository import Gtk
     if not Gtk.init_check()[0]:
         raise ImportError("no display")
 except (ImportError, ValueError) as e:
@@ -29,6 +29,7 @@ def a_window(name, active=False, small=False):
 
 def an_app(*windows, pinned=True):
     info = mock.Mock()
+    info.get_executable.return_value = "firefox"
     info.list_actions.return_value = ["new-private-window"]
     info.get_action_name.return_value = "New Private Window"
     app = apps.App("firefox.desktop", info)

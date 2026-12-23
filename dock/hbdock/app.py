@@ -4,7 +4,7 @@ import signal
 
 from gi.repository import Gio, GLib, Gtk
 
-from . import layout, menus, notices, panels
+from . import drops, folders, layout, menus, notices, panels
 from .apps import Apps
 from .bluetooth import Bluetooth
 from .quick import Quick
@@ -27,7 +27,10 @@ class Dock:
         self.tiles, self.window = Tiles(self), DockWindow(self)
         self.start, self.quick = panels.Start(self.apps), Quick(self)
         Gio.AppInfoMonitor.get().connect("changed", lambda *_: self.start.fill())
-        for card in (self.start, self.quick, self.notice_list):
+        self.drops, path = drops.Drops(self.window), folders.downloads()
+        self.downloads = folders.Folder(path) if path else None
+        self.cards = [c for c in (self.start, self.quick, self.notice_list, self.downloads) if c]
+        for card in self.cards:
             card.connect("hide", lambda _c: self.window.settle())
             card.connect("hide", lambda _c: self.window.animate())
         self.ready = True
@@ -44,7 +47,7 @@ class Dock:
 
     def card_open(self):
         """A pop-up stands on the dock: it must not slide away under it."""
-        return any(c.get_visible() for c in (self.start, self.quick, self.notice_list))
+        return any(c.get_visible() for c in self.cards)
 
     def shows(self, name):
         return name not in self.settings["hidden"]
@@ -76,6 +79,9 @@ class Dock:
 
     def open_start(self, event=None):
         self.start.toggle(*self.above("start"), event.time if event else 0)
+
+    def open_downloads(self, event):
+        self.downloads.toggle(*self.above("downloads"), event.time)
 
     def open_quick(self, key):
         return lambda event: self.quick.toggle(key, *self.above(key), event.time)

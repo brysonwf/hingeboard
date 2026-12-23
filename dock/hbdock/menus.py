@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The right-click menus, each about its own icon, like a Mac's dock. The dock's settings: on the bar's ends and Start."""
+import os
+
 from gi.repository import Gdk, GLib, Gtk
 
 from . import glass
 from .apps import OPTIONAL, STAYS
+from .files import open_path
 from .quick import settings_page
 
 
@@ -26,6 +29,19 @@ def program(name, start, windows):
     if windows:
         rows += [None, ("Quit", lambda: [w.close(Gtk.get_current_event_time()) for w in windows])]
     return simple(*rows)
+
+
+def folder_menu(path, remove):
+    return simple(("Open in Files", lambda: open_path(path)), None, ("Remove from Dock", remove))
+
+
+def recent(info, most=8):
+    """The files this program opened last, from the list every GTK program writes to: [(name, uri)]."""
+    program = os.path.basename(info.get_executable() or "")
+    names = {str(n).lower() for n in (info.get_name(), info.get_display_name(), program) if n}
+    found = [i for i in Gtk.RecentManager.get_default().get_items()
+             if names & {a.lower() for a in i.get_applications()} and i.is_local() and i.exists()]
+    return [(i.get_display_name(), i.get_uri()) for i in sorted(found, key=lambda i: -i.get_modified())[:most]]
 
 
 def trash_menu(full, start):
@@ -82,6 +98,12 @@ def app_menu(apps, app, launch):
             if app.info.get_action_name(action).lower() not in ("new window", "open a new window"):
                 add(app.info.get_action_name(action), lambda a=action: app.info.launch_action(
                     a, Gdk.Display.get_default().get_app_launch_context()))
+        files = recent(app.info)
+        if files:
+            entry = Gtk.MenuItem(label="Open Recent")
+            entry.set_submenu(simple(*((name[:60], lambda u=uri: app.info.launch_uris(
+                [u], Gdk.Display.get_default().get_app_launch_context())) for name, uri in files)))
+            menu.append(entry)
         menu.append(Gtk.SeparatorMenuItem())
         if app.key not in apps.right and app.key != STAYS:
             add("Remove from Dock" if app.pinned else "Keep in Dock", lambda: apps.pin(app.key, not app.pinned))

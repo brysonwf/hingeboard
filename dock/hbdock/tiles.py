@@ -141,6 +141,10 @@ class Tiles:
             icon = app.info.get_icon() if app.info else Gio.ThemedIcon.new(app.key)
             out.append(Tile(app.key, name, glyph, icon, app=app, live=live))
         out += self.tray(g) + self.system(g)
+        if d.downloads and d.shows("Downloads"):
+            out.append(Tile("downloads", "Downloads", None, Gio.ThemedIcon.new("folder-download"), click=d.open_downloads,
+                            menu=lambda _e: menus.folder_menu(d.downloads.path, lambda: d.set(
+                                hidden=[*d.settings["hidden"], "Downloads"]))))
         full = trash_full()
         name = "user-trash-full" if full else "user-trash"
         out.append(Tile("trash", "Trash" if full else "Trash is empty", None, Gio.ThemedIcon.new(name),

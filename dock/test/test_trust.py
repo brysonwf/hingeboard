@@ -9,8 +9,8 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 try:
-    from gi.repository import GdkPixbuf, GLib, Gtk
     from hbdock import apps, icons, notices, tray, window
+    from gi.repository import GdkPixbuf, GLib, Gtk
     if not Gtk.init_check()[0]:
         raise ImportError("no display")
 except (ImportError, ValueError) as e:

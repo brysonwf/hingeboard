@@ -2,7 +2,7 @@
 """Files by name for the Start menu: `find` in the home folder, hidden ones left out. No index to keep, always up to date."""
 import os
 
-from gi.repository import Gio, GLib, Gtk, Pango
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango
 
 from .status import run
 
@@ -14,6 +14,14 @@ def command(text, home):
     literal = "".join("\\" + c if c in "*?[]\\" else c for c in text)
     return ["timeout", "3", "find", home, "-maxdepth", "8", "-mindepth", "1", "-name", ".*", "-prune", "-o",
             "-iname", f"*{literal}*", "-print"]
+
+
+def open_path(path):
+    try:
+        context = Gdk.Display.get_default().get_app_launch_context()
+        Gio.AppInfo.launch_default_for_uri(GLib.filename_to_uri(path), context)
+    except GLib.Error:                                      # no program for it: show where it is
+        run(["caja", "--select", path])
 
 
 class Files(Gtk.Box):
@@ -57,7 +65,4 @@ class Files(Gtk.Box):
 
     def _open(self, _button, path):
         self.opened()
-        try:
-            Gio.AppInfo.launch_default_for_uri(GLib.filename_to_uri(path), self.get_display().get_app_launch_context())
-        except GLib.Error:                                  # no program for it: show where it is
-            run(["caja", "--select", path])
+        open_path(path)
