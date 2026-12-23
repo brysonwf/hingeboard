@@ -36,15 +36,14 @@ g org.mate.session idle-delay 15; g org.mate.screensaver lock-enabled false # th
 # it does not start by itself for now: with it running on a dark monitor the memory filled up in half an hour (12-22)
 g org.mate.screensaver idle-activation-enabled false
 g org.mate.screensaver mode single; g org.mate.screensaver themes "['screensavers-hingeboard-matrix']"
-# the desktop: a hard drive, the trash, every drive that is plugged in, and the SIM card (Doorman's), in one column
+# the desktop: a hard drive, the trash, every drive that is plugged in, and the SIM card (Doorman's) (MATE places them)
 desk=$(xdg-user-dir DESKTOP 2> /dev/null) || desk=$HOME/Desktop
 if [ -d "$desk" ] && [ ! -e "$desk/hard-drive.desktop" ]; then
   printf "[Desktop Entry]\nType=Application\nName=Hard Drive\nIcon=drive-harddisk\nExec=caja /\n" > "$desk/hard-drive.desktop"
   chmod 755 "$desk/hard-drive.desktop"
-  gio set "$desk/hard-drive.desktop" metadata::caja-icon-position 16,10 2> /dev/null
 fi
 if [ ! -e "$HOME/.config/caja/desktop-metadata" ]; then
   mkdir -p "$HOME/.config/caja"
-  printf '[directory]\ncaja-icon-view-keep-aligned=true\n\n[trash]\ncaja-icon-position=16,158\n' > "$HOME/.config/caja/desktop-metadata"
+  printf '[directory]\ncaja-icon-view-keep-aligned=true\n' > "$HOME/.config/caja/desktop-metadata"
 fi
 mkdir -p "$HOME/.config/hingeboard" && : > "$HOME/.config/hingeboard/mate-set"
