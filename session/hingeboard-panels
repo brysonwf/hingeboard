@@ -43,7 +43,8 @@ else
 		"HINGEBOARD_OUTPUT=$KEYS_OUTPUT" HINGEBOARD_ROTATE=0 hingeboard --trackpad --output "$KEYS_OUTPUT" --rotate 0
 	P=$! K=$!
 fi
-trap 'kill $P $K 2> /dev/null' INT TERM
+TOLD=
+trap 'TOLD=1; kill $P $K 2> /dev/null' INT TERM
 
 # A computer's keyboard does not go dark under its user (fingers on the trackpad are not the phone's to count): the screens
 # stay on while the computer is awake, and get their timeout back when it sleeps and at the end.
@@ -69,4 +70,6 @@ kill $P $K 2> /dev/null
 wait
 [ -z "$C" ] || hingeboard-usb off # the computer loses the keyboard, the trackpad and the files
 [ "$1" != desk ] || buttons reset
+# closed by hand: the monitor's desktop goes too (told to stop, the monitor is only away: hingeboard-monitor)
+[ "$1" != desk ] || [ -n "$TOLD" ] || systemctl stop --no-block hingeboard-mate
 exit 0

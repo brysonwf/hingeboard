@@ -3,7 +3,26 @@
 # A monitor is there: Hingeboard on the panels. It is gone: a phone again. Run by udev at a display change and at boot
 # (hingeboard-monitor.service); acts on the change only, so closing Hingeboard with the monitor plugged stays closed.
 S=/run/hingeboard-monitor
-KEEP=20 # seconds a monitor may be away before the desktop (and its open windows) is closed
+KEEP=10 # seconds a monitor may be away before the phone has its screens back
+HOLD=30min # and the desktop with its open windows waits behind the phone's for this long, then it is closed
+WINDOW=org.freedesktop.Xwayland # the desktop, to the compositor
+export DUO_WC_SOCKET=/run/duo-wc/admin.sock
+phone() {
+	systemctl stop hingeboard-desk
+	systemctl is-active --quiet hingeboard-mate || return 0
+	systemctl kill -s USR2 --kill-whom=main hingeboard-mate
+	duoctl minimize_window $WINDOW > /dev/null
+	systemctl stop hingeboard-close.timer 2> /dev/null
+	systemd-run --quiet --collect --on-active=$HOLD --unit=hingeboard-close systemctl stop hingeboard-mate
+}
+desk() {
+	systemctl stop hingeboard-close.timer 2> /dev/null
+	systemctl is-active --quiet hingeboard-mate && waiting=1 || waiting=
+	systemctl start hingeboard-desk
+	[ -n "$waiting" ] || return 0
+	duoctl activate_window $WINDOW > /dev/null
+	systemctl kill -s USR1 --kill-whom=main hingeboard-mate
+}
 there() {
 	for s in /sys/class/drm/card*-DP-*/status /sys/class/drm/card*-HDMI-*/status; do
 		[ "$(cat "$s" 2> /dev/null)" = connected ] && return 0; done
@@ -20,5 +39,5 @@ while sleep 3; do # link training, the compositor's new screen
 			systemctl kill -s USR1 --kill-whom=main hingeboard-mate; continue; }
 	fi
 	echo $now > $S; echo "monitor: $now"
-	if [ $now = yes ]; then systemctl start hingeboard-desk; else systemctl stop hingeboard-desk; fi
+	if [ $now = yes ]; then desk; else phone; fi
 done

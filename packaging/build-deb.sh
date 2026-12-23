@@ -87,7 +87,7 @@ PI
 cat > "$D/DEBIAN/prerm" <<'PR'
 #!/bin/sh
 [ "$1" = remove ] || exit 0
-systemctl disable --now --quiet hingeboard-monitor.service hingeboard-desk.service hingeboard-trackpad.service 2> /dev/null || true
+systemctl disable --now --quiet hingeboard-monitor.service hingeboard-desk.service hingeboard-mate.service hingeboard-trackpad.service 2> /dev/null || true
 PR
 cat > "$D/DEBIAN/postrm" <<'PO'
 #!/bin/sh

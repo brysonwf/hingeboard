@@ -1,15 +1,32 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
-# session/hingeboard-monitor against a fake /sys: a short monitor drop must not close the desktop. Run: sh test/test_monitor.sh
+# session/hingeboard-monitor against a fake /sys: moving the cable must not close the desktop. Run: sh test/test_monitor.sh
 R=$(mktemp -d); mkdir -p $R/bin $R/drm/card0-DP-1; T=$R/m.sh
-sed "s#/sys/class/drm#$R/drm#g; s#/run/hingeboard-monitor#$R/state#; s#KEEP=20#KEEP=\${KEEP:-6}#; s#sleep 3; do#sleep 0.3; do#" \
+sed "s#/sys/class/drm#$R/drm#g; s#/run/hingeboard-monitor#$R/state#; s#KEEP=10#KEEP=\${KEEP:-6}#; s#sleep 3; do#sleep 0.3; do#" \
 	"$(dirname "$0")/../session/hingeboard-monitor" > "$T"
-printf '#!/bin/sh\necho "$1" >> %s/calls\n' $R > $R/bin/systemctl; chmod +x $R/bin/systemctl; export PATH=$R/bin:$PATH
+# writes down what was asked, in order; the desktop runs from its first start on
+cat > $R/bin/systemctl <<'END'
+#!/bin/sh
+case "$*" in
+is-active*) [ -e "$FAKE/up" ]; exit ;;
+"stop hingeboard-close.timer") exit ;;
+"start hingeboard-desk") touch "$FAKE/up"; echo start ;;
+"kill -s "*) echo "$3" ;;
+*) echo "$1" ;;
+esac >> "$FAKE/calls"
+END
+printf '#!/bin/sh\necho "${1%%%%_*}" >> "$FAKE/calls"\n' > $R/bin/duoctl
+printf '#!/bin/sh\necho later >> "$FAKE/calls"\n' > $R/bin/systemd-run
+chmod +x $R/bin/*; export FAKE=$R PATH=$R/bin:$PATH
 S=$R/drm/card0-DP-1/status; f=0
 t() { got=$(tr '\n' ' ' < $R/calls 2>/dev/null); [ "$got" = "$2" ] && echo "ok $1" || { echo "FAIL $1: got '$got' want '$2'"; f=1; }; : > $R/calls; }
 echo connected > $S; sh $T; t "plugged in" "start "
 sh $T; t "nothing changed" ""
-echo disconnected > $S; (sleep 1.5; echo connected > $S) & sh $T; wait; t "gone for a moment" "kill "
-echo disconnected > $S; sh $T; t "gone for good" "stop "
+echo disconnected > $S; (sleep 1.5; echo connected > $S) & sh $T; wait; t "gone for a moment" "USR1 "
+echo disconnected > $S; sh $T; t "gone: a phone, the desktop waits" "stop USR2 minimize later "
+echo connected > $S; sh $T; t "back: the same desktop" "start activate USR1 "
+echo disconnected > $S; sh $T; rm $R/up; : > $R/calls; echo connected > $S; sh $T; t "back after it was closed: a new one" "start "
+echo disconnected > $S; rm $R/up; sh $T; t "no desktop to keep" "stop "
 echo connected > $S; (sleep 0.1; echo disconnected > $S; sleep 1; echo connected > $S) & sh $T; wait; sh $T; t "a flicker at plug-in" "start "
+rm -r "$R"
 exit $f
