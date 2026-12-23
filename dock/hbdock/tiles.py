@@ -27,7 +27,7 @@ class Tile:
         self.width = layout.SIZE
 
     def surface(self, size):
-        return icons.tile(self.glyph, size, self.live) if self.glyph else icons.themed(self.icon, size)
+        return icons.tile(self.glyph, size, self.live) if self.glyph else icons.themed(self.icon, size, self.key)
 
 
 def new_messages():
@@ -42,6 +42,8 @@ def new_messages():
                     count += bool(json.load(f).get("seconds", 1))
         with open(os.path.join(MESSAGES, "texts.log")) as f:
             for line in f:
+                if line.count("\t") < 3:
+                    continue
                 when, way, _number, text = line.rstrip("\n").split("\t", 3)
                 if way == "in" and not text.startswith("//VVM"):
                     count += time.mktime(time.strptime(when, "%Y-%m-%d %H:%M:%S")) > seen
@@ -107,11 +109,11 @@ class Tiles:
             self.attach(window)
             window.activate(event.time)
 
-    def voice(self, items):
+    def voice(self, items, stamp):
         """Its window: Messages. In front already: away, as Doorman."""
         window = self.find(VOICE)
         if window and window.is_active():
-            window.close(int(time.time()))
+            window.close(stamp)
         elif window:
             window.activate(Gtk.get_current_event_time())
         else:
@@ -152,7 +154,7 @@ class Tiles:
         if voice and d.shows("Google Voice"):
             new = any(i.colourful() for i in voice)
             out.append(Tile("voice", "Google Voice" + (": something new" if new else ""), g["voice-new" if new else "voice"],
-                            click=lambda _e: self.voice(voice), menu=self.voice_menu(voice)))
+                            click=lambda e: self.voice(voice, e.time), menu=self.voice_menu(voice)))
         if d.shows("Doorman") and GLib.find_program_in_path(DOORMAN):
             out.append(Tile("doorman", "Doorman", g["doorman"], click=self.doorman,
                             menu=lambda e: menus.program("Doorman", lambda: self.doorman(e), self.windows("doorman")),
@@ -163,7 +165,8 @@ class Tiles:
                                                           self.windows("porchlight"))))
         for key, item in list(d.tray.items.items()):
             if item not in voice and item.props and "opensnitch" not in str(item.props.get("Id")):
-                out.append(Tile(key, item.title, None, item.gicon(), click=lambda _e, i=item: i.activate(), menu=item.popup))
+                out.append(Tile(key, item.title, None, item.gicon(), click=lambda e, i=item: i.activate(e, d.window.settle),
+                                menu=lambda e, i=item: i.popup(e, d.window.settle)))
         return out
 
     def bluetooth(self):
@@ -177,12 +180,21 @@ class Tiles:
                 level = f", battery {one['battery']}%" if one["battery"] is not None and one["on"] else ""
                 out.append(Tile("bt" + one["path"], f"{one['name']}: {state}{level}",
                                 icons.device(one["icon"], one["on"], one["battery"]),
-                                click=lambda _e, x=one: blue.switch(x),
+                                click=lambda e, x=one: self.device(x, e),
                                 menu=lambda _e, x=one: self.device_menu(x)))
         if d.shows("Bluetooth"):
             out.append(Tile("bluetooth", "Bluetooth" if blue.on else "Bluetooth is off", icons.bluetooth(blue.on),
                             click=d.open_bluetooth, menu=d.open_bluetooth))
         return out
+
+    def device(self, one, event):
+        """A click connects; a device in use (the mouse in your hand) is asked about first, by its menu."""
+        if one["on"]:
+            menu = self.device_menu(one)
+            menu.show_all()
+            self.dock._pop(menu, event)
+        else:
+            self.dock.blue.switch(one)
 
     def device_menu(self, one):
         page = settings_page("bluetooth")
@@ -199,7 +211,7 @@ class Tiles:
             out.append(Tile("in-use", f"In use: {what}", icons.in_use(s.mic, s.camera)))
         out += self.bluetooth()
         if d.shows("Network"):
-            out.append(Tile("network", s.ssid or "Wi-Fi is off", icons.wifi(s.signal),
+            out.append(Tile("network", s.ssid or "Wi-Fi: not connected", icons.wifi(s.signal),
                             click=d.open_wifi, menu=d.open_wifi, live="wifi"))
         if s.cell and d.shows("Mobile network"):
             out.append(Tile("mobile", s.cell, icons.mobile(s.bars, s.kind), click=d.open_mobile, menu=d.open_mobile,

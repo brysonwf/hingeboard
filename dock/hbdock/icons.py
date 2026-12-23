@@ -211,8 +211,14 @@ def tile(glyph, size, live=None):
     return _cache[glyph, size]
 
 
-def themed(icon, size):
-    """A program's icon (Gio.Icon) from the icon theme, or our plain tile."""
+def themed(icon, size, live=None):
+    """A program's icon (Gio.Icon) from the icon theme, or our plain tile. live: whose picture it is, if it draws its own."""
+    if isinstance(icon, GdkPixbuf.Pixbuf):
+        if _live.get((live, size), (None,))[0] is not icon:
+            _live[live, size] = (icon, _surface(icon.scale_simple(size, size, GdkPixbuf.InterpType.BILINEAR)))
+        return _live[live, size][1]
+    if not _cache:
+        Gtk.IconTheme.get_default().connect("changed", lambda *_: _cache.clear())
     key = (icon.to_string() if icon else None, size)
     if key not in _cache:
         info = icon and Gtk.IconTheme.get_default().lookup_by_gicon(icon, size, Gtk.IconLookupFlags.FORCE_SIZE)

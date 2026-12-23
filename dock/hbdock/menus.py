@@ -32,6 +32,14 @@ def trash_menu(full, start):
     return simple(("Open", start), None, ("Empty Trash...", empty_trash if full else None))
 
 
+def tell(text, more):
+    note = Gtk.MessageDialog(message_type=Gtk.MessageType.ERROR, buttons=Gtk.ButtonsType.CLOSE,
+                             text=text, secondary_text=more)
+    note.set_position(Gtk.WindowPosition.CENTER)
+    note.connect("response", lambda *_: note.destroy())
+    note.show_all()
+
+
 def empty_trash():
     ask = Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION, text="Empty the Trash?",
                             secondary_text="Everything in it is deleted for good.")

@@ -39,10 +39,11 @@ def place(widths, middle, pointer, amount):
 
 
 def fitting(widths, room, wanted):
-    """The icon size at which all fit into the room: the wanted one, or smaller. widths are at the size of now."""
-    icons = sum(widths) / SIZE
+    """The icon size at which all fit into the room, magnified too: the wanted one, or smaller.
+    widths are at the size of now."""
+    icons = sum(widths) / SIZE + (ZOOM - 1) * REACH
     free = room - GAP * (len(widths) - 1) - 2 * PAD - 16
-    return max(24, min(wanted, int(free / icons))) if icons else wanted
+    return max(24, min(wanted, int(free / icons))) if widths else wanted
 
 
 def hit(places, x):

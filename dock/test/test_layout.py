@@ -43,5 +43,21 @@ class Layout(unittest.TestCase):
         self.assertEqual(layout.fitting(WIDTHS, 3840, 56), 56)
 
 
+    def test_magnified_it_still_fits(self):
+        old = layout.SIZE
+        try:
+            for wanted in (56, 84, 112):
+                size = layout.fitting([old] * 28, 2400, wanted)
+                layout.SIZE = size
+                _p, a, b = layout.place([size] * 28, 1200, None, 0)
+                for x in range(int(a), int(b), 7):
+                    _p, left, right = layout.place([size] * 28, 1200, x, 1)
+                    self.assertGreaterEqual(left, 0, (wanted, size, x))
+                    self.assertLessEqual(right, 2400, (wanted, size, x))
+                layout.SIZE = old
+        finally:
+            layout.SIZE = old
+
+
 if __name__ == "__main__":
     unittest.main()

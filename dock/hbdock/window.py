@@ -4,15 +4,14 @@ import math
 import time
 
 import cairo
-from gi.repository import Gdk, Gtk, Pango, PangoCairo
+from gi.repository import Gdk, GLib, Gtk, Pango, PangoCairo
 
 from .apps import STAYS
-from . import glass, layout
+from . import glass, layout, menus, strut
 from .glass import rounded
 from .layout import EDGE, PAD
-from .menus import app_menu, dock_menu
 
-WIDTH, NAME = 2400, 46                        # NAME: room above the biggest icon for its name
+NAME = 46                                    # room above the biggest icon for its name
 HOPS = 8                                     # at most, while a program starts
 SLIP = 30                                    # px the pointer may move in a click; more is a drag
 BOUNCE = .55                                  # seconds per hop of a starting program
@@ -45,33 +44,25 @@ class DockWindow(Gtk.Window):
     def measure(self):
         self.tall = layout.SIZE + 2 * PAD
         self.height = int(layout.SIZE * layout.ZOOM) + PAD + EDGE + NAME
+        self.wide = self.get_screen().get_width()
 
     def put(self):
         self.measure()
-        self.set_size_request(WIDTH, self.height)
+        self.set_size_request(self.wide, self.height)
         screen = self.get_screen()
-        self.left, self.top = (screen.get_width() - WIDTH) // 2, screen.get_height() - self.height
+        self.left, self.top = 0, screen.get_height() - self.height
         self.move(self.left, self.top)
-        self.glass.place(self.left, self.top, WIDTH, self.height)
+        self.glass.place(self.left, self.top, self.wide, self.height)
         if self.get_realized():
             self.reserve()
 
     def reserve(self):
-        """Maximized windows end above the bar (a "strut"; GDK cannot set one from Python, so Xlib does)."""
-        from Xlib import Xatom, display
         room = 0 if self.dock.settings["hide"] else self.tall + EDGE
-        d = display.Display()
-        w = d.create_resource_object("window", self.get_window().get_xid())
-        spans = [max(0, self.left), min(self.get_screen().get_width(), self.left + WIDTH) - 1]
-        w.change_property(d.intern_atom("_NET_WM_STRUT_PARTIAL"), Xatom.CARDINAL, 32, [0, 0, 0, room] + [0] * 6 + spans)
-        w.change_property(d.intern_atom("_NET_WM_STRUT"), Xatom.CARDINAL, 32, [0, 0, 0, room])
-        d.sync()
-        d.close()
+        strut.reserve(self.get_window().get_xid(), room, self.left, self.left + self.wide - 1)
 
     def fit(self, tiles):
         """A narrow screen, or many programs: the icons get smaller until all of them fit. True: they changed size."""
-        room = min(WIDTH, self.get_screen().get_width())
-        size = layout.fitting([t.width for t in tiles], room, self.dock.settings["size"])
+        size = layout.fitting([t.width for t in tiles], self.wide, self.dock.settings["size"])
         if size == layout.SIZE:
             return False
         layout.SIZE = size
@@ -102,7 +93,7 @@ class DockWindow(Gtk.Window):
                 window.set_icon_geometry(int(self.left + x), self.top + self.height - self.tall, int(w), layout.SIZE)
 
     def _place(self):
-        self.places, a, b = layout.place([t.width for t in self.tiles], WIDTH / 2, self.pointer, self.amount)
+        self.places, a, b = layout.place([t.width for t in self.tiles], self.wide / 2, self.pointer, self.amount)
         self.bar = (a - PAD - 4, b + PAD + 4)
         # hidden: a thin strip at the edge; all of it from the moment it starts to come up, or the pointer that goes on to
         # an icon "leaves" the strip and the dock hides under the click
@@ -116,7 +107,7 @@ class DockWindow(Gtk.Window):
         for tile, (x, w, _s) in zip(self.tiles, self.places):
             if tile.key == key:
                 return self.left + x + w / 2
-        return self.left + WIDTH / 2
+        return self.left + self.wide / 2
 
     # drawing
     def _draw(self, _w, cr):
@@ -209,11 +200,11 @@ class DockWindow(Gtk.Window):
         step, self.last = (now - self.last) / .11, now
         goal = 0.0 if self.pointer is None else 1.0
         self.amount = min(goal, self.amount + step) if goal else max(0.0, self.amount - step)
-        away = float(self.dock.settings["hide"] and self.pointer is None)
+        away = float(self.dock.settings["hide"] and self.pointer is None and not self.dock.card_open())
         self.gone = max(away, self.gone - step) if self.gone > away else min(away, self.gone + step / 2)
         self.starting = {k: t for k, t in self.starting.items() if now - t < HOPS * BOUNCE}
         if self.pointer is None and self.amount:
-            self.places, a, b = layout.place([t.width for t in self.tiles], WIDTH / 2, self.leaving, self.amount)
+            self.places, a, b = layout.place([t.width for t in self.tiles], self.wide / 2, self.leaving, self.amount)
             self.bar = (a - PAD - 4, b + PAD + 4)
         else:
             self._place()
@@ -263,6 +254,7 @@ class DockWindow(Gtk.Window):
                 self.dock.apps.pin(pressed[0], False)
             self.dragged = self.pulled = False
             self.queue_draw()
+            self.settle()
             return True
         tile = self._tile(event)                  # where the button is let go
         if not tile:
@@ -280,8 +272,12 @@ class DockWindow(Gtk.Window):
         return True
 
     def _launch(self, app):
-        self._bounce(app.key, HOPS)
-        app.launch()
+        try:
+            app.launch()
+        except GLib.Error as err:
+            menus.tell(f"{app.name} could not be started.", err.message)
+        else:
+            self._bounce(app.key, HOPS)
 
     def _bounce(self, key, hops=1):
         """Every icon hops when it is clicked, a program that starts goes on until its window is there."""
@@ -295,18 +291,20 @@ class DockWindow(Gtk.Window):
 
     def _menu(self, tile, event):
         if tile and tile.app:
-            self.shown = app_menu(self.dock.apps, tile.app, self._launch)
+            self.shown = menus.app_menu(self.dock.apps, tile.app, self._launch)
         elif tile and tile.menu:
             self.shown = tile.menu(event)            # some show their own menu themselves: None
         else:
-            self.shown = None if tile else dock_menu(Gtk.Menu(), self.dock)
+            self.shown = None if tile else menus.dock_menu(Gtk.Menu(), self.dock)
         if self.shown:
             self.shown.show_all()
-            self.shown.connect("deactivate", self._after_menu)
+            self.shown.connect("deactivate", self.settle)
             self.shown.popup_at_pointer(event)
 
-    def _after_menu(self, _menu):
-        """The pointer left while the menu had it: shrink back."""
+    def settle(self, *_):
+        """After a drag, or a menu that had the pointer: did it leave meanwhile? Then shrink back."""
+        if self.pointer is None:
+            return
         _screen, x, y = Gdk.Display.get_default().get_default_seat().get_pointer().get_position()
         if y < self.top + self.height - self.tall or layout.hit(self.places, x - self.left) is None:
             self.pointer, self.leaving, self.pressed = None, self.pointer or 0, None

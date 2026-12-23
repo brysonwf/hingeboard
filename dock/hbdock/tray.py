@@ -23,7 +23,7 @@ class Item:
 
     def __init__(self, bus, name, path, changed):
         self.bus, self.name, self.path, self.changed, self.props = bus, name, path, changed, {}
-        self.menu = None
+        self.menu = self.picture = None
         self.sub = bus.signal_subscribe(name, ITEM, None, path, None, Gio.DBusSignalFlags.NONE, lambda *_: self.load())
         self.load()
 
@@ -33,6 +33,7 @@ class Item:
                 self.props = bus.call_finish(result).unpack()[0]
             except GLib.Error:
                 return
+            self.picture = self.pixbuf()
             self.changed()
         self.bus.call(self.name, self.path, "org.freedesktop.DBus.Properties", "GetAll", GLib.Variant("(s)", (ITEM,)),
                       GLib.VariantType("(a{sv})"), Gio.DBusCallFlags.NONE, 5000, None, got)
@@ -54,25 +55,37 @@ class Item:
 
     def gicon(self):
         name = self.props.get("IconName")
-        return Gio.Icon.new_for_string(name) if name else self.pixbuf()
+        return Gio.Icon.new_for_string(name) if name else self.picture
 
     def colourful(self):
         """Google Voice Tray's shapes are grey when nothing is new and green when something is."""
-        pixbuf = self.pixbuf()
+        pixbuf = self.picture
         if not pixbuf:
             return False
         data, middle = pixbuf.get_pixels(), pixbuf.get_rowstride() * (pixbuf.get_height() // 2)
         r, g, b = data[middle + 4 * (pixbuf.get_width() // 2):][:3]
         return max(r, g, b) - min(r, g, b) > 60
 
-    def activate(self, x=0, y=0):
-        self.bus.call(self.name, self.path, ITEM, "Activate", GLib.Variant("(ii)", (x, y)), None,
-                      Gio.DBusCallFlags.NONE, 5000, None, None)
+    def activate(self, event=None, done=None):
+        """A click. Some programs only have a menu: then that."""
+        def got(bus, result):
+            try:
+                bus.call_finish(result)
+            except GLib.Error as err:
+                if event and err.matches(Gio.dbus_error_quark(), Gio.DBusError.UNKNOWN_METHOD):
+                    self.popup(event, done)
+        if event and self.props.get("ItemIsMenu"):
+            self.popup(event, done)
+            return
+        self.bus.call(self.name, self.path, ITEM, "Activate", GLib.Variant("(ii)", (0, 0)), None,
+                      Gio.DBusCallFlags.NONE, 5000, None, got)
 
-    def popup(self, event):
+    def popup(self, event, done=None):
         path = self.props.get("Menu")
         if path:
             self.menu = DbusmenuGtk3.Menu.new(self.name, path)
+            if done:
+                self.menu.connect("deactivate", done)
             # its entries arrive over the bus: show it once they are there
             GLib.timeout_add(120, lambda: self.menu.popup_at_pointer(event) and False)
 

@@ -27,6 +27,9 @@ class Dock:
         self.tiles, self.window = Tiles(self), DockWindow(self)
         self.start, self.quick = panels.Start(self.apps), Quick(self)
         Gio.AppInfoMonitor.get().connect("changed", lambda *_: self.start.fill())
+        for card in (self.start, self.quick, self.notice_list):
+            card.connect("hide", lambda _c: self.window.settle())
+            card.connect("hide", lambda _c: self.window.animate())
         self.ready = True
         self.window.show()
         self._update()
@@ -38,6 +41,10 @@ class Dock:
     @property
     def screen_width(self):
         return self.window.get_screen().get_width()
+
+    def card_open(self):
+        """A pop-up stands on the dock: it must not slide away under it."""
+        return any(c.get_visible() for c in (self.start, self.quick, self.notice_list))
 
     def shows(self, name):
         return name not in self.settings["hidden"]
@@ -89,6 +96,7 @@ class Dock:
 
     def _pop(self, menu, event):
         self.menu = menu                      # kept: a menu nobody holds goes away
+        menu.connect("deactivate", self.window.settle)
         menu.popup_at_pointer(event)
 
 

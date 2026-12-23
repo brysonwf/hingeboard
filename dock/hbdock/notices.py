@@ -17,7 +17,7 @@ def parse(line):
     """One line of busctl's JSON: {program, title, text, when}, or None. Ones that only show a level are left out."""
     try:
         message = json.loads(line)
-        program, _replaces, _icon, title, text, _actions, hints = message["payload"]["data"][:7]
+        program, replaces, _icon, title, text, _actions, hints = message["payload"]["data"][:7]
     except (ValueError, KeyError, TypeError):
         return None
     if message.get("member") != "Notify" or not (title or text) or "value" in hints \
@@ -25,12 +25,12 @@ def parse(line):
         return None
     plain = GLib.markup_escape_text(re.sub(r"<[^>]*>", "", text))
     plain = re.sub(r"&amp;(lt|gt|amp|quot|apos);", r"&\1;", plain)
-    return {"program": program, "title": title, "text": plain, "when": time.time()}
+    return {"program": program, "title": title, "text": plain, "when": time.time(), "replaces": replaces}
 
 
 class Notices:
     def __init__(self, changed):
-        self.changed, self.past, self.unseen = changed, [], 0
+        self.changed, self.past, self.unseen, self.stopped = changed, [], 0, False
         self._listen()
 
     def _listen(self):
@@ -43,6 +43,7 @@ class Notices:
         self._next()
 
     def stop(self):
+        self.stopped = True
         if getattr(self, "watch", None):
             self.watch.force_exit()
 
@@ -54,14 +55,27 @@ class Notices:
             line = stream.read_line_finish_utf8(result)[0]
         except GLib.Error:
             line = None
-        if line is None:                                    # it ended
+        if line is None:                                    # it ended: once more
+            if not self.stopped:
+                GLib.timeout_add_seconds(5, lambda: self._listen() and False)
             return
         notice = parse(line)
         if notice:
-            self.past = [notice, *self.past][:KEEP]
-            self.unseen += 1
+            self.add(notice)
             self.changed()
         self._next()
+
+    def add(self, notice):
+        """One that replaces another (a download's progress) takes its place. The number of the first one is only in the
+        answer to it, which is not seen here: then it is the program's newest without a number."""
+        number = notice["replaces"]
+        old = number and next((n for n in self.past if n["program"] == notice["program"]
+                               and n["replaces"] in (number, 0)), None)
+        if old:
+            self.past.remove(old)
+        else:
+            self.unseen += 1
+        self.past = [notice, *self.past][:KEEP]
 
     def clear(self):
         self.past, self.unseen = [], 0

@@ -87,6 +87,8 @@ class Apps:
     def pinned_twin(self, key, apps):
         """A folder's window belongs to the file manager in the dock, though its .desktop file is another one."""
         info = by_id(key) if key.endswith(".desktop") and key not in apps else None
+        if info and info.should_show():       # a program of its own, though it runs the same command (LibreOffice's)
+            return key
         program = info and info.get_executable()
         return next((k for k, a in apps.items() if program and a.pinned and a.info.get_executable() == program), key)
 
@@ -122,8 +124,9 @@ class Apps:
 
     def save(self):
         os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
-        with open(CONFIG, "w") as f:
+        with open(CONFIG + ".new", "w") as f:
             json.dump({"pinned": self.pins, **self.settings}, f, indent=1)
+        os.replace(CONFIG + ".new", CONFIG)       # never half a file
 
     def pin(self, key, on):
         if key == STAYS and not on:
