@@ -59,6 +59,12 @@ class Menus(unittest.TestCase):
         one.close.assert_called_once()
         one.activate.assert_not_called()
 
+    def test_a_click_after_hide_brings_all_back(self):
+        for small, back in (((True, True), (1, 1)), ((True, False), (0, 1)), ((True,), (1,))):
+            windows = [a_window("w", small=s) for s in small]
+            apps.Apps.show(mock.Mock(screen=mock.Mock(get_windows_stacked=lambda w=windows: w)), an_app(*windows), 5)
+            self.assertEqual(tuple(w.activate.call_count for w in windows), back)
+
     def test_trash(self):
         full, empty = (menus.trash_menu(f, mock.Mock()).get_children()[-1] for f in (True, False))
         self.assertEqual((full.get_sensitive(), empty.get_sensitive()), (True, False))

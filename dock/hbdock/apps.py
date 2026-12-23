@@ -147,9 +147,7 @@ class Apps:
 
     def show(self, app, stamp):
         """A click, like a Mac's: every window of the program to the front, the last used one active."""
-        stack = self.screen.get_windows_stacked()
+        stack, hidden = self.screen.get_windows_stacked(), all(w.is_minimized() for w in app.windows)
         for window in sorted(app.windows, key=lambda w: stack.index(w) if w in stack else -1):
-            if len(app.windows) == 1 or not window.is_minimized():
+            if hidden or not window.is_minimized():
                 window.activate(stamp)
-        if all(w.is_minimized() for w in app.windows):
-            app.windows[-1].activate(stamp)
