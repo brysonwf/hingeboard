@@ -1,0 +1,138 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""hingeboard-camera OUTPUT: what the phone's front camera sees, on the keyboard's panel, next to the lens.
+
+Started by hingeboard-panels while a camera runs. It shows the picture only while another program uses the FRONT camera,
+as a mirror, and ends when the cameras are off. A tap makes it small (the keyboard is free again), another one big.
+"""
+import glob
+import json
+import os
+import subprocess
+import sys
+from ctypes import CDLL
+
+CDLL("libgtk4-layer-shell.so.0")      # before GTK loads the Wayland library, or its windows are ordinary ones
+import gi  # noqa: E402
+
+for part, version in (("Gst", "1.0"), ("Gtk", "4.0"), ("Gdk", "4.0"), ("Graphene", "1.0"), ("Gtk4LayerShell", "1.0")):
+    gi.require_version(part, version)
+from gi.repository import Gdk, GLib, Graphene, Gst, Gtk  # noqa: E402
+from gi.repository import Gtk4LayerShell as Shell  # noqa: E402
+
+NAME = "hingeboard-camera"
+EDGES = Shell.Edge.TOP, Shell.Edge.BOTTOM, Shell.Edge.LEFT, Shell.Edge.RIGHT
+
+
+def cameras_on():
+    """Whether the phone's camera unit is running."""
+    for d in glob.glob("/sys/class/video4linux/video*/device"):
+        if "camss" in os.path.realpath(d + "/driver"):
+            with open(d + "/power/runtime_status") as f:
+                return f.read().strip() == "active"
+    return False
+
+
+def front_in_use(objects):
+    """The front camera's node name if a program other than this one shows it, else None."""
+    props = {o["id"]: (o.get("info") or {}).get("props") or {} for o in objects if o.get("type", "").endswith(":Node")}
+    links = [o["info"] for o in objects if o.get("type", "").endswith(":Link") and o.get("info")]
+    for n, p in props.items():
+        if p.get("media.class") == "Video/Source" and p.get("api.libcamera.location") == "front":
+            if any(k["output-node-id"] == n and props.get(k["input-node-id"], {}).get("node.name") != NAME for k in links):
+                return p["node.name"]
+    return None
+
+
+class Mirror(Gtk.Widget):
+    """The picture, whole, as a mirror, turned like the keys: the panel lies sideways, the hinge at the top."""
+
+    def __init__(self, paintable):
+        super().__init__(hexpand=True, vexpand=True)
+        self.paintable = paintable
+        paintable.connect("invalidate-contents", lambda _p: self.queue_draw())
+        paintable.connect("invalidate-size", lambda _p: self.queue_draw())
+
+    def do_snapshot(self, snapshot):
+        w, h = self.get_height(), self.get_width()                     # as seen by the person at the keyboard
+        ratio = self.paintable.get_intrinsic_aspect_ratio() or 16 / 9
+        pw, ph = (w, w / ratio) if w / ratio <= h else (h * ratio, h)
+        snapshot.translate(Graphene.Point().init(h / 2, w / 2))
+        snapshot.rotate(90)
+        snapshot.scale(-1, 1)
+        snapshot.translate(Graphene.Point().init(-pw / 2, -ph / 2))
+        self.paintable.snapshot(snapshot, pw, ph)
+
+
+class View:
+    def __init__(self, output):
+        self.loop, self.pipe, self.small = GLib.MainLoop(), None, False
+        monitors = Gdk.Display.get_default().get_monitors()
+        self.monitor = next((m for m in monitors if m.get_connector() == output), None)
+        if not self.monitor:
+            sys.exit(f"{NAME}: no screen called {output}")
+        css = Gtk.CssProvider()
+        css.load_from_string("window { background: #000; }")
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, 600)
+        self.window = Gtk.Window(title="Camera")
+        Shell.init_for_window(self.window)
+        Shell.set_layer(self.window, Shell.Layer.OVERLAY)
+        Shell.set_namespace(self.window, NAME)
+        Shell.set_monitor(self.window, self.monitor)
+        Shell.set_exclusive_zone(self.window, -1)
+        tap = Gtk.GestureClick()
+        tap.connect("released", lambda *_a: self.place(not self.small))
+        self.window.add_controller(tap)
+
+    def place(self, small):
+        """The whole panel, or small in the free strip by the hinge, between the microphone and the gamepad."""
+        self.small, g = small, self.monitor.get_geometry()
+        for e in EDGES:
+            Shell.set_anchor(self.window, e, not small or e in (Shell.Edge.TOP, Shell.Edge.RIGHT))
+        tall, wide = round(g.width * 0.11), round(g.width * 0.11 * 16 / 9)
+        Shell.set_margin(self.window, Shell.Edge.RIGHT, round(g.width * 0.063) if small else 0)
+        Shell.set_margin(self.window, Shell.Edge.TOP, round(g.height * 0.59 - wide / 2) if small else 0)
+        self.window.set_default_size(*((tall, wide) if small else (g.width, g.height)))
+
+    def show(self, node):
+        self.pipe = Gst.parse_launch(
+            f'pipewiresrc target-object={node} client-name={NAME} stream-properties="p,node.name={NAME}" ! video/x-raw '
+            "! queue leaky=downstream max-size-buffers=1 max-size-bytes=0 max-size-time=0 "
+            "! gtk4paintablesink name=sink sync=false")
+        self.window.set_child(Mirror(self.pipe.get_by_name("sink").get_property("paintable")))
+        self.place(self.small)
+        self.window.present()
+        self.pipe.set_state(Gst.State.PLAYING)
+
+    def hide(self):
+        self.pipe.set_state(Gst.State.NULL)
+        self.pipe = None
+        self.window.set_visible(False)
+
+    def look(self):
+        if not self.pipe and not cameras_on():
+            self.loop.quit()
+            return False
+        try:
+            node = front_in_use(json.loads(subprocess.run(["pw-dump"], capture_output=True, timeout=5).stdout))
+        except (ValueError, subprocess.TimeoutExpired):
+            return True
+        if node and not self.pipe:
+            self.show(node)
+        elif self.pipe and not node:
+            self.hide()
+        return True
+
+
+def main():
+    Gst.init(None)
+    if not Gtk.init_check():
+        sys.exit(f"{NAME}: no screen")
+    view = View(sys.argv[1] if len(sys.argv) > 1 else "DSI-2")
+    view.look()
+    GLib.timeout_add(700, view.look)
+    view.loop.run()
+
+
+if __name__ == "__main__":
+    main()
