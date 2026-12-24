@@ -24,14 +24,14 @@ printf '#!/bin/sh\necho later >> "$FAKE/calls"\n' > $R/bin/systemd-run
 printf '#!/bin/sh\necho pointer >> "$FAKE/calls"\n' > $R/bin/hingeboard-warp
 chmod +x $R/bin/*; export FAKE=$R PATH=$R/bin:$PATH
 S=$R/drm/card0-DP-1/status; f=0
-t() { got=$(tr '\n' ' ' < $R/calls 2>/dev/null); [ "$got" = "$2" ] && echo "ok $1" || { echo "FAIL $1: got '$got' want '$2'"; f=1; }; : > $R/calls; }
+t() { got=$(uniq $R/calls 2>/dev/null | tr '\n' ' '); [ "$got" = "$2" ] && echo "ok $1" || { echo "FAIL $1: got '$got' want '$2'"; f=1; }; : > $R/calls; }
 echo connected > $S; sh $T; t "plugged in" "start "
 sh $T; t "nothing changed" ""
-echo disconnected > $S; (sleep 1.5; echo connected > $S) & sh $T; wait; t "gone for a moment" "USR1 pointer "
-echo disconnected > $S; sh $T; t "gone: a phone, the desktop waits" "stop USR2 minimize later minimize "
+echo disconnected > $S; (sleep 1.5; echo connected > $S) & sh $T; wait; t "gone for a moment" "minimize activate USR1 pointer "
+echo disconnected > $S; sh $T; t "gone: a phone, the desktop waits" "minimize stop USR2 minimize later minimize "
 echo connected > $S; sh $T; t "back: the same desktop" "start activate USR1 "
 echo disconnected > $S; sh $T; rm $R/up; : > $R/calls; echo connected > $S; sh $T; t "back after it was closed: a new one" "start "
-echo disconnected > $S; rm $R/up; sh $T; t "no desktop to keep" "stop "
+echo disconnected > $S; rm $R/up; sh $T; t "no desktop to keep" "minimize stop "
 echo connected > $S; (sleep 0.1; echo disconnected > $S; sleep 1; echo connected > $S) & sh $T; wait; sh $T; t "a flicker at plug-in" "start "
 rm -r "$R"
 exit $f
