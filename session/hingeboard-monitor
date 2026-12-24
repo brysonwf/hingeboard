@@ -5,6 +5,7 @@
 S=/run/hingeboard-monitor
 KEEP=10 # seconds a monitor may be away before the phone has its screens back
 HOLD=30min # and the desktop with its open windows waits behind the phone's for this long, then it is closed
+ASIDE=10 # seconds in which the X server may open its window anew, on the phone (it did after 5 s on 2026-12-23)
 WINDOW=org.freedesktop.Xwayland # the desktop, to the compositor
 export DUO_WC_SOCKET=/run/duo-wc/admin.sock
 phone() {
@@ -14,6 +15,7 @@ phone() {
 	duoctl minimize_window $WINDOW > /dev/null
 	systemctl stop hingeboard-close.timer 2> /dev/null
 	systemd-run --quiet --collect --on-active=$HOLD --unit=hingeboard-close systemctl stop hingeboard-mate
+	i=0; while [ $i -lt $ASIDE ] && sleep 1 && ! there; do duoctl minimize_window $WINDOW > /dev/null; i=$((i + 1)); done
 }
 desk() {
 	i=0; while [ $i -lt 20 ] && ! duoctl get_outputs | grep -qE '"(DP|HDMI)-'; do sleep .3; i=$((i + 1)); done # the new screen

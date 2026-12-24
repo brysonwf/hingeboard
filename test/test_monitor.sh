@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # session/hingeboard-monitor against a fake /sys: moving the cable must not close the desktop. Run: sh test/test_monitor.sh
 R=$(mktemp -d); mkdir -p $R/bin $R/drm/card0-DP-1; T=$R/m.sh
-sed "s#/sys/class/drm#$R/drm#g; s#/run/hingeboard-monitor#$R/state#; s#KEEP=10#KEEP=\${KEEP:-6}#; s#sleep 3; do#sleep 0.3; do#" \
+sed "s#/sys/class/drm#$R/drm#g; s#/run/hingeboard-monitor#$R/state#; s#KEEP=10#KEEP=\${KEEP:-6}#; s#ASIDE=10#ASIDE=1#; s#sleep 3; do#sleep 0.3; do#" \
 	"$(dirname "$0")/../session/hingeboard-monitor" > "$T"
 # writes down what was asked, in order; the desktop runs from its first start on
 cat > $R/bin/systemctl <<'END'
@@ -15,7 +15,11 @@ is-active*) [ -e "$FAKE/up" ]; exit ;;
 *) echo "$1" ;;
 esac >> "$FAKE/calls"
 END
-printf '#!/bin/sh\necho "${1%%%%_*}" >> "$FAKE/calls"\n' > $R/bin/duoctl
+cat > $R/bin/duoctl <<'END'
+#!/bin/sh
+[ "$1" != get_outputs ] || { echo '"name": "DP-1"'; exit; }
+echo "${1%%_*}" >> "$FAKE/calls"
+END
 printf '#!/bin/sh\necho later >> "$FAKE/calls"\n' > $R/bin/systemd-run
 printf '#!/bin/sh\necho pointer >> "$FAKE/calls"\n' > $R/bin/hingeboard-warp
 chmod +x $R/bin/*; export FAKE=$R PATH=$R/bin:$PATH
@@ -24,7 +28,7 @@ t() { got=$(tr '\n' ' ' < $R/calls 2>/dev/null); [ "$got" = "$2" ] && echo "ok $
 echo connected > $S; sh $T; t "plugged in" "start "
 sh $T; t "nothing changed" ""
 echo disconnected > $S; (sleep 1.5; echo connected > $S) & sh $T; wait; t "gone for a moment" "USR1 pointer "
-echo disconnected > $S; sh $T; t "gone: a phone, the desktop waits" "stop USR2 minimize later "
+echo disconnected > $S; sh $T; t "gone: a phone, the desktop waits" "stop USR2 minimize later minimize "
 echo connected > $S; sh $T; t "back: the same desktop" "start activate USR1 "
 echo disconnected > $S; sh $T; rm $R/up; : > $R/calls; echo connected > $S; sh $T; t "back after it was closed: a new one" "start "
 echo disconnected > $S; rm $R/up; sh $T; t "no desktop to keep" "stop "
