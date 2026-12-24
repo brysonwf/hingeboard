@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The Camera app, opened from the dock: on the phone, next to its lens, while the phone's screens are Hingeboard's
+# (hingeboard-panels, camera_app); else as ever. hingeboard-dock has this folder first in its PATH.
+[ -d /run/hingeboard-panels ] && : > "$XDG_RUNTIME_DIR/hingeboard-camera" && exit
+exec /usr/bin/snapshot "$@"

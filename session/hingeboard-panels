@@ -5,6 +5,7 @@
 #   hingeboard-panels desk   for a monitor: trackpad left, keyboard right (sideways, like a laptop)
 #   hingeboard-panels pad    trackpad on the right panel only (upright); with a computer on the cable: as desk, but its own
 #   hingeboard-panels camera (started by desk) the front camera's picture on the keyboard's panel while a program uses it
+# The Camera app itself opens there too, in the keyboard's place (session/bin/snapshot asks for it, camera_app below).
 # The trackpad's panel stays ON and shows black (OLED: dark): switched off, the Duo's touch service stops listening to it.
 # One of the two ends: both end, and the touchscreens are the phone's again.
 . /usr/lib/hingeboard/hingeboard-user
@@ -25,9 +26,31 @@ both() {
 	run env "$@" HINGEBOARD_ROLE=trackpad "HINGEBOARD_TOUCH=$PAD_TOUCH" "HINGEBOARD_OUTPUT=$PAD_OUTPUT" \
 		HINGEBOARD_ROTATE=90 HINGEBOARD_FLIP=1 hingeboard --trackpad --output "$PAD_OUTPUT" --rotate 90
 	P=$!
+	keys "$@"
+}
+keys() {
 	run env "$@" "HINGEBOARD_OUTPUT=$KEYS_OUTPUT" HINGEBOARD_ROTATE=90 HINGEBOARD_FLIP=0 \
 		hingeboard --output "$KEYS_OUTPUT" --rotate 90
 	K=$!
+}
+# The Camera app instead of the keyboard, turned to the person at the desk, until it is closed
+WISH=/run/user/$HB_UID/hingeboard-camera APP=/run/hingeboard-panels/app
+camera_app() {
+	rm -f "$WISH"
+	: > "$APP"
+	kill $K 2> /dev/null
+	wait $K
+	$D set_rotation "$KEYS_OUTPUT" 270 > /dev/null # duo-wc counts against the clock: this is the keys' 90
+	$D expect_window "$KEYS_OUTPUT" 8000 > /dev/null
+	run env GDK_BACKEND=wayland /usr/bin/snapshot
+	A=$!
+	# also when the trackpad's window ends or the monitor's desktop is told to stop
+	while kill -0 $A 2> /dev/null && kill -0 $P 2> /dev/null && [ -z "$TOLD" ]; do sleep 1; done
+	kill $A 2> /dev/null
+	wait $A
+	$D set_rotation "$KEYS_OUTPUT" 0 > /dev/null
+	rm -f "$APP" "$WISH"
+	[ -n "$TOLD" ] || keys HINGEBOARD_PAD_DEVICE=touchpad
 }
 # a camera runs: the view looks for itself which one, and ends when it is off
 if [ "$1" = camera ]; then
@@ -36,7 +59,7 @@ if [ "$1" = camera ]; then
 	done
 	trap '[ -z "$V" ] || kill $V 2> /dev/null; exit 0' INT TERM
 	while [ -n "$CAM" ] && [ -d /run/hingeboard-panels ]; do
-		if grep -qx active "$CAM"; then
+		if [ ! -e "$APP" ] && grep -qx active "$CAM"; then
 			run hingeboard-camera "$KEYS_OUTPUT"
 			V=$!
 			wait $V
@@ -55,6 +78,7 @@ if [ "$1" = pad ] && computer && USB_GROUP=$HB_USER USB_FILES=$HB_HOME \
 	both HINGEBOARD_USB=/run/hingeboard-usb
 elif [ "$1" = desk ]; then
 	buttons set ":minimize,maximize,close"
+	rm -f "$WISH" "$APP"
 	both HINGEBOARD_PAD_DEVICE=touchpad
 	echo 270 > /run/camera-turn # the phone lies sideways: its cameras tell the programs (libcamera, 0010-sensor-desk-turn)
 	"$0" camera &
@@ -76,6 +100,7 @@ shell() { pgrep -o -u "$HB_USER" -f '^/usr/bin/python3 -sE [^ ]*/duo-shell( |$)'
 S=$(shell) GONE=0
 while kill -0 $P 2> /dev/null && kill -0 $K 2> /dev/null; do
 	sleep 1
+	[ "$1" != desk ] || [ ! -e "$WISH" ] || camera_app
 	# unplugged for 5 s (plugging in takes a moment; suspended = the computer sleeps): the phone has its screens back
 	if [ -n "$C" ]; then
 		if grep -qsxE "configured|suspended" /sys/class/udc/*/state; then GONE=0; else GONE=$((GONE + 1)); fi
