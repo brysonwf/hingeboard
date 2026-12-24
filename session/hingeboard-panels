@@ -83,13 +83,15 @@ elif [ "$1" = desk ]; then
 	echo 270 > /run/camera-turn # the phone lies sideways: its cameras tell the programs (libcamera, 0010-sensor-desk-turn)
 	"$0" camera &
 	V=$!
+	run hingeboard-notice "$KEYS_OUTPUT" # says what a dark monitor cannot: "turn the plug over"
+	W=$!
 else
 	run env HINGEBOARD_ROLE=trackpad HINGEBOARD_PAD_DEVICE=touchpad "HINGEBOARD_TOUCH=$KEYS_TOUCH" \
 		"HINGEBOARD_OUTPUT=$KEYS_OUTPUT" HINGEBOARD_ROTATE=0 hingeboard --trackpad --output "$KEYS_OUTPUT" --rotate 0
 	P=$! K=$!
 fi
 TOLD=
-trap 'TOLD=1; kill $P $K $V 2> /dev/null' INT TERM
+trap 'TOLD=1; kill $P $K $V $W 2> /dev/null' INT TERM
 
 # A computer's keyboard does not go dark under its user (fingers on the trackpad are not the phone's to count): the screens
 # stay on while the computer is awake, and get their timeout back when it sleeps and at the end.
@@ -109,10 +111,10 @@ while kill -0 $P 2> /dev/null && kill -0 $K 2> /dev/null; do
 	fi
 	N=$(shell)
 	[ -z "$N" ] && continue
-	[ "$N" = "${S:=$N}" ] || { sleep 4; idle "$IDLE"; kill $P $K $V; wait; exec "$0" "$@"; }
+	[ "$N" = "${S:=$N}" ] || { sleep 4; idle "$IDLE"; kill $P $K $V $W; wait; exec "$0" "$@"; }
 done
 idle "$IDLE"
-kill $P $K $V 2> /dev/null
+kill $P $K $V $W 2> /dev/null
 wait
 [ -z "$C" ] || hingeboard-usb off # the computer loses the keyboard, the trackpad and the files
 [ "$1" != desk ] || { buttons reset; rm -f /run/camera-turn; }
