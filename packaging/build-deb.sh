@@ -19,7 +19,8 @@ chmod 755 "$D"
 put() { mode=$1 to=$D/$2; shift 2; install -d "$to"; install -m "$mode" "$@" "$to/"; }
 
 put 755 usr/bin "$HB_BIN" session/hingeboard-panels session/hingeboard-monitor session/hingeboard-ring session/hingeboard-env session/hingeboard-mate \
-	session/hingeboard-mate-setup session/hingeboard-warp session/hingeboard-dark session/hingeboard-camera session/hingeboard-notice dock/hingeboard-dock desktop/hingeboard-sim
+	session/hingeboard-mate-setup session/hingeboard-warp session/hingeboard-dark session/hingeboard-camera session/hingeboard-notice \
+	dock/hingeboard-dock desktop/hingeboard-sim
 put 755 usr/sbin packaging/hingeboard-usb
 put 644 usr/lib/hingeboard session/hingeboard-user
 put 755 usr/lib/hingeboard/bin session/bin/snapshot
