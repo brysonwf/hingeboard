@@ -99,9 +99,6 @@ class DockWindow(Paint, Gtk.Window):
         at = self.leaving if self.pointer is None else self.pointer                    # it shrinks back from where it was
         self.places, a, b = layout.place([t.width for t in self.first], self.wide / 2, at,
                                          0 if self.over else layout.ease(self.amount))
-        gear = next((i for i, t in enumerate(self.first) if t.key == "gear"), None)
-        if self.over and gear is not None:
-            a, b = self._second(gear, a, b)
         self.bar = (a - layout.PAD, b + layout.PAD)
         # hidden: a thin strip at the edge; all of it from the moment it starts to come up, or the pointer that goes on to
         # an icon "leaves" the strip and the dock hides under the click

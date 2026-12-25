@@ -59,8 +59,8 @@ class Parts(unittest.TestCase):
         self.assertIsNone(notices.parse(self.line("Volume", "", {"value": {"type": "i", "data": 40}})))
         self.assertIsNone(notices.parse("not json"))
 
-    def test_the_gear_offers_the_settings_program(self):
-        """Not the clock, which is made after it."""
+    def test_only_the_systems_own_settings_program(self):
+        """The Control Center is in the dock; our own settings button is not."""
         programs = {k: mock.Mock(key=k) for k in ("matecc.desktop", "org.gnome.clocks.desktop")}
         for k, p in programs.items():
             p.name = k
@@ -69,10 +69,9 @@ class Parts(unittest.TestCase):
         dock.status = mock.Mock(mic=False, camera=False, cell="", sim=False, percent=None, ssid="", signal=None,
                                 volume=10, muted=False)
         me = mock.Mock(dock=dock, bluetooth=lambda: [])
-        gear = next(t for t in tiles.Tiles.system(me, {"settings": None}) if t.key == "gear")
-        with mock.patch.object(tiles.menus, "simple") as shown:
-            gear.menu(None)
-        self.assertEqual(shown.call_args[0][0][0], "matecc.desktop")
+        keys = [t.key for t in tiles.Tiles.system(me, {"settings": None})]
+        self.assertIn("matecc.desktop", keys)                # the system's own settings program stays
+        self.assertNotIn("gear", keys)                       # our own settings button is gone
 
     def test_phone_numbers(self):
         for number in ("+15551234567", "15551234567", "5551234567"):
