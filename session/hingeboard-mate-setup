@@ -17,6 +17,9 @@ if [ -d /usr/share/themes/Arc-Dark/metacity-1 ]; then
    s/"button_width" value="30"/"button_width" value="48"/; s/"button_height" value="16"/"button_height" value="28"/
    /-icon.svg\|button-b/s/object_\(width\|height\)/28/g' \
     "$edges"/metacity-1/metacity-theme-*.xml
+  # the button pictures say they are 16 px, so they were drawn at 16 and stretched to 28: soft, blocky edges. Drawn at
+  # 56 and halved they are sharp.
+  sed -i '/<svg/,/>/{s/ width="16"/ width="56"/;s/ height="16"/ height="56"/}' "$edges"/metacity-1/*.svg
   g org.mate.Marco.general theme Hingeboard
 fi
 g org.mate.peripherals-mouse cursor-size 48 # 24 is tiny on a 4K screen: the resize arrows went unseen
