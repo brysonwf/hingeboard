@@ -5,8 +5,7 @@ from gi.repository import Gdk, Gio, GLib, Gtk
 from . import icons
 from .files import Files
 
-OWN = {"doorman.desktop": "doorman", "porchlight.desktop": "porchlight", "org.altbryson.Porchlight.desktop": "porchlight",
-       "mate-terminal.desktop": "terminal", "caja-browser.desktop": "files"}          # as they look in the dock
+OWN = {"doorman.desktop": "doorman", "mate-terminal.desktop": "terminal", "caja-browser.desktop": "files"}          # as they look in the dock
 CENTERS = ("matecc.desktop", "org.duo2os.Settings.desktop")
 
 
