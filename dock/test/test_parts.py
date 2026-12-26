@@ -104,6 +104,14 @@ class Parts(unittest.TestCase):
             self.assertEqual(status.pretty(number), "(555) 123-4567")
         self.assertEqual([status.pretty(n) for n in ("+442071234567", "")], ["+442071234567", ""])
 
+    @staticmethod
+    def off_edge(simcard, on_face, in_picture):
+        """How far beside the card's edge a printed line along it would be, at the height of that point."""
+        (x, y), (px, py) = on_face, in_picture
+        ax, ay = simcard.on_card(x, y)
+        bx, by = simcard.VANISH
+        return ax + (bx - ax) * (py - ay) / (by - ay) - px
+
     def test_the_sim_card_says_whose_it_is(self):
         self.assertEqual(status.card(mock.Mock(carrier="Any & Co", number="(555) 123-4567")), "Any & Co (555) 123-4567")
         self.assertEqual(status.card(mock.Mock(carrier="", number="")), "SIM card")
@@ -111,9 +119,10 @@ class Parts(unittest.TestCase):
                          ["#e20074", "#e0101a", "#1aa3e8", simcard.PLAIN[1]])
         with open(os.path.join(os.path.dirname(__file__), "../../desktop/icons/Hingeboard/scalable/sim-card.svg")) as f:
             drawn = simcard.drawing(f.read(), "T-Mobile", "LTE", 59)
-        self.assertEqual((drawn.count("<polygon"), drawn.count('opacity="1"')), (4, 3))
-        corners = [tuple(round(c) for c in simcard.on_card(*at)) for at in ((0, 0), (200, 0), (0, 190), (200, 190))]
-        self.assertEqual(corners, [(60, 34), (201, 34), (28, 186), (228, 186)], "the edges of the card in the picture")
+        self.assertEqual((drawn.count("<path d=\"M"), drawn.count('opacity="0.28"')), (8, 1), "2 of the card, its chip's 1, 4 bars, LTE")
+        edges = {(0, 30): (60.3, 40.7), (0, 260): (27.9, 170.3), (208, 260): (228.1, 170.3), (19, 282): (43.2, 186), (19, 0): (74.2, 34)}
+        for on_face, in_picture in edges.items():                   # points of the card's outline in the picture
+            self.assertAlmostEqual(self.off_edge(simcard, on_face, in_picture), 0, delta=.6)
         self.assertIsNone(simcard.drawing("<svg></svg>", "T-Mobile", "LTE", 59), "another icon theme: the plain card")
 
     def test_what_plays(self):

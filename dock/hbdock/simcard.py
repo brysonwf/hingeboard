@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """One icon for a SIM card and its signal: the card in its carrier's color, LTE or 5G and four bars lying on it."""
+import math
+
 import cairo
 import gi
 
@@ -23,38 +25,68 @@ def colors(carrier):
     return next((c for name, c in CARRIERS.items() if name in carrier.lower()), PLAIN)
 
 
+# The card's face as if seen from straight above, in its own units: (0, 0) is its back left corner.
+# Measured from sim-card.svg. Its side edges lean 1 in 4 and meet at VANISH. The rounding of its corners says how deep it
+# is: a quarter circle there is a quarter circle on the card, front and back, only with this depth.
+WIDE, DEEP, VANISH = 208, 282, (128, -230)
+MARGIN, FLAT = 20, 148                                              # round the print; how far the back edge goes until the cut
+CAPITAL = 73                                                        # the letters' height on the face
+
+
 def on_card(x, y):
-    """Where a point of the card's face is in the picture; the face is 200 wide and 190 deep, (0, 0) its left back corner.
-    A true perspective: its side edges meet at (136.5, -329), and what is farther back is narrower and shorter."""
-    away = 1.418 - .418 * y / 190                                   # how far: 1 at the front edge, 1.418 at the back
-    return 136.5 + (x - 108.5) / away, 515 / away - 329
+    """Where a point of the face is in the picture: the one perspective for everything that lies on the card."""
+    away = 1 + .5758 * (DEEP - y) / DEEP                            # how far: 1 at the front edge, 1.5758 at the back
+    return VANISH[0] + (x - WIDE / 2) / away, VANISH[1] + (186 - VANISH[1]) / away
 
 
-def shape(points, ink, light=1):
-    d = " ".join("%.1f,%.1f" % on_card(*point) for point in points)
-    return f'<polygon points="{d}" fill="{ink}" stroke="{ink}" stroke-width="3" stroke-linejoin="round" opacity="{light}"/>'
+def printed(cr, ink, light=1):
+    """What was drawn on the face, as it looks in the picture, point by point."""
+    d = "".join({cairo.PATH_MOVE_TO: "M%.2f %.2f", cairo.PATH_LINE_TO: "L%.2f %.2f"}[kind] % on_card(*to) if to else "Z"
+                for kind, to in cr.copy_path_flat())
+    return f'<path d="{d}" fill="{ink}" opacity="{light}"/>'
 
 
-def bars(percent, ink):
-    """Four bars that lie on the card."""
+def face():
+    cr = cairo.Context(cairo.ImageSurface(cairo.FORMAT_A8, 1, 1))
+    cr.set_tolerance(.1)
+    return cr
+
+
+def bars():
+    """The four bars on the face: (left, back, width, depth), as far from the letters as from the card's edges."""
+    front, longest, gap = DEEP - MARGIN, DEEP - 3 * MARGIN - CAPITAL, 10
+    width = (WIDE - 2 * MARGIN - 3 * gap) / 4
+    return [(MARGIN + i * (width + gap), front - longest * share, width, longest * share)
+            for i, share in enumerate((.31, .54, .77, 1))]
+
+
+def signal(percent, ink):
     out = []
-    for i in range(4):
-        x, far = 24 + 40 * i, 174 - (32 + 20 * i)
-        out.append(shape(((x, 174), (x + 31, 174), (x + 31, far), (x, far)), ink, 1 if percent > 25 * i else .28))
+    for i, (x, y, width, depth) in enumerate(bars()):
+        cr, r = face(), 4
+        for cx, cy, turn in ((x + width - r, y + r, -1), (x + width - r, y + depth - r, 0), (x + r, y + depth - r, 1), (x + r, y + r, 2)):
+            cr.arc(cx, cy, r, turn * math.pi / 2, (turn + 1) * math.pi / 2)
+        cr.close_path()
+        out.append(printed(cr, ink, 1 if percent > 25 * i else .28))
     return "".join(out)
 
 
 def words(text, ink):
-    """LTE or 5G, lying on the card too: the letters' outlines, point by point."""
-    cr = cairo.Context(cairo.ImageSurface(cairo.FORMAT_A8, 1, 1))
-    cr.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
-    cr.set_font_size(66)
-    cr.set_tolerance(.3)
-    cr.move_to(20, 70)
+    """LTE or 5G in the flat part at the back: as far from the left edge and the cut as from the back edge."""
+    cr = face()
+    cr.select_font_face("Inter ExtraBold", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+    cr.set_font_size(100)
     cr.text_path(text)
-    d = "".join({cairo.PATH_MOVE_TO: "M%.1f %.1f", cairo.PATH_LINE_TO: "L%.1f %.1f"}[kind] % on_card(*to) if to else "Z"
-                for kind, to in cr.copy_path_flat())
-    return f'<path d="{d}" fill="{ink}" stroke="{ink}" stroke-width="2"/>'
+    left, top, right, bottom = cr.path_extents()
+    path, room = cr.copy_path(), FLAT - 2 * MARGIN
+    wide = min(room / (right - left), CAPITAL / (bottom - top) * .74)   # 5G is short: not pulled wide, in the middle
+    cr.new_path()
+    cr.translate(MARGIN + (room - (right - left) * wide) / 2, MARGIN)
+    cr.scale(wide, CAPITAL / (bottom - top))
+    cr.translate(-left, -top)
+    cr.append_path(path)
+    cr.identity_matrix()
+    return printed(cr, ink)
 
 
 def drawing(card, carrier, kind, percent):
@@ -64,7 +96,7 @@ def drawing(card, carrier, kind, percent):
     top, middle, bottom, ink = colors(carrier)
     return card.replace(PLASTIC, f'<stop offset="0" stop-color="{top}"/><stop offset=".6" stop-color="{middle}"/>'
                                  f'<stop offset="1" stop-color="{bottom}"/>').replace(
-        '<g id="chip">', '<g id="chip" display="none">').replace("</svg>", bars(percent, ink) + words(kind, ink) + "</svg>")
+        '<g id="chip">', '<g id="chip" display="none">').replace("</svg>", signal(percent, ink) + words(kind, ink) + "</svg>")
 
 
 def forget():
