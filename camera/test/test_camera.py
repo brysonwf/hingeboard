@@ -10,7 +10,7 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 HERE = os.path.dirname(os.path.abspath(__file__))
 os.environ["HINGEBOARD_DEVICE"] = os.path.join(HERE, "../../device/surface-duo2/device.ini")
-from hbphoto import camera, device  # noqa: E402
+from hbphoto import camera, device, focus  # noqa: E402
 
 
 class Test(unittest.TestCase):
@@ -38,6 +38,25 @@ class Test(unittest.TestCase):
             self.assertEqual(os.path.basename(camera.named("mp4")), "VID_1.mp4")
             os.utime(os.path.join(d, "IMG_1.jpg"), (9e9, 9e9))
             self.assertEqual(os.path.basename(camera.newest()), "IMG_1.jpg")
+
+    def test_sharp(self):
+        clock = [0]
+        sharp = focus.Focus(lambda: clock[0])
+
+        def stands(position, seconds):
+            for _ in range(round(seconds * 10)):
+                sharp.see(position)
+                clock[0] += .1
+            return sharp.found()
+
+        self.assertFalse(stands(0, 1))                                      # not started looking yet
+        for position in (.1, .25, .4, .6, .5):
+            self.assertFalse(stands(position, .4))                          # looking, the slow way
+        self.assertTrue(stands(.5, .3))
+        self.assertEqual(sharp.at, .5)
+        sharp.anew()                                                        # a tap
+        self.assertFalse(stands(.5, 1))
+        self.assertTrue(stands(.7, .6))
 
 
 if __name__ == "__main__":

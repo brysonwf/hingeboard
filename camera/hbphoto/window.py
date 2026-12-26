@@ -202,8 +202,7 @@ class Window(Gtk.ApplicationWindow):
         back = camera.LENSES[self.camera.lens].back
         light = back and (FLASH[self.flash] == "on" or FLASH[self.flash] == "auto" and self.camera.dark())
         if self.camera.mode == "photo":
-            self.picture.blink()
-            return self.camera.photo(light, self.saved)
+            return self.camera.when_sharp(lambda: self.picture.blink() or self.camera.photo(light, self.saved))
         self.camera.torch(light)
         self.camera.record()
         self.since = time.monotonic()
