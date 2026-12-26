@@ -14,6 +14,7 @@ from .quick import settings_page
 
 VOICE = "google-voice-tray"
 DOORMAN, SEEN = "doorman-window", os.path.join(GLib.get_user_config_dir(), "hingeboard", "doorman-seen")
+PORCHLIGHT = "org.altbryson.Porchlight"                     # its icon in the theme
 MESSAGES = os.path.expanduser("~/Voicemail")
 CLASSES = (DOORMAN, "app.doorman.window", VOICE, "org.altbryson.porchlight", "porchlight", "opensnitch-ui")
 
@@ -223,7 +224,9 @@ class Tiles:
                             menu=lambda e: menus.program("Doorman", lambda: self.doorman(e), self.windows("doorman")),
                             badge=new if d.shows("Doorman's number") else 0))
         if d.shows("Porchlight") and GLib.find_program_in_path("porchlight"):
-            out.append(Tile("porchlight", "Porchlight", g["porchlight"], click=start_program("porchlight"),
+            own = Gtk.IconTheme.get_default().has_icon(PORCHLIGHT)      # not there: our drawn shield
+            out.append(Tile("porchlight", "Porchlight", None if own else g["porchlight"],
+                            Gio.ThemedIcon.new(PORCHLIGHT) if own else None, click=start_program("porchlight"),
                             menu=lambda _e: menus.program("Porchlight", lambda: start_program("porchlight")(None),
                                                           self.windows("porchlight"))))
         for key, item in list(d.tray.items.items()):
