@@ -11,4 +11,7 @@ import sys
 sys.path.insert(0, os.environ.get("HINGEBOARD_DOCK_LIB", "/usr/lib/hingeboard/dock"))
 from hbdock.app import main  # noqa: E402
 
+# our own "snapshot": the Camera app opens on the phone (session/bin)
+os.environ["PATH"] = "/usr/lib/hingeboard/bin:" + os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin")
+
 sys.exit(main(sys.argv))

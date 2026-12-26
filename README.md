@@ -15,6 +15,8 @@ Made for the Surface Duo 2 with [OpenDuo](https://github.com/Andy1210/OpenDuo) (
 - The gear shows the settings icons over the programs: Bluetooth and its devices, Wi-Fi, mobile, sound, battery, past
   notifications and the control center. A sign appears while the microphone or camera is in use.
 - 13 desktop backgrounds of our own, 3840x2160 (`dock/tools/wallpapers.mjs` draws them), a new one every 15 minutes.
+  16 photos in 4K, also for the screensaver: `desktop/photos.sh` fetches them.
+- The Camera app opens on the phone, beside its lens, in the keyboard's place; the keyboard is back when you close it.
 - Right-click the end of the dock for its size, color, hiding and the background's timing.
 - Drives you plug in show up on the desktop.
 - Unplug the monitor and the phone is a phone again.

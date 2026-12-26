@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""The desktop's background changes by itself, through our own designs. A picture the owner chose elsewhere stays."""
+"""The desktop's background changes by itself, through our photos or our own designs. A picture the owner chose elsewhere stays."""
 import os
 import time
 
 from gi.repository import GLib
 
 FOLDER = os.path.realpath(os.path.join(os.path.dirname(__file__), "..", "wallpaper"))
+PHOTOS = "/usr/share/backgrounds/hingeboard"
 KEY = "picture-filename"
 
 
@@ -21,7 +22,9 @@ class Scenes:
         GLib.timeout_add_seconds(30, lambda: self.look() or True)
 
     def ours(self):
-        return bool(self.settings) and os.path.dirname(os.path.realpath(self.settings.get_string(KEY))) == FOLDER
+        """The folder the picture is from, if it is one of our two."""
+        here = os.path.dirname(os.path.realpath(self.settings.get_string(KEY))) if self.settings else ""
+        return here if here in (FOLDER, PHOTOS) else ""
 
     def look(self):
         """Is it time?"""
@@ -30,8 +33,9 @@ class Scenes:
             self.next()
 
     def next(self):
-        name = self.settings and after([n for n in os.listdir(FOLDER) if n.endswith(".jpg")],
+        folder = self.ours() or (PHOTOS if os.path.isdir(PHOTOS) else FOLDER)
+        name = self.settings and after([n for n in os.listdir(folder) if n.endswith(".jpg")],
                                        os.path.basename(self.settings.get_string(KEY)))
         if name:
-            self.settings.set_string(KEY, os.path.join(FOLDER, name))
+            self.settings.set_string(KEY, os.path.join(folder, name))
         self.since = time.monotonic()

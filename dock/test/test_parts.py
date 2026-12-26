@@ -17,6 +17,31 @@ DEVICE = bluetooth.DEVICE
 
 
 class Parts(unittest.TestCase):
+    def test_changed_icon_is_seen(self):
+        svg = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="%s"/></svg>'
+        with tempfile.TemporaryDirectory() as d:
+            apps = os.path.join(d, "hicolor", "scalable", "apps")
+            os.makedirs(apps)
+
+            def put(color):
+                with open(os.path.join(apps, "hb-test.svg"), "w", encoding="utf-8") as f:
+                    f.write(svg % color)
+                with open(os.path.join(d, "hicolor", "icon-theme.cache.tmp"), "w", encoding="utf-8"):
+                    pass                                   # what gtk-update-icon-cache does: a new file in the theme's folder
+                os.utime(os.path.join(d, "hicolor"))
+            with open(os.path.join(d, "hicolor", "index.theme"), "w", encoding="utf-8") as f:
+                f.write("[Icon Theme]\nName=x\nDirectories=scalable/apps\n[scalable/apps]\nSize=32\nType=Scalable\nMinSize=1\nMaxSize=512\n")
+            put("#ff0000")
+            icons.Gtk.IconTheme.get_default().prepend_search_path(d)
+            loop, icon = icons.GLib.MainLoop(), icons.Gio.ThemedIcon.new("hb-test")
+            seen = lambda: bytes(icons.themed(icon, 32).get_data()[:4])
+            keep, before = icons.watch(loop.quit), seen()
+            icons.GLib.timeout_add(1100, lambda: put("#0000ff"))
+            icons.GLib.timeout_add_seconds(6, loop.quit)
+            loop.run()
+            self.assertTrue(keep)
+            self.assertNotEqual(before, seen())
+
     def test_paired_devices_only(self):
         found = bluetooth.devices({
             "/a": {DEVICE: {"Paired": True, "Alias": "Pen", "Icon": "input-tablet", "Connected": False}},
@@ -34,8 +59,8 @@ class Parts(unittest.TestCase):
         self.assertIsNone(notices.parse(self.line("Volume", "", {"value": {"type": "i", "data": 40}})))
         self.assertIsNone(notices.parse("not json"))
 
-    def test_the_gear_offers_the_settings_program(self):
-        """Not the clock, which is made after it."""
+    def test_only_the_systems_own_settings_program(self):
+        """The Control Center is in the dock; our own settings button is not."""
         programs = {k: mock.Mock(key=k) for k in ("matecc.desktop", "org.gnome.clocks.desktop")}
         for k, p in programs.items():
             p.name = k
@@ -44,10 +69,9 @@ class Parts(unittest.TestCase):
         dock.status = mock.Mock(mic=False, camera=False, cell="", sim=False, percent=None, ssid="", signal=None,
                                 volume=10, muted=False)
         me = mock.Mock(dock=dock, bluetooth=lambda: [])
-        gear = next(t for t in tiles.Tiles.system(me, {"settings": None}) if t.key == "gear")
-        with mock.patch.object(tiles.menus, "simple") as shown:
-            gear.menu(None)
-        self.assertEqual(shown.call_args[0][0][0], "matecc.desktop")
+        keys = [t.key for t in tiles.Tiles.system(me, {"settings": None})]
+        self.assertIn("matecc.desktop", keys)                # the system's own settings program stays
+        self.assertNotIn("gear", keys)                       # our own settings button is gone
 
     def test_phone_numbers(self):
         for number in ("+15551234567", "15551234567", "5551234567"):

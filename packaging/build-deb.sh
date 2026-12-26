@@ -19,9 +19,11 @@ chmod 755 "$D"
 put() { mode=$1 to=$D/$2; shift 2; install -d "$to"; install -m "$mode" "$@" "$to/"; }
 
 put 755 usr/bin "$HB_BIN" session/hingeboard-panels session/hingeboard-monitor session/hingeboard-ring session/hingeboard-env session/hingeboard-mate \
-	session/hingeboard-mate-setup session/hingeboard-warp session/hingeboard-dark session/hingeboard-camera dock/hingeboard-dock desktop/hingeboard-sim
+	session/hingeboard-mate-setup session/hingeboard-warp session/hingeboard-dark session/hingeboard-camera session/hingeboard-notice \
+	dock/hingeboard-dock desktop/hingeboard-sim
 put 755 usr/sbin packaging/hingeboard-usb
 put 644 usr/lib/hingeboard session/hingeboard-user
+put 755 usr/lib/hingeboard/bin session/bin/snapshot
 put 644 usr/lib/hingeboard/dock/hbdock dock/hbdock/*.py
 put 644 usr/lib/hingeboard/dock/wallpaper dock/wallpaper/*
 put 644 usr/lib/systemd/system packaging/systemd/*.service
@@ -29,7 +31,7 @@ put 644 usr/lib/udev/rules.d packaging/udev/*.rules
 put 644 usr/share/icons/Hingeboard desktop/icons/Hingeboard/index.theme
 put 644 usr/share/icons/Hingeboard/scalable desktop/icons/Hingeboard/scalable/*.svg
 put 644 usr/share/mate-background-properties dock/hingeboard-backgrounds.xml
-put 644 usr/share/applications/screensavers desktop/hingeboard-matrix.desktop
+put 644 usr/share/applications/screensavers desktop/hingeboard-matrix.desktop desktop/hingeboard-photos.desktop
 put 644 usr/share/applications desktop/settings/*.desktop
 put 644 usr/share/doc/hingeboard README.md
 install -m 644 LICENSE "$D/usr/share/doc/hingeboard/copyright"
