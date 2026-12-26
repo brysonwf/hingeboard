@@ -12,7 +12,7 @@ Made for the Surface Duo 2 with [OpenDuo](https://github.com/Andy1210/OpenDuo) (
 - A stock MATE desktop, full screen, with its normal windows and settings.
 - A glass dock: the hard drive, Start (it also finds files), programs you pin and programs that run, the calendar, settings,
   the clock, Downloads and Trash. Drag the icons where you want them; right-click one for its own menu.
-- The gear shows the settings icons over the programs: Bluetooth and its devices, Wi-Fi, mobile, sound, battery, past
+- The settings icons are in the dock itself: Bluetooth and its devices, Wi-Fi, mobile, sound, battery, past
   notifications and the control center. A sign appears while the microphone or camera is in use.
 - 13 desktop backgrounds of our own, 3840x2160 (`dock/tools/wallpapers.mjs` draws them), a new one every 15 minutes.
   16 photos in 4K, also for the screensaver: `desktop/photos.sh` fetches them.
@@ -61,6 +61,11 @@ unplug the cable and plug it in again.
 | `/etc/hingeboard.conf` | the user (`HB_USER`) and which panel is which; the defaults are the Duo 2's, see `session/hingeboard-user` |
 | `~/.config/hingeboard/trackpad.conf` | `speed` (0.3 to 3), `phone_speed`, `natural`, `tap_drag`, `three_finger_drag`, `system_accel`, `device` |
 | `~/.config/hingeboard/dock.json` | the pinned programs, the order, size and zoom (the dock writes it) |
+
+With a monitor, and as `hingeboard-trackpad`, the trackpad is a real touchpad and the compositor decides how it feels: the
+speed, scrolling and dragging settings of `trackpad.conf` do nothing there (OpenDuo has its own, `touchpad_...` in
+`duo-wc.conf`). `device = mouse` in `trackpad.conf` takes Hingeboard's own gestures and Mac-style speed curve instead, without
+smooth pinch; it counts from the next start of the trackpad.
 
 `sudo systemctl start hingeboard-trackpad` turns the right panel into a trackpad without a monitor; `stop` gives it back.
 
