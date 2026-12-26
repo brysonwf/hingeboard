@@ -23,6 +23,7 @@ put 755 usr/bin "$HB_BIN" session/hingeboard-panels session/hingeboard-monitor s
 	dock/hingeboard-dock desktop/hingeboard-sim
 put 755 usr/sbin packaging/hingeboard-usb packaging/hingeboard-openduo
 put 644 usr/lib/tmpfiles.d packaging/tmpfiles/hingeboard.conf
+put 644 usr/share/wireplumber/wireplumber.conf.d packaging/wireplumber/60-hingeboard-cameras.conf
 put 644 usr/lib/hingeboard session/hingeboard-user
 put 755 usr/lib/hingeboard/bin session/bin/snapshot
 put 644 usr/lib/hingeboard/dock/hbdock dock/hbdock/*.py

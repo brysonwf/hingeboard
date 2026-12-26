@@ -11,6 +11,7 @@ A stock MATE desktop with our own dock. Stock first: a setting before a program.
 | SIM card on the desktop, and its window | `desktop/hingeboard-sim` (to `/usr/local/bin`; needs ModemManager, libadwaita) |
 | Screensaver: the stock Matrix without its pause | `desktop/hingeboard-matrix.desktop` (to `/usr/share/applications/screensavers`) |
 | 4K photos for the desktop and the stock slideshow screensaver | `desktop/photos.sh FOLDER` fetches them (list: `photos.tsv`, all CC0) to `/usr/share/backgrounds/hingeboard`; `hingeboard-photos.xml` to `/usr/share/mate-background-properties`; `hingeboard-photos.desktop` |
+| Duo 2 only: programs see two cameras, front and back, so the Camera app has one flip button | `packaging/wireplumber/` |
 | OpenDuo only: the compositor settings the desktop needs, and memory in 2 MB pieces, at installation | `packaging/hingeboard-openduo`, `packaging/tmpfiles/` |
 | OpenDuo only: its interface makes room, and the desktop comes back with the compositor | `desktop/openduo/` |
 
