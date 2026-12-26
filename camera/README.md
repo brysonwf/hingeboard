@@ -6,12 +6,14 @@ bottom, sideways on the desk with it at the right. Opens from the dock, on the p
 - 0.6 / 1 / 2: the wide, normal and zoom lens on the back; one button turns to the front one and back.
 - Photos are full size (4000 x 3000), upright, in `Pictures/Camera`; videos 1080p at 30 with sound, encoded by the chip.
 - Flash off, by itself (dark) or on; for a video it stays on. Self-timer 3 or 10 s. A tap looks for the focus anew.
+- The shutter waits until the live picture is sharp (2.5 s at most), and the photo keeps that focus.
 - Shutter also with the volume keys, Space or Return. The round picture opens the last photo or video.
 
 | File | What |
 |---|---|
 | `hbphoto/camera.py` | the lenses, live picture, photo, video, focus, light |
 | `hbphoto/window.py`, `picture.py` | the screen; the live picture and the focus ring |
+| `hbphoto/focus.py` | when the live picture is sharp, and where its lens stands |
 | `hbphoto/device.py` | reads the device file |
 | `hbphoto/drawings.py` | the icons and colors |
 
