@@ -7,7 +7,7 @@ CONF=${1:-/etc/duo-wc/duo-wc.conf} WC=${2:-/usr/local/bin/duo-wc}
 [ -f "$CONF" ] && [ -f "$WC" ] || exit 0
 for want in "external_scale = 1" "external_pointer = display" "touchpad_scroll = 0.2" "animations = off"; do
 	key=${want%% *}
-	grep -qE "^[[:space:]]*$key[[:space:]]*=" "$CONF" && continue
+	grep -qE "^[[:space:]]*${key}[[:space:]]*=" "$CONF" && continue
 	grep -qaF "$key" "$WC" || continue
 	[ -e "$CONF.before-hingeboard" ] || cp -p "$CONF" "$CONF.before-hingeboard"
 	[ -z "$(tail -c1 "$CONF")" ] || echo >> "$CONF"
