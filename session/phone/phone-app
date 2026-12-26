@@ -1,0 +1,14 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Installed under the name of each phone app and first in the monitor's PATH: starts the real one twice as large on a 4K
+# monitor (dock/hbstart/sizes.py has the same rule), also when the desktop starts it by itself.
+name=${0##*/} here=$(cd "${0%/*}" && pwd) IFS=:
+if [ -z "$WAYLAND_DISPLAY" ] && [ -z "$GDK_SCALE" ]; then
+	tall=$(xrandr 2> /dev/null | sed -n 's/.*current [0-9]* x \([0-9]*\),.*/\1/p')
+	[ "${tall:-0}" -lt 2000 ] || export GDK_SCALE=2
+fi
+for dir in $PATH; do
+	[ "$dir" != "$here" ] && [ -x "$dir/$name" ] && exec "$dir/$name" "$@"
+done
+echo "$name: not installed" >&2
+exit 127

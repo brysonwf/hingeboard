@@ -20,7 +20,7 @@ put() { mode=$1 to=$D/$2; shift 2; install -d "$to"; install -m "$mode" "$@" "$t
 
 put 755 usr/bin "$HB_BIN" session/hingeboard-panels session/hingeboard-monitor session/hingeboard-ring session/hingeboard-env session/hingeboard-mate \
 	session/hingeboard-mate-setup session/hingeboard-warp session/hingeboard-dark session/hingeboard-camera session/hingeboard-notice \
-	dock/hingeboard-dock desktop/hingeboard-sim camera/hingeboard-photo
+	dock/hingeboard-dock dock/hingeboard-start desktop/hingeboard-sim camera/hingeboard-photo
 put 755 usr/sbin packaging/hingeboard-usb packaging/hingeboard-openduo
 put 644 usr/lib/tmpfiles.d packaging/tmpfiles/hingeboard.conf
 put 644 usr/share/wireplumber/wireplumber.conf.d device/surface-duo2/60-hingeboard-cameras.conf
@@ -28,6 +28,9 @@ put 644 usr/share/hingeboard device/surface-duo2/device.ini
 put 644 usr/lib/hingeboard session/hingeboard-user
 put 755 usr/lib/hingeboard/bin session/bin/snapshot
 put 644 usr/lib/hingeboard/dock/hbdock dock/hbdock/*.py
+put 644 usr/lib/hingeboard/dock/hbstart dock/hbstart/*.py
+put 755 usr/lib/hingeboard/phone session/phone/phone-app
+for app in doorman-window porchlight; do ln -s phone-app "$D/usr/lib/hingeboard/phone/$app"; done
 put 644 usr/lib/hingeboard/camera/hbphoto camera/hbphoto/*.py
 put 644 usr/lib/hingeboard/dock/wallpaper dock/wallpaper/*
 put 644 usr/lib/systemd/system packaging/systemd/*.service

@@ -2,11 +2,13 @@
 """Puts the parts together, and answers `hingeboard-dock --menu`."""
 import signal
 
-from gi.repository import Gio, GLib, Gtk
+from gi.repository import GdkX11, Gio, GLib, Gtk
 
 from . import drops, layout, menus, notices, panelkeys, panels, scenes
 from .apps import Apps
 from .bluetooth import Bluetooth
+from .openduo import OpenDuo
+from .phones import Phones
 from .quick import Quick
 from .status import Status, card
 from .tiles import Tiles, ours
@@ -15,6 +17,10 @@ from .tray import Tray
 from .window import DockWindow
 
 SIM = "hingeboard-sim"
+ASKS = Gio.DBusNodeInfo.new_for_xml("""<node><interface name="org.hingeboard.Dock.Start">
+<method name="pin"><arg type="s" direction="in"/><arg type="b" direction="out"/></method>
+<method name="open"><arg type="s" direction="in"/><arg type="b" direction="out"/></method>
+</interface></node>""").interfaces[0]
 
 
 class Dock:
@@ -28,6 +34,7 @@ class Dock:
         self.settings = self.apps.settings
         layout.ZOOM = self.settings["zoom"]
         layout.resize(self.settings["size"])
+        self.phones = Phones(self)
         self.tiles, self.window = Tiles(self), DockWindow(self)
         self.start, self.quick = panels.Start(self.apps), Quick(self)
         Gio.AppInfoMonitor.get().connect("changed", lambda *_: self.start.fill())
@@ -38,6 +45,7 @@ class Dock:
             card.connect("hide", lambda _c: self.window.settle())
             card.connect("hide", lambda _c: self.window.animate())
             card.connect("show", lambda _c: self.window.animate())          # opened by a key: the dock comes up under it
+        self.openduo = OpenDuo(self._start_changed)
         self.keys = panelkeys.PanelKeys(self.open_start)
         self.ready = True
         self.window.show()
@@ -45,6 +53,7 @@ class Dock:
         self.window.reserve()
         self.window._place()
         self.window.animate()                 # away at once if it hides itself
+        self.phones.start()
         GLib.timeout_add_seconds(5, lambda: self.changed() or True)          # the clock, new messages
 
     @property
@@ -53,7 +62,26 @@ class Dock:
 
     def card_open(self):
         """A pop-up stands on the dock: it must not slide away under it."""
-        return any(c.get_visible() for c in self.cards)
+        return self.openduo.open or any(c.get_visible() for c in self.cards)
+
+    def _start_changed(self):
+        if self.ready:
+            if not self.openduo.open:
+                self.window.settle()
+            self.window.animate()
+
+    def asked(self, _bus, _sender, _path, _interface, method, given, call):
+        """By OpenDuo's menu: keep a program in the dock or not; open a phone app in its place (False: not one)."""
+        (app_id,), done = given.unpack(), True
+        if method == "pin":
+            self.apps.pin(app_id, app_id not in self.apps.pins)
+        else:
+            done = self.phones.open(app_id, Gtk.get_current_event_time() or self.stamp())
+        call.return_value(GLib.Variant("(b)", (done,)))
+
+    def stamp(self):
+        """The X server's own time: the window manager refuses to raise a window for an old click."""
+        return GdkX11.x11_get_server_time(self.window.get_window())
 
     def shows(self, name):
         return name not in self.settings["hidden"]
@@ -86,7 +114,8 @@ class Dock:
         return self.window.middle(key), self.window.top + self.window.height - self.window.tall - 4
 
     def open_start(self, event=None):
-        self.start.toggle(*self.above("start"), event.time if event else 0)
+        start = self.openduo if self.openduo.there else self.start
+        start.toggle(*self.above("start"), event.time if event else self.stamp())
 
     def open_quick(self, key):
         return lambda event: self.quick.toggle(key, *self.above(key), event.time)
@@ -125,6 +154,7 @@ def main(argv):
         if "dock" not in holder:
             application.hold()
             holder["dock"] = Dock()
+            application.get_dbus_connection().register_object("/org/hingeboard/Dock/Start", ASKS, holder["dock"].asked, None, None)
         elif "--menu" in line.get_arguments():
             holder["dock"].open_start()
         return 0
@@ -136,5 +166,5 @@ def main(argv):
         action.connect("activate", lambda _a, _p, act=act: "dock" in holder and act(holder["dock"]))
         app.add_action(action)
     GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, app.quit)
-    app.connect("shutdown", lambda _a: "dock" in holder and holder["dock"].notices.stop())
+    app.connect("shutdown", lambda _a: "dock" in holder and (holder["dock"].notices.stop(), holder["dock"].openduo.stop()))
     return app.run(argv)
