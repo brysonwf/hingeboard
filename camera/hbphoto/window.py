@@ -35,7 +35,7 @@ class Window(Gtk.ApplicationWindow):
         pinch.connect("scale-changed", self.pinched)
         pinch.connect("end", self.pinch_end)
         self.picture.add_controller(pinch)
-        self.pinch, self.pinch_from = pinch, None
+        self.pinch, self.pinch_from, self.pinch_to = pinch, None, None
         keys = Gtk.EventControllerKey()
         keys.connect("key-pressed", self.key)
         self.add_controller(keys)
@@ -188,16 +188,18 @@ class Window(Gtk.ApplicationWindow):
     def pinch_begin(self, *_a):
         self.pinch.set_state(Gtk.EventSequenceState.CLAIMED)                # and not a tap as well
         self.pinch_from = None if self.camera.video or self.waiting or self.camera.asked else self.camera.number()
+        self.pinch_to = self.pinch_from
 
     def pinched(self, _gesture, scale):
         if self.pinch_from:
-            self.camera.zoom_to(self.pinch_from * scale)
+            self.pinch_to = self.pinch_from * scale
+            self.camera.zoom_to(self.pinch_to)
             self.refresh()
 
     def pinch_end(self, *_a):
         if self.pinch_from:
-            number, self.pinch_from = self.pinch_from * self.pinch.get_scale_delta(), None
-            self.camera.zoom_end(number)
+            self.pinch_from = None                                          # with a finger off the gesture has no scale any more
+            self.camera.zoom_end(self.pinch_to)
             self.refresh()
 
     def key(self, _controller, value, _code, _state):
