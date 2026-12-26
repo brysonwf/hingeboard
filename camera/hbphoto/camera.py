@@ -11,10 +11,12 @@ gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import GdkPixbuf, GLib, Gst  # noqa: E402
 
 from . import device  # noqa: E402
+from .focus import LONGEST, Focus, window  # noqa: E402
 
 LENSES, FULL, LIGHT = device.read()
 LIVE = {"photo": (1920, 1440), "video": (1920, 1080)}
 SETTLE = 9                                  # frames of a full-size picture before the one that is kept: noise goes down
+BACK_TO_MIDDLE = 6                          # seconds after a tap
 DARK = 70                                   # of 255
 TURN = "/run/camera-turn"                   # how the phone lies (hingeboard-panels); not there: upright, in the hand
 
@@ -62,6 +64,7 @@ class Camera:
         """show(paintable): a new live picture; failed(text): it does not run."""
         self.show, self.failed = show, failed
         self.lens, self.mode, self.pipe, self.light, self.video = side(True) or side(False), "photo", None, False, None
+        self.taps, self.sharp, self.asked, self.run = 0, Focus(), False, 0        # run: which picture this is
 
     # live picture
 
@@ -73,6 +76,16 @@ class Camera:
                                                 "! gtk4paintablesink name=sink sync=false " + more)
         self.show(self.pipe.get_by_name("sink").get_property("paintable"))
         self.pipe.set_state(Gst.State.PLAYING)
+        if LENSES[self.lens].focus:
+            self.sharp.anew()
+            GLib.timeout_add(60, self._watch, self.run)
+
+    def _watch(self, run):
+        """Follows the lens while this live picture runs."""
+        if not self.pipe or self.run != run:
+            return False
+        self.sharp.see(self.pipe.get_by_name("lens").get_property("lens-position"))
+        return True
 
     def _launch(self, width, height, rest):
         # the still role offers every size of the sensor, the default one only those of its fastest mode
@@ -93,6 +106,7 @@ class Camera:
             self.failed("Another program has the camera")
 
     def stop(self):
+        self.run += 1
         if self.video:                                                      # closed in the middle of a video: it is kept
             self.video = None
             self.pipe.send_event(Gst.Event.new_eos())
@@ -109,15 +123,21 @@ class Camera:
 
     # focus and light
 
-    def focus(self):
-        """Look for the focus anew (continuous focus only looks when the picture changes)."""
+    def focus(self, spot):
+        """Look for the focus at this spot of the picture; some seconds later the middle counts again, for the next change."""
         if self.pipe and LENSES[self.lens].focus:
-            self.pipe.get_by_name("lens").set_property("af-mode", 0)
-            GLib.timeout_add(120, self._focus_again)
+            self.sharp.anew()
+            self.taps += 1
+            x, y, width, height = window(spot, *LIVE[self.mode])
+            lens = self.pipe.get_by_name("lens")
+            # the driver looks anew only for a window it does not have yet: the same spot twice is one pixel less wide
+            Gst.util_set_object_arg(lens, "af-windows", f"<<{x},{y},{width - self.taps % 2},{height}>>")
+            lens.set_property("af-metering", 1)
+            GLib.timeout_add_seconds(BACK_TO_MIDDLE, self._middle, self.run, self.taps)
 
-    def _focus_again(self):
-        if self.pipe:
-            self.pipe.get_by_name("lens").set_property("af-mode", 2)
+    def _middle(self, run, taps):
+        if self.pipe and (run, taps) == (self.run, self.taps):
+            self.pipe.get_by_name("lens").set_property("af-metering", 0)
         return False
 
     def torch(self, on):
@@ -141,8 +161,28 @@ class Camera:
 
     # photos
 
+    def when_sharp(self, act):
+        """act(), as soon as the lens has found the focus. A second press while it looks changes nothing."""
+        if self.asked:
+            return
+        run, until = self.run, time.monotonic() + LONGEST
+
+        def look():
+            same = self.pipe and self.run == run
+            if same and LENSES[self.lens].focus and not self.sharp.found() and time.monotonic() < until:
+                return True
+            self.asked = False
+            if same:
+                act()
+            return False
+
+        self.asked = True
+        if look():
+            GLib.timeout_add(60, look)
+
     def photo(self, light, done):
         """A full-size photo: the live picture stands still for a moment. done(path or None)"""
+        place = self.sharp.at if LENSES[self.lens].focus else None
         self.stop()
         if light:
             self.torch(True)
@@ -169,6 +209,9 @@ class Camera:
             self.start()
             GLib.Thread.new("photo", lambda: GLib.idle_add(done, save(taken, turn, path)))
 
+        if place is not None:                                               # the lens goes straight to where it was
+            pipe.get_by_name("lens").set_property("af-mode", 0)
+            pipe.get_by_name("lens").set_property("lens-position", place)
         pipe.get_by_name("out").connect("new-sample", sample)
         pipe.set_state(Gst.State.PLAYING)
 

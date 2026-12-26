@@ -10,7 +10,7 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 HERE = os.path.dirname(os.path.abspath(__file__))
 os.environ["HINGEBOARD_DEVICE"] = os.path.join(HERE, "../../device/surface-duo2/device.ini")
-from hbphoto import camera, device  # noqa: E402
+from hbphoto import camera, device, focus  # noqa: E402
 
 
 class Test(unittest.TestCase):
@@ -38,6 +38,38 @@ class Test(unittest.TestCase):
             self.assertEqual(os.path.basename(camera.named("mp4")), "VID_1.mp4")
             os.utime(os.path.join(d, "IMG_1.jpg"), (9e9, 9e9))
             self.assertEqual(os.path.basename(camera.newest()), "IMG_1.jpg")
+
+    def test_sharp(self):
+        clock = [0]
+        sharp = focus.Focus(lambda: clock[0])
+
+        def stands(position, seconds):
+            for _ in range(round(seconds * 10)):
+                sharp.see(position)
+                clock[0] += .1
+            return sharp.found()
+
+        self.assertFalse(stands(0, 1))                                      # not started looking yet
+        for position in (.1, .25, .4, .6, .5):
+            self.assertFalse(stands(position, .4))                          # looking, the slow way
+        self.assertTrue(stands(.5, .3))
+        self.assertEqual(sharp.at, .5)
+        sharp.anew()                                                        # a tap
+        self.assertFalse(stands(.5, 1))
+        self.assertTrue(stands(.7, .6))
+
+    def test_tapped_spot(self):
+        def near(a, b):
+            self.assertTrue(all(abs(p - q) < 1e-6 for p, q in zip(a, b)), (a, b))
+        upright = 300, 400, 4 / 3, 270, False                               # a wide picture, turned, fills the screen
+        near(focus.on_picture(150, 200, *upright), (.5, .5))
+        near(focus.on_picture(0, 0, *upright), (1, 0))                      # turned left: its right end is at the top
+        near(focus.on_picture(300, 400, *upright), (0, 1))
+        near(focus.on_picture(0, 0, 300, 400, 4 / 3, 270, True), (1, 1))    # the front lens is a mirror
+        near(focus.on_picture(0, 0, 400, 300, 4 / 3, 0, False), (0, 0))
+        self.assertIsNone(focus.on_picture(150, 10, 300, 400, 4 / 3, 0, False))                   # beside the picture
+        self.assertEqual(focus.window((.5, .5), 1920, 1440), (802, 562, 317, 317))
+        self.assertEqual(focus.window((0, 1), 1920, 1440), (0, 1123, 317, 317))
 
 
 if __name__ == "__main__":
