@@ -21,7 +21,8 @@ put() { mode=$1 to=$D/$2; shift 2; install -d "$to"; install -m "$mode" "$@" "$t
 put 755 usr/bin "$HB_BIN" session/hingeboard-panels session/hingeboard-monitor session/hingeboard-ring session/hingeboard-env session/hingeboard-mate \
 	session/hingeboard-mate-setup session/hingeboard-warp session/hingeboard-dark session/hingeboard-camera session/hingeboard-notice \
 	dock/hingeboard-dock desktop/hingeboard-sim
-put 755 usr/sbin packaging/hingeboard-usb
+put 755 usr/sbin packaging/hingeboard-usb packaging/hingeboard-openduo
+put 644 usr/lib/tmpfiles.d packaging/tmpfiles/hingeboard.conf
 put 644 usr/lib/hingeboard session/hingeboard-user
 put 755 usr/lib/hingeboard/bin session/bin/snapshot
 put 644 usr/lib/hingeboard/dock/hbdock dock/hbdock/*.py
@@ -80,7 +81,9 @@ set -e
 . /usr/lib/hingeboard/hingeboard-user
 [ -z "$HB_USER" ] || usermod -aG input "$HB_USER" # /dev/uinput: the keyboard and the trackpad are input devices
 find /etc/systemd/system -name "hingeboard-*" -xtype l -delete # links to units that 0.2 had there
+hingeboard-openduo
 if [ -d /run/systemd/system ]; then
+	systemd-tmpfiles --create hingeboard.conf || true
 	systemctl daemon-reload
 	udevadm control --reload
 	udevadm trigger --subsystem-match=misc --sysname-match=uinput || true
