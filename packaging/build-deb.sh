@@ -20,13 +20,14 @@ put() { mode=$1 to=$D/$2; shift 2; install -d "$to"; install -m "$mode" "$@" "$t
 
 put 755 usr/bin "$HB_BIN" session/hingeboard-panels session/hingeboard-monitor session/hingeboard-ring session/hingeboard-env session/hingeboard-mate \
 	session/hingeboard-mate-setup session/hingeboard-warp session/hingeboard-dark session/hingeboard-camera session/hingeboard-notice \
-	dock/hingeboard-dock desktop/hingeboard-sim
+	dock/hingeboard-dock desktop/hingeboard-sim camera/hingeboard-photo
 put 755 usr/sbin packaging/hingeboard-usb packaging/hingeboard-openduo
 put 644 usr/lib/tmpfiles.d packaging/tmpfiles/hingeboard.conf
 put 644 usr/share/wireplumber/wireplumber.conf.d packaging/wireplumber/60-hingeboard-cameras.conf
 put 644 usr/lib/hingeboard session/hingeboard-user
 put 755 usr/lib/hingeboard/bin session/bin/snapshot
 put 644 usr/lib/hingeboard/dock/hbdock dock/hbdock/*.py
+put 644 usr/lib/hingeboard/camera/hbphoto camera/hbphoto/*.py
 put 644 usr/lib/hingeboard/dock/wallpaper dock/wallpaper/*
 put 644 usr/lib/systemd/system packaging/systemd/*.service
 put 644 usr/lib/udev/rules.d packaging/udev/*.rules
@@ -48,6 +49,7 @@ Section: x11
 Priority: optional
 Depends: libgtk-4-1, libgtk4-layer-shell0, python3, python3-evdev, python3-gi, python3-gi-cairo, python3-xlib,
  gir1.2-gtk-3.0, gir1.2-gtk-4.0, gir1.2-gtk4layershell-1.0, gir1.2-gstreamer-1.0, gstreamer1.0-gtk4, gstreamer1.0-pipewire,
+ gstreamer1.0-libcamera, gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad,
  gir1.2-adw-1, gir1.2-wnck-3.0, gir1.2-dbusmenu-gtk3-0.4, xwayland, xauth,
  mate-session-manager, marco, caja, mate-settings-daemon, mate-control-center, mate-polkit, mate-terminal,
  mate-notification-daemon, mate-screensaver, xscreensaver-data, xscreensaver-gl, mint-y-icons, arc-theme, fonts-inter
