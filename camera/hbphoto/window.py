@@ -121,11 +121,9 @@ class Window(Gtk.ApplicationWindow):
                 (button.add_css_class if key == now else button.remove_css_class)("on")
         for look, on in (("video", self.camera.mode == "video"), ("running", bool(self.camera.video))):
             (self.shutter.add_css_class if on else self.shutter.remove_css_class)(look)
-        for part in (self.modes, self.last, self.flip, self.chips) if self.camera.video else ():
-            part.set_visible(False)
-        if not self.camera.video:
-            for part in (self.modes, self.last, self.flip):
-                part.set_visible(True)
+        for part in (self.modes, self.last, self.flip, self.chips):         # out of sight, in place: the shutter stays put
+            part.set_opacity(0 if self.camera.video else 1)
+            part.set_can_target(not self.camera.video)
 
     # the camera's side
 
