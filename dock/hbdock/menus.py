@@ -141,16 +141,12 @@ def bluetooth_menu(blue):
     return menu
 
 
-def radio_menu(state, text, page):
-    """Wi-Fi's or the mobile network's own menu: how it is, and the settings this system has for it."""
-    menu = Gtk.Menu()
-    menu.append(Gtk.MenuItem(label=state, sensitive=False))
+def radio_menu(lines, text, page, more=()):
+    """Wi-Fi's or the mobile network's own menu: how it is, more programs for it, and the settings this system has."""
     command = settings_page(page)
-    if command:
-        menu.append(Gtk.SeparatorMenuItem())
-        entry = Gtk.MenuItem(label=text)
-        entry.connect("activate", lambda _e: GLib.spawn_command_line_async(command))
-        menu.append(entry)
+    rows = [*more, *([(text, command)] if command else [])]
+    menu = simple(*((line, None) for line in lines), *([None] if rows else []),
+                  *((label, lambda c=run: GLib.spawn_command_line_async(c)) for label, run in rows))
     menu.show_all()
     return menu
 

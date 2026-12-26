@@ -1,0 +1,16 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# What the desktop needs from OpenDuo's compositor, put into its settings when Hingeboard is installed. A value that is
+# there already stays: it is the owner's. A key this compositor does not know yet is left out. Undo: delete the lines.
+# The monitor at its own size, the pointer only on the monitor, the trackpad's scrolling speed, no animations.
+CONF=${1:-/etc/duo-wc/duo-wc.conf} WC=${2:-/usr/local/bin/duo-wc}
+[ -f "$CONF" ] && [ -f "$WC" ] || exit 0
+for want in "external_scale = 1" "external_pointer = display" "touchpad_scroll = 0.2" "animations = off"; do
+	key=${want%% *}
+	grep -qE "^[[:space:]]*${key}[[:space:]]*=" "$CONF" && continue
+	grep -qaF "$key" "$WC" || continue
+	[ -e "$CONF.before-hingeboard" ] || cp -p "$CONF" "$CONF.before-hingeboard"
+	[ -z "$(tail -c1 "$CONF")" ] || echo >> "$CONF"
+	echo "$want" >> "$CONF"; echo "hingeboard: $CONF: $want"
+done
+exit 0

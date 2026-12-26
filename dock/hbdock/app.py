@@ -14,6 +14,8 @@ from .overview import Overview
 from .tray import Tray
 from .window import DockWindow
 
+SIM = "hingeboard-sim"
+
 
 class Dock:
     def __init__(self):
@@ -98,13 +100,13 @@ class Dock:
     def open_wifi(self, event):
         s = self.status
         state = f"{s.ssid}, {s.signal}%" if s.ssid else "Not connected"
-        self._pop(menus.radio_menu(state, "Wi-Fi Settings...", "wifi"), event)
+        self._pop(menus.radio_menu([state], "Wi-Fi Settings...", "wifi"), event)
 
     def open_mobile(self, event):
-        self._pop(menus.radio_menu(self.status.cell, "SIM Settings...", "sim"), event)
-
-    def open_sim(self, event):
-        self._pop(menus.radio_menu(card(self.status), "SIM Settings...", "sim"), event)
+        s = self.status
+        about = [("About This SIM Card...", SIM)] if s.sim and GLib.find_program_in_path(SIM) else []
+        lines = [card(s) if s.sim else "No SIM card", s.cell or "No service"]
+        self._pop(menus.radio_menu(lines, "SIM Settings...", "sim", about), event)
 
     def show_windows(self, app=None):
         for card in self.cards:

@@ -42,7 +42,7 @@ camera_app() {
 	wait $K
 	$D set_rotation "$KEYS_OUTPUT" 270 > /dev/null # duo-wc counts against the clock: this is the keys' 90
 	$D expect_window "$KEYS_OUTPUT" 8000 > /dev/null
-	run env GDK_BACKEND=wayland /usr/bin/snapshot
+	run env GDK_BACKEND=wayland hingeboard-photo
 	A=$!
 	# also when the trackpad's window ends or the monitor's desktop is told to stop
 	while kill -0 $A 2> /dev/null && kill -0 $P 2> /dev/null && [ -z "$TOLD" ]; do sleep 1; done

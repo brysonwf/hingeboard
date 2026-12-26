@@ -28,6 +28,7 @@ g org.mate.Marco.general titlebar-font 'Inter Semi-Bold 13'; g org.mate.caja.des
 g org.mate.font-rendering antialiasing grayscale # no coloured edges on letters
 g org.mate.interface enable-animations true # windows shrink into the dock; the menus stay instant:
 g org.mate.interface gtk-enable-animations false
+g org.gnome.desktop.interface enable-animations false # Firefox tells web pages: one pulsing dot cost 63 % of a core
 g org.mate.Marco.general compositing-manager true # the dock is see-through
 g org.mate.Marco.general num-workspaces 1
 # what Hingeboard's trackpad sends for three fingers up and down: all windows, this program's windows (left and right are

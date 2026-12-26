@@ -14,3 +14,7 @@ class Scenes(unittest.TestCase):
         self.assertEqual(scenes.after(names, "silk.jpg"), "aurora.jpg")
         self.assertEqual(scenes.after(names, "gone.jpg"), "aurora.jpg")
         self.assertIsNone(scenes.after([], "silk.jpg"))
+
+
+if __name__ == "__main__":
+    unittest.main()
