@@ -32,10 +32,30 @@ there() {
 		[ "$(cat "$s" 2> /dev/null)" = connected ] && return 0; done
 	return 1
 }
+mode() { cat /sys/class/drm/card*-DP-*/modes /sys/class/drm/card*-HDMI-*/modes 2> /dev/null | head -1; }
+window() { # how big the desktop's window is
+	duoctl get_state | python3 -c 'import json, sys
+for w in json.load(sys.stdin)["ok"]["windows"]:
+    if w["app_id"] == sys.argv[1]: print("%dx%d" % (w["w"], w["h"]))' $WINDOW 2> /dev/null
+}
+# The driver may show the monitor as unplugged for a second, to bring it back at another size: too short to be seen as
+# gone, but the desktop has sat on a panel meanwhile and stays that small, or it is still drawn for the old size and is
+# blurred (both on 2026-12-25). Looked at more than once: the compositor needs a moment.
+fit() {
+	systemctl is-active --quiet hingeboard-mate || return 0
+	i=0; while [ $i -lt 3 ] && there; do
+		m=$(mode); [ "${m%%x*}" -ge 1280 ] 2> /dev/null || return 0 # no real size: the plug's bad side
+		if [ "$(window)" != "$m" ] || [ "$(cat $S.size 2> /dev/null)" != "$m" ]; then
+			echo "monitor: $m now, the desktop fitted to it"; echo "$m" > $S.size
+			duoctl activate_window $WINDOW > /dev/null
+			systemctl kill -s USR1 --kill-whom=main hingeboard-mate; sleep 1
+		fi
+		i=$((i + 1)); sleep 2; done
+}
 # Again until nothing changed: udev cannot start this while it runs, so a monitor back within seconds was missed.
 while sleep 1; do
 	now=no; there && now=yes
-	was=$(cat $S 2> /dev/null || echo no); [ "$now" = "$was" ] && exit 0
+	was=$(cat $S 2> /dev/null || echo no); [ "$now" = "$was" ] && { [ $now = no ] || fit; exit 0; }
 	if [ $now = no ]; then
 		# the compositor puts the desktop on a panel at once: not to be seen there, not for those seconds either
 		aside; i=1; while [ $i -lt $KEEP ] && ! there; do sleep 1; aside; i=$((i + 1)); done
@@ -44,6 +64,6 @@ while sleep 1; do
 			duoctl activate_window $WINDOW > /dev/null
 			systemctl kill -s USR1 --kill-whom=main hingeboard-mate; hingeboard-warp 0.5 0.5; continue; }
 	fi
-	echo $now > $S; echo "monitor: $now"
+	echo $now > $S; echo "monitor: $now"; mode > $S.size
 	if [ $now = yes ]; then desk; else phone; fi
 done

@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The dock's own icons: a softly shaded tile with a white glyph (programs), or only the glyph (status);
 and other programs' icons from the icon theme."""
-import functools
 import os
 
 import gi
@@ -9,6 +8,8 @@ import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk  # noqa: E402
+
+from . import simcard  # noqa: E402
 
 # (top, bottom) of the tile; None: no tile
 SLATE, INDIGO, GREEN, ORANGE, AMBER, BLUE, DARK, BARE = (
@@ -171,25 +172,6 @@ def battery(percent, charging):
                   f'<g clip-path="url(#empty)" fill="#fff">{inside}</g>')
 
 
-@functools.lru_cache(maxsize=4)
-def sim(carrier):
-    """The SIM card with its carrier printed on it, under a smaller chip; None: use the plain card."""
-    info = Gtk.IconTheme.get_default().lookup_icon("sim-card", 256, 0)
-    try:
-        with open(info.get_filename()) as f:
-            card = f.read()
-    except (AttributeError, OSError, TypeError):
-        return None
-    if not carrier or '<g id="chip">' not in card:
-        return None
-    size, name = min(46, 285 / len(carrier)), GLib.markup_escape_text(carrier)
-    card = card.replace('<g id="chip">', '<g id="chip" transform="translate(47 12) scale(.62)">').replace(
-        "</svg>", f'<text x="128" y="{150 + size * .36:.0f}" {WORD} font-size="{size:.0f}" font-weight="800" '
-                  f'fill="#232a3d">{name}</text></svg>')
-    stream = Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(card.encode()))
-    return GdkPixbuf.Pixbuf.new_from_stream_at_scale(stream, 256, 256, True, None)
-
-
 def cpu(history):
     """The processor's load as a moving graph, newest on the right (the number is in the tile's name)."""
     step = 76 / max(1, len(history) - 1)
@@ -258,7 +240,7 @@ def watch(redraw):
         waiting.clear()
         theme.rescan_if_needed()
         _cache.clear()
-        sim.cache_clear()
+        simcard.forget()
         redraw()
         return False
 

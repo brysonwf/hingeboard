@@ -6,7 +6,7 @@ import time
 
 from gi.repository import Gio, GLib, Gtk, Wnck
 
-from . import icons, layout, menus, order
+from . import icons, layout, menus, order, simcard
 from .status import card
 from .apps import STAYS
 from .files import downloads, open_path
@@ -14,7 +14,6 @@ from .quick import settings_page
 
 VOICE = "google-voice-tray"
 DOORMAN, SEEN = "doorman-window", os.path.join(GLib.get_user_config_dir(), "hingeboard", "doorman-seen")
-SIM = "hingeboard-sim"
 MESSAGES = os.path.expanduser("~/Voicemail")
 CLASSES = (DOORMAN, "app.doorman.window", VOICE, "org.altbryson.porchlight", "porchlight", "opensnitch-ui")
 
@@ -259,12 +258,11 @@ class Tiles:
         if d.shows("Network"):
             out.append(Tile("network", s.ssid or "Wi-Fi: not connected", icons.wifi(s.signal),
                             click=d.open_wifi, menu=d.open_wifi, live="wifi"))
-        if s.cell and d.shows("Mobile network"):
-            out.append(Tile("mobile", s.cell, icons.mobile(s.bars, s.kind), click=d.open_mobile, menu=d.open_mobile,
-                            live="mobile"))
-        if s.sim and d.shows("SIM card") and GLib.find_program_in_path(SIM):
-            out.append(Tile("sim", card(s), None, icons.sim(s.carrier) or Gio.ThemedIcon.new("sim-card"),
-                            click=start_program(SIM), menu=d.open_sim))
+        if d.shows("Mobile network") and (s.sim or s.cell):  # the card and its signal are one icon
+            picture = s.sim and simcard.icon(Gtk.IconTheme.get_default(), s.carrier, s.kind, s.bars)
+            name = f"{card(s)}: {s.cell or 'no service'}" if s.sim else s.cell
+            out.append(Tile("sim", name, None if picture else icons.mobile(s.bars, s.kind), picture or None,
+                            click=d.open_mobile, menu=d.open_mobile, live="sim"))
         if d.shows("Sound"):
             out.append(Tile("sound", f"Sound {s.volume}%" + (", muted" if s.muted else ""), icons.sound(s.volume, s.muted),
                             click=d.open_quick("sound"), menu=d.open_quick("sound"), live="sound"))

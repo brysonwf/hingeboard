@@ -3,10 +3,11 @@
 """hingeboard-notice OUTPUT: what the owner has to know while the monitor cannot show it, on the keyboard's panel.
 
 Started by hingeboard-panels for the desk. One notice so far: the monitor is plugged in, but no link trains at any
-setting (the display driver's step-down ladder is at its bottom). On a phone whose USB-C port has a worn contact pair
+setting (the phone's device file says how that shows). On a phone whose USB-C port has a worn contact pair
 that is the plug being in the wrong way round, and the monitor is dark, so it cannot say so itself. The X puts the
 notice away until the state has been gone once. Ends when the panels are the phone's again.
 """
+import configparser
 import os
 import sys
 from ctypes import CDLL
@@ -21,8 +22,7 @@ from gi.repository import Gtk4LayerShell as Shell  # noqa: E402
 
 NAME = "hingeboard-notice"
 PANELS = "/run/hingeboard-panels"     # there while the phone's screens are Hingeboard's
-LADDER = "/sys/module/msm/parameters/"
-MONITOR = "/sys/class/drm/card0-DP-1/status"
+DEVICE = "/usr/share/hingeboard/device.ini", "/etc/hingeboard/device.ini"      # device/README.md
 TEXT = "No picture: turn the USB-C plug over", "One side of this port has a worn contact."
 
 
@@ -34,10 +34,16 @@ def read(path):
         return ""
 
 
-def no_link(read=read):
-    """A monitor is there and the ladder stands on its last step: one lane at the lowest rate, and still no link."""
-    return (read(MONITOR) == "connected" and read(LADDER + "dp_step_lanes") == "1"
-            and read(LADDER + "dp_step_rate") == "162000")
+def signs(files=DEVICE):
+    """How "plugged in, but no picture" shows on this phone: files and what they say then. {} = nobody can tell."""
+    parser = configparser.ConfigParser(delimiters=("=",), interpolation=None)
+    parser.optionxform = str
+    parser.read(files, encoding="utf-8")
+    return dict(parser["no picture"]) if parser.has_section("no picture") else {}
+
+
+def no_link(wanted, read=read):
+    return bool(wanted) and all(read(path) == value for path, value in wanted.items())
 
 
 class Turned(Gtk.Widget):
@@ -69,7 +75,7 @@ class Turned(Gtk.Widget):
 
 class Notice:
     def __init__(self, output):
-        self.loop, self.put_away = GLib.MainLoop(), False
+        self.loop, self.put_away, self.signs = GLib.MainLoop(), False, signs()
         monitors = Gdk.Display.get_default().get_monitors()
         self.monitor = next((m for m in monitors if m.get_connector() == output), None)
         if not self.monitor:
@@ -104,7 +110,7 @@ class Notice:
         if not os.path.isdir(PANELS):
             self.loop.quit()
             return False
-        wanted = no_link()
+        wanted = no_link(self.signs)
         if not wanted:
             self.put_away = False                 # it has been gone: the next time it is said again
         if wanted and not self.put_away and not self.window.get_visible():
