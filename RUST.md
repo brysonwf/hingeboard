@@ -1,12 +1,18 @@
-# Hingeboard 0.2 (Rust) - status 2026-12-18
+# Hingeboard (Rust): development notes
+
+What it does and how to install it: [README.md](README.md). These notes are what was learned on the way, with dates.
+
+**Still to do**
+- The trackpad should feel exactly like a Mac's (Bryson's goal). Bryson uses one every day and says what feels off; one
+  change at a time. With a monitor the feel is the compositor's (duo-wc's touchpad settings), not `src/gestures.rs`.
+- Real fingers on the dark panel (`hingeboard-dark`).
 
 **Design = Hingeboard 0.1's** (Bryson 2026-12-17: "I preferred my layout", "move the hinge board design back to the way
 it used to be with the icons"): true-black outline keys, the hinge dead strip with the icon row (mouse L / R, mic,
-keys<->pad, phone = exit), the fingertip gamepad with the middle column; the trackpad is the OTHER screen (not on the
-keyboard panel). Done since: the laptop desktop session is back (0.1's labwc + LXQt, `session/`, on the Duo 2 as a system service in
-place of OpenDuo's compositor; Exit returns to the phone), orientation lock while running. Also back: swap / flip
-(desktop session) and screens (with a monitor) on the icon bar; the mic: tap, talk, tap - whisper.cpp on the phone types
-the words (src/dictate.rs). Still to do: the status-bar icon, the monitor (TV-only) mode tested on a dock.
+keys<->pad, exit), the fingertip gamepad with the middle column; the trackpad is the OTHER screen (not on the keyboard
+panel). The mic: tap, talk, tap - whisper.cpp on the phone types the words (src/dictate.rs). The monitor's desktop is MATE
+(`session/hingeboard-mate`); the labwc + LXQt session before it (`session/hingeboard-session`: swap, flip, TV only) is not
+in the package.
 
 Built natively on the Surface Duo 2 (OpenDuo, Debian 13, rustc 1.85: `cargo build --release`, ~2 min) and in WSL
 (`--render OUT.png [--pad]` draws the panel without a screen). Install: the binary to /usr/local/bin, the udev rule
@@ -29,13 +35,12 @@ Built natively on the Surface Duo 2 (OpenDuo, Debian 13, rustc 1.85: `cargo buil
   touchscreen frame: the second finger of a frame came 0 ms after the first and made a flick glide 80 notches), and
   three-finger drag. ~/.config/hingeboard/trackpad.conf: `speed = 1.0` (0.3-3), `natural = on`, `three_finger_drag =
   off`. Not possible from a virtual mouse: smooth pinch and three-finger swipes (those need the compositor's pointer
-  gestures); pinch zooms in Ctrl + wheel steps. Still to do: Bryson's fingers on it at the LG.
+  gestures); pinch zooms in Ctrl + wheel steps.
 - **Hardware trackpad (12-21, "stop giving the os the screen and hardware convert it to a trackpad")**:
   `hingeboard --hardware-trackpad --touch NAME` takes the touchscreen from the kernel, draws nothing and needs no compositor
   or layer shell (so it runs on OpenDuo). With the keyboard it is one program: HINGEBOARD_PAD_TOUCH=NAME makes the
   other panel the trackpad. Closing Hingeboard gives the touchscreen back (Bryson: "No 5 finger restore", "Hingeboard
   closing will resolve"). `session/hingeboard-dark PANEL COMMAND...` (root) keeps a panel dark while COMMAND runs.
-  Not yet: real fingers on the dark panel.
 - On the phone's own screen (no monitor) the pointer goes at `phone_speed = 0.5`: at monitor speed one swipe crossed the
   450-point panel nearly twice (real touchscreen, touches played in, 12-21).
 - **The system accelerated the pointer a second time** (12-21): compositors run every mouse through libinput, whose default
@@ -47,12 +52,10 @@ Built natively on the Surface Duo 2 (OpenDuo, Debian 13, rustc 1.85: `cargo buil
   DSI-1, rotated for laptop posture (`--rotate 90`), over the whole panel (exclusive zone -1).
 - **OpenDuo gives the layer shell only to trusted clients** (duo-wc's trust factory: the session's shell, lock and
   on-screen keyboard; or root / duo2admin through the admin socket). Started from the app grid it falls back to a normal
-  window. Test start: `sudo duoctl exec-trusted --wayland -- hingeboard --output DSI-1`. Real fix: the session starts it
-  trusted (like squeekboard) - a small change to OpenDuo's session / duo-shell (to propose upstream).
+  window. `session/hingeboard-panels` starts it trusted, through the admin socket (`duoctl exec-trusted --wayland`).
 - Gtk4-layer-shell must load before libwayland-client: main() re-runs itself with LD_PRELOAD (HINGEBOARD_PRELOADED).
 - Redraw confirmed on the Duo (panel woken with `duoctl set_power DSI-1 on`): splash fades, keyboard + trackpad drawn.
-  duo-shell's DOCK draws over the keyboard's bottom edge: on OpenDuo, laptop mode hides the dock on the keyboard panel;
-  Hingeboard must tell the shell (or use duo-wc set_laptop / set_keyboard). To work out with OpenDuo.
+  duo-shell's dock drew over the keyboard's bottom edge; now duo-shell leaves while Hingeboard has the panels
+  (`desktop/openduo/`, the two patches).
 - Thumbsticks (2026-12-17): touch the gamepad off its buttons and a stick appears under the thumb (left half = left stick
   ABS_X/Y, right half = right stick ABS_RX/RY), recentred on lift.
-- Not yet: live touch test, dictation, swap/flip, desktop session switching.
