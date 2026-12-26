@@ -246,7 +246,7 @@ class Window(Gtk.ApplicationWindow):
 
     def put_last(self, picture):
         if picture:
-            self.last.set_child(Gtk.Picture(paintable=Gdk.Texture.new_for_pixbuf(picture), can_shrink=True))
+            self.last.set_child(Gtk.Image(paintable=Gdk.Texture.new_for_pixbuf(picture), pixel_size=58))
         return False
 
     def open_last(self):
