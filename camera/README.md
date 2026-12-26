@@ -14,9 +14,11 @@ bottom, sideways on the desk with it at the right. Opens from the dock, on the p
 | `hbphoto/camera.py` | the lenses, live picture, photo, video, focus, light |
 | `hbphoto/window.py`, `picture.py` | the screen; the live picture and the focus ring |
 | `hbphoto/focus.py` | when the live picture is sharp, and where its lens stands |
+| `hbphoto/zoom.py` | pinch to zoom: which lens, how much of its picture |
+| `hbphoto/files.py` | saving, and the little pictures |
 | `hbphoto/device.py` | reads the device file |
 | `hbphoto/drawings.py` | the icons and colors |
 
-The lenses, the light and the photo size come from the phone's device file (`device/README.md`). Not there yet: pinch to zoom, portrait and night modes. The 0.6 and 1 lens need libcamera's
+The lenses, the light and the photo size come from the phone's device file (`device/README.md`). Not there yet: portrait and night modes. The 0.6 and 1 lens need libcamera's
 `simple-largest-size-of-merged-ranges` fix for photos above 2 megapixels on the wide one.
 Tests without a camera: `python3 camera/test/test_camera.py`.

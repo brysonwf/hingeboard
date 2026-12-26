@@ -10,7 +10,7 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 HERE = os.path.dirname(os.path.abspath(__file__))
 os.environ["HINGEBOARD_DEVICE"] = os.path.join(HERE, "../../device/surface-duo2/device.ini")
-from hbphoto import camera, device, focus  # noqa: E402
+from hbphoto import camera, device, focus, zoom  # noqa: E402
 
 
 class Test(unittest.TestCase):
@@ -70,6 +70,20 @@ class Test(unittest.TestCase):
         self.assertIsNone(focus.on_picture(150, 10, 300, 400, 4 / 3, 0, False))                   # beside the picture
         self.assertEqual(focus.window((.5, .5), 1920, 1440), (802, 562, 317, 317))
         self.assertEqual(focus.window((0, 1), 1920, 1440), (0, 1123, 317, 317))
+
+    def test_zoom(self):
+        lenses = {"wide": .6, "main": 1, "zoom": 2}
+        self.assertEqual([zoom.lens_for(n, lenses) for n in (.3, .6, .99, 1, 1.9, 2, 9)],
+                         ["wide", "wide", "wide", "main", "main", "zoom", "zoom"])
+        self.assertEqual(zoom.limits(1, lenses.values()), (.6, 16))
+        self.assertEqual(zoom.limits(1, [1]), (1, 8))
+        self.assertEqual(zoom.part(1, 4000, 3000), (0, 0, 4000, 3000))
+        self.assertEqual(zoom.part(2, 4000, 3000), (1000, 750, 2000, 1500))
+        for times in (1.1, 1.37, 3.3, 8):
+            left, top, w, h = zoom.part(times, 1920, 1080)
+            self.assertTrue(all(v % 2 == 0 for v in (left, top, w, h)) and left + w <= 1920 and top + h <= 1080, times)
+        self.assertEqual((zoom.on_whole((0, 1), 2), zoom.on_whole((.2, .3), 1)), ((.25, .75), (.2, .3)))
+        self.assertEqual([zoom.label(n) for n in (.6, 1, 1.44, 2.0)], ["0.6", "1", "1.4", "2"])
 
 
 if __name__ == "__main__":

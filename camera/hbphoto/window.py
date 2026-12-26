@@ -7,7 +7,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 
-from . import camera, drawings  # noqa: E402
+from . import camera, drawings, files, zoom  # noqa: E402
 from .picture import Picture  # noqa: E402
 
 FLASH, TIMER = ("off", "auto", "on"), (0, 3, 10)
@@ -30,6 +30,12 @@ class Window(Gtk.ApplicationWindow):
         tap = Gtk.GestureClick()
         tap.connect("released", self.tapped)
         self.picture.add_controller(tap)
+        pinch = Gtk.GestureZoom()
+        pinch.connect("begin", self.pinch_begin)
+        pinch.connect("scale-changed", self.pinched)
+        pinch.connect("end", self.pinch_end)
+        self.picture.add_controller(pinch)
+        self.pinch, self.pinch_from = pinch, None
         keys = Gtk.EventControllerKey()
         keys.connect("key-pressed", self.key)
         self.add_controller(keys)
@@ -119,6 +125,10 @@ class Window(Gtk.ApplicationWindow):
         for group, now in ((self.lens, self.camera.lens), (self.mode, self.camera.mode)):
             for key, button in group.items():
                 (button.add_css_class if key == now else button.remove_css_class)("on")
+        for name in BACK:                                                   # the lens in use shows how far it is zoomed
+            self.lens[name].set_label(zoom.label(self.camera.number()) if name == self.camera.lens else camera.LENSES[name].text)
+        self.picture.times = self.camera.times
+        self.picture.queue_draw()
         for look, on in (("video", self.camera.mode == "video"), ("running", bool(self.camera.video))):
             (self.shutter.add_css_class if on else self.shutter.remove_css_class)(look)
         for part in (self.modes, self.last, self.flip, self.chips):         # out of sight, in place: the shutter stays put
@@ -146,8 +156,13 @@ class Window(Gtk.ApplicationWindow):
     # what the fingers do
 
     def use(self, lens):
-        if lens != self.camera.lens and not self.waiting:
+        if self.waiting:
+            return
+        if lens != self.camera.lens:
             self.camera.start(lens=lens)
+        elif self.camera.times > 1:                                         # its button again: all of its picture
+            self.camera.zoom_to(0)
+            self.refresh()
 
     def turn_round(self):
         self.use(camera.side(not camera.LENSES[self.camera.lens].back) or self.camera.lens)
@@ -169,6 +184,21 @@ class Window(Gtk.ApplicationWindow):
         if spot and camera.LENSES[self.camera.lens].focus:
             self.picture.focus_ring(x, y)
             self.camera.focus(spot)
+
+    def pinch_begin(self, *_a):
+        self.pinch.set_state(Gtk.EventSequenceState.CLAIMED)                # and not a tap as well
+        self.pinch_from = None if self.camera.video or self.waiting or self.camera.asked else self.camera.number()
+
+    def pinched(self, _gesture, scale):
+        if self.pinch_from:
+            self.camera.zoom_to(self.pinch_from * scale)
+            self.refresh()
+
+    def pinch_end(self, *_a):
+        if self.pinch_from:
+            number, self.pinch_from = self.pinch_from * self.pinch.get_scale_delta(), None
+            self.camera.zoom_end(number)
+            self.refresh()
 
     def key(self, _controller, value, _code, _state):
         if value in (Gdk.KEY_AudioRaiseVolume, Gdk.KEY_AudioLowerVolume, Gdk.KEY_space, Gdk.KEY_Return, Gdk.KEY_Camera):
@@ -241,7 +271,7 @@ class Window(Gtk.ApplicationWindow):
     def remember(self, path):
         self.path = path
         if path:
-            GLib.Thread.new("thumbnail", lambda: GLib.idle_add(self.put_last, camera.thumbnail(path, 120)))
+            GLib.Thread.new("thumbnail", lambda: GLib.idle_add(self.put_last, files.thumbnail(path, 120)))
 
     def put_last(self, picture):
         if picture:
