@@ -7,10 +7,10 @@ import time
 import gi
 
 gi.require_version("Gst", "1.0")
-gi.require_version("GdkPixbuf", "2.0")
-from gi.repository import GdkPixbuf, GLib, Gst  # noqa: E402
+from gi.repository import GLib, Gst  # noqa: E402
 
-from . import device  # noqa: E402
+from . import device, zoom  # noqa: E402
+from .files import save  # noqa: E402
 from .focus import LONGEST, Focus, window  # noqa: E402
 
 LENSES, FULL, LIGHT = device.read()
@@ -36,6 +36,11 @@ def side(back):
     """The lens a side starts with: "main", or the first one there; None if that side has none."""
     names = [n for n, lens in LENSES.items() if lens.back == back]
     return "main" if "main" in names else names[0] if names else None
+
+
+def zooms(back):
+    """The lenses of a side with the numbers on their buttons."""
+    return {n: float(lens.text) for n, lens in LENSES.items() if lens.back == back}
 
 
 def folder():
@@ -65,11 +70,14 @@ class Camera:
         self.show, self.failed = show, failed
         self.lens, self.mode, self.pipe, self.light, self.video = side(True) or side(False), "photo", None, False, None
         self.taps, self.sharp, self.asked, self.run = 0, Focus(), False, 0        # run: which picture this is
+        self.times = 1                                                      # of the lens's own picture: pinched
 
     # live picture
 
     def start(self, lens=None, mode=None, more=""):
         self.stop()
+        if lens or mode:
+            self.times = 1
         self.lens, self.mode = lens or self.lens, mode or self.mode
         width, height = LIVE[self.mode]
         self.pipe = self._launch(width, height, "tee name=t ! queue leaky=downstream max-size-buffers=1 "
@@ -121,6 +129,28 @@ class Camera:
             self.pipe = None
             gc.collect()
 
+    # zoom
+
+    def number(self):
+        """What the picture shows now, as on the buttons."""
+        return float(LENSES[self.lens].text) * self.times
+
+    def zoom_to(self, number):
+        """While the fingers pinch: only this lens's picture; it cannot show more than all of it."""
+        self.times = min(max(number / float(LENSES[self.lens].text), 1), zoom.MOST)
+
+    def zoom_end(self, number):
+        """The fingers are off: the best lens for it takes over. True if that is another one."""
+        side = zooms(LENSES[self.lens].back)
+        least, most = zoom.limits(float(LENSES[self.lens].text), side.values())
+        number = min(max(number, least), most)
+        best = zoom.lens_for(number, side)
+        other = best != self.lens
+        if other:
+            self.start(lens=best)
+        self.zoom_to(number)
+        return other
+
     # focus and light
 
     def focus(self, spot):
@@ -128,7 +158,7 @@ class Camera:
         if self.pipe and LENSES[self.lens].focus:
             self.sharp.anew()
             self.taps += 1
-            x, y, width, height = window(spot, *LIVE[self.mode])
+            x, y, width, height = window(zoom.on_whole(spot, self.times), *LIVE[self.mode])
             lens = self.pipe.get_by_name("lens")
             # the driver looks anew only for a window it does not have yet: the same spot twice is one pixel less wide
             Gst.util_set_object_arg(lens, "af-windows", f"<<{x},{y},{width - self.taps % 2},{height}>>")
@@ -186,7 +216,7 @@ class Camera:
         self.stop()
         if light:
             self.torch(True)
-        turn, frames, path = turned(self.lens), [0], named("jpg")
+        turn, frames, path, times = turned(self.lens), [0], named("jpg"), self.times
         pipe = self.pipe = self._launch(*FULL, "queue leaky=downstream max-size-buffers=1 ! videoconvert n-threads=4 "
                                                "! video/x-raw,format=RGB ! appsink name=out emit-signals=true sync=false "
                                                "max-buffers=1 drop=true")
@@ -207,7 +237,7 @@ class Camera:
             if light:
                 self.torch(False)
             self.start()
-            GLib.Thread.new("photo", lambda: GLib.idle_add(done, save(taken, turn, path)))
+            GLib.Thread.new("photo", lambda: GLib.idle_add(done, save(taken, turn, path, times)))
 
         if place is not None:                                               # the lens goes straight to where it was
             pipe.get_by_name("lens").set_property("af-mode", 0)
@@ -219,8 +249,10 @@ class Camera:
 
     def record(self):
         """The picture starts anew with a recorder on it: the hardware encodes, the turn is a note in the file."""
-        path = named("mp4")
-        self.start(more="t. ! queue max-size-buffers=10 max-size-time=0 max-size-bytes=0 ! videoconvert n-threads=4 "
+        path, (width, height) = named("mp4"), LIVE[self.mode]
+        left, top, w, h = zoom.part(self.times, width, height)
+        crop = f"! videocrop left={left} right={width - w - left} top={top} bottom={height - h - top} " if self.times > 1 else ""
+        self.start(more="t. ! queue max-size-buffers=10 max-size-time=0 max-size-bytes=0 " + crop + "! videoconvert n-threads=4 "
                    "! video/x-raw,format=NV12 ! v4l2h264enc extra-controls=c,video_bitrate=12000000 "
                    "! video/x-h264,level=(string)4.1 ! h264parse ! queue max-size-time=3000000000 ! mux. "
                    "pulsesrc ! queue ! audioconvert ! audioresample ! audio/x-raw,rate=48000,channels=1 "
@@ -239,50 +271,3 @@ class Camera:
         good = ended and ended.type == Gst.MessageType.EOS
         self.start()
         done(path if good else None)
-
-
-def pixbuf(sample):
-    caps, buffer = sample.get_caps().get_structure(0), sample.get_buffer()
-    width, height = caps.get_value("width"), caps.get_value("height")
-    data = GLib.Bytes.new(buffer.extract_dup(0, buffer.get_size()))
-    row = data.get_size() // height
-    return GdkPixbuf.Pixbuf.new_from_bytes(data, GdkPixbuf.Colorspace.RGB, False, 8, width, height, row)
-
-
-def save(sample, turn, path):
-    """The frame as a JPEG, upright. The path, or None."""
-    picture = pixbuf(sample)
-    picture = picture.rotate_simple({0: 0, 90: 270, 180: 180, 270: 90}[turn])          # it counts to the left
-    try:
-        picture.savev(path, "jpeg", ["quality"], ["93"])
-    except GLib.Error as problem:
-        print("camera: not saved:", problem.message)
-        return None
-    return path
-
-
-def first_frame(path):
-    """A video's first frame, upright, as a picture; or None."""
-    pipe = Gst.parse_launch("uridecodebin name=file force-sw-decoders=true ! videoflip video-direction=auto "
-                            "! videoconvert ! videoscale ! video/x-raw,format=RGB,width=[1,640],pixel-aspect-ratio=1/1 "
-                            "! appsink name=out sync=false")
-    pipe.get_by_name("file").set_property("uri", GLib.filename_to_uri(path))
-    pipe.set_state(Gst.State.PAUSED)
-    sample = pipe.get_by_name("out").emit("try-pull-preroll", 5 * Gst.SECOND)
-    picture = pixbuf(sample).copy() if sample else None
-    pipe.set_state(Gst.State.NULL)
-    return picture
-
-
-def thumbnail(path, size):
-    """A square little picture of a photo or of a video's first frame, or None."""
-    try:
-        picture = first_frame(path) if path.endswith(".mp4") \
-            else GdkPixbuf.Pixbuf.new_from_file_at_scale(path, size * 2, size * 2, True)
-    except GLib.Error:
-        return None
-    if not picture:
-        return None
-    side = min(picture.get_width(), picture.get_height())
-    square = picture.new_subpixbuf((picture.get_width() - side) // 2, (picture.get_height() - side) // 2, side, side)
-    return square.scale_simple(size, size, GdkPixbuf.InterpType.BILINEAR)
