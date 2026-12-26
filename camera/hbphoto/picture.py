@@ -9,6 +9,8 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Graphene", "1.0")
 from gi.repository import Gdk, Graphene, Gtk  # noqa: E402
 
+from .focus import on_picture, shown  # noqa: E402
+
 
 class Picture(Gtk.Widget):
     """The live picture, whole and upright; the front one as a mirror. Also the ring where a finger asked for the focus."""
@@ -25,6 +27,14 @@ class Picture(Gtk.Widget):
         self.dim = time.monotonic()
         self.add_tick_callback(lambda *_a: self.queue_draw() or time.monotonic() - self.dim < .3)
 
+    def ratio(self):
+        return self.paintable.get_intrinsic_aspect_ratio() or 4 / 3
+
+    def spot(self, x, y):
+        """The part of the picture under a finger, or None."""
+        size = self.get_width(), self.get_height()
+        return self.paintable and on_picture(x, y, *size, self.ratio(), self.turn, self.mirror)
+
     def focus_ring(self, x, y):
         self.ring = x, y, time.monotonic()
         self.add_tick_callback(lambda *_a: self.queue_draw() or time.monotonic() - self.ring[2] < 1.2)
@@ -32,10 +42,7 @@ class Picture(Gtk.Widget):
     def do_snapshot(self, snapshot):
         w, h = self.get_width(), self.get_height()
         if self.paintable:
-            ratio, across = self.paintable.get_intrinsic_aspect_ratio() or 4 / 3, self.turn % 180
-            shown = 1 / ratio if across else ratio
-            wide, tall = (w, w / shown) if w / shown <= h else (h * shown, h)
-            pw, ph = (tall, wide) if across else (wide, tall)
+            pw, ph = shown(w, h, self.ratio(), self.turn)
             snapshot.save()
             snapshot.translate(Graphene.Point().init(w / 2, h / 2))
             snapshot.scale(-1 if self.mirror else 1, 1)

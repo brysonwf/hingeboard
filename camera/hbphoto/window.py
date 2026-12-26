@@ -165,8 +165,10 @@ class Window(Gtk.ApplicationWindow):
         self.clock.get_child().set_from_paintable(self.icons[f"timer-{TIMER[self.timer]}"])
 
     def tapped(self, _gesture, _n, x, y):
-        self.picture.focus_ring(x, y)
-        self.camera.focus()
+        spot = self.picture.spot(x, y)
+        if spot and camera.LENSES[self.camera.lens].focus:
+            self.picture.focus_ring(x, y)
+            self.camera.focus(spot)
 
     def key(self, _controller, value, _code, _state):
         if value in (Gdk.KEY_AudioRaiseVolume, Gdk.KEY_AudioLowerVolume, Gdk.KEY_space, Gdk.KEY_Return, Gdk.KEY_Camera):
@@ -202,8 +204,7 @@ class Window(Gtk.ApplicationWindow):
         back = camera.LENSES[self.camera.lens].back
         light = back and (FLASH[self.flash] == "on" or FLASH[self.flash] == "auto" and self.camera.dark())
         if self.camera.mode == "photo":
-            self.picture.blink()
-            return self.camera.photo(light, self.saved)
+            return self.camera.when_sharp(lambda: self.picture.blink() or self.camera.photo(light, self.saved))
         self.camera.torch(light)
         self.camera.record()
         self.since = time.monotonic()
