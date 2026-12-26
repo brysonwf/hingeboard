@@ -9,7 +9,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 try:
-    from hbdock import bluetooth, files, icons, media, notices, quick, status, tiles
+    from hbdock import bluetooth, files, icons, media, notices, quick, simcard, status, tiles
 except (ImportError, ValueError) as e:             # no GTK 3 here
     raise unittest.SkipTest(str(e)) from e
 
@@ -81,7 +81,12 @@ class Parts(unittest.TestCase):
     def test_the_sim_card_says_whose_it_is(self):
         self.assertEqual(status.card(mock.Mock(carrier="Any & Co", number="(555) 123-4567")), "Any & Co (555) 123-4567")
         self.assertEqual(status.card(mock.Mock(carrier="", number="")), "SIM card")
-        self.assertIsNone(icons.sim(""))
+        self.assertEqual([simcard.colors(c)[1] for c in ("T-Mobile", "Verizon Wireless", "AT&T", "Tello")],
+                         ["#e20074", "#e0101a", "#1aa3e8", simcard.PLAIN[1]])
+        with open(os.path.join(os.path.dirname(__file__), "../../desktop/icons/Hingeboard/scalable/sim-card.svg")) as f:
+            drawn = simcard.drawing(f.read(), "T-Mobile", "LTE", 59)
+        self.assertEqual((drawn.count("<polygon"), drawn.count('opacity="1"'), ">LTE<" in drawn), (4, 3, True))
+        self.assertIsNone(simcard.drawing("<svg></svg>", "T-Mobile", "LTE", 59), "another icon theme: the plain card")
 
     def test_what_plays(self):
         song = {"Metadata": {"xesam:title": "Song", "xesam:artist": ["A", "B"]}, "PlaybackStatus": "Paused"}
