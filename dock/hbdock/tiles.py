@@ -63,6 +63,14 @@ def trash_full():
         return False
 
 
+def trash_title():
+    """What the file manager calls the trash, in the owner's language."""
+    try:
+        return Gio.File.new_for_uri("trash:///").query_info("standard::display-name", 0, None).get_display_name()
+    except GLib.Error:
+        return "Trash"
+
+
 def start_program(command):
     def click(_event):
         GLib.spawn_command_line_async(command)
@@ -111,6 +119,16 @@ class Tiles:
         else:
             self.attach(window)
             window.activate(event.time)
+
+    def open_trash(self, stamp):
+        """Its window to the front if there is one: Caja opens another at every start."""
+        title = trash_title()
+        window = next((w for w in self.dock.apps.screen.get_windows()
+                       if (w.get_class_group_name() or "").lower() == "caja" and w.get_name() == title), None)
+        if window:
+            window.activate(stamp)
+        else:
+            start_program("caja trash:///")(None)
 
     def voice(self, items, stamp):
         """Its window: Messages. In front already: away, as Doorman."""
@@ -187,8 +205,8 @@ class Tiles:
         full = trash_full()
         name = "user-trash-full" if full else "user-trash"
         out.append(Tile("trash", "Trash" if full else "Trash is empty", None, Gio.ThemedIcon.new(name),
-                        click=start_program("caja trash:///"),
-                        menu=lambda _e: menus.trash_menu(full, lambda: start_program("caja trash:///")(None))))
+                        click=lambda e: self.open_trash(e.time),
+                        menu=lambda _e: menus.trash_menu(full, lambda: self.open_trash(Gtk.get_current_event_time()))))
         return out
 
     def tray(self, g):
