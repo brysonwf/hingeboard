@@ -1,6 +1,6 @@
 [package]
 name = "hingeboard"
-version = "0.4.3"
+version = "0.4.4"
 edition = "2021"
 rust-version = "1.85"
 description = "A desktop on the monitor for two-screen Linux phones, with the phone as its keyboard and trackpad"

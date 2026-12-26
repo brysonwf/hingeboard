@@ -11,11 +11,12 @@ gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import GdkPixbuf, GLib, Gst  # noqa: E402
 
 from . import device  # noqa: E402
-from .focus import LONGEST, Focus  # noqa: E402
+from .focus import LONGEST, Focus, window  # noqa: E402
 
 LENSES, FULL, LIGHT = device.read()
 LIVE = {"photo": (1920, 1440), "video": (1920, 1080)}
 SETTLE = 9                                  # frames of a full-size picture before the one that is kept: noise goes down
+BACK_TO_MIDDLE = 6                          # seconds after a tap
 DARK = 70                                   # of 255
 TURN = "/run/camera-turn"                   # how the phone lies (hingeboard-panels); not there: upright, in the hand
 
@@ -63,7 +64,7 @@ class Camera:
         """show(paintable): a new live picture; failed(text): it does not run."""
         self.show, self.failed = show, failed
         self.lens, self.mode, self.pipe, self.light, self.video = side(True) or side(False), "photo", None, False, None
-        self.sharp, self.asked, self.run = Focus(), False, 0        # run: which picture this is
+        self.taps, self.sharp, self.asked, self.run = 0, Focus(), False, 0        # run: which picture this is
 
     # live picture
 
@@ -122,16 +123,21 @@ class Camera:
 
     # focus and light
 
-    def focus(self):
-        """Look for the focus anew (continuous focus only looks when the picture changes)."""
+    def focus(self, spot):
+        """Look for the focus at this spot of the picture; some seconds later the middle counts again, for the next change."""
         if self.pipe and LENSES[self.lens].focus:
             self.sharp.anew()
-            self.pipe.get_by_name("lens").set_property("af-mode", 0)
-            GLib.timeout_add(120, self._focus_again)
+            self.taps += 1
+            x, y, width, height = window(spot, *LIVE[self.mode])
+            lens = self.pipe.get_by_name("lens")
+            # the driver looks anew only for a window it does not have yet: the same spot twice is one pixel less wide
+            Gst.util_set_object_arg(lens, "af-windows", f"<<{x},{y},{width - self.taps % 2},{height}>>")
+            lens.set_property("af-metering", 1)
+            GLib.timeout_add_seconds(BACK_TO_MIDDLE, self._middle, self.run, self.taps)
 
-    def _focus_again(self):
-        if self.pipe:
-            self.pipe.get_by_name("lens").set_property("af-mode", 2)
+    def _middle(self, run, taps):
+        if self.pipe and (run, taps) == (self.run, self.taps):
+            self.pipe.get_by_name("lens").set_property("af-metering", 0)
         return False
 
     def torch(self, on):

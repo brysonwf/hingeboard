@@ -58,6 +58,19 @@ class Test(unittest.TestCase):
         self.assertFalse(stands(.5, 1))
         self.assertTrue(stands(.7, .6))
 
+    def test_tapped_spot(self):
+        def near(a, b):
+            self.assertTrue(all(abs(p - q) < 1e-6 for p, q in zip(a, b)), (a, b))
+        upright = 300, 400, 4 / 3, 270, False                               # a wide picture, turned, fills the screen
+        near(focus.on_picture(150, 200, *upright), (.5, .5))
+        near(focus.on_picture(0, 0, *upright), (1, 0))                      # turned left: its right end is at the top
+        near(focus.on_picture(300, 400, *upright), (0, 1))
+        near(focus.on_picture(0, 0, 300, 400, 4 / 3, 270, True), (1, 1))    # the front lens is a mirror
+        near(focus.on_picture(0, 0, 400, 300, 4 / 3, 0, False), (0, 0))
+        self.assertIsNone(focus.on_picture(150, 10, 300, 400, 4 / 3, 0, False))                   # beside the picture
+        self.assertEqual(focus.window((.5, .5), 1920, 1440), (802, 562, 317, 317))
+        self.assertEqual(focus.window((0, 1), 1920, 1440), (0, 1123, 317, 317))
+
 
 if __name__ == "__main__":
     unittest.main()
