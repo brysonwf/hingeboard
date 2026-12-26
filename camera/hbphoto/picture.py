@@ -17,7 +17,7 @@ class Picture(Gtk.Widget):
 
     def __init__(self):
         super().__init__(hexpand=True, vexpand=True, overflow=Gtk.Overflow.HIDDEN)
-        self.paintable, self.turn, self.mirror, self.ring, self.dim = None, 0, False, None, 0
+        self.paintable, self.turn, self.mirror, self.ring, self.dim, self.times = None, 0, False, None, 0, 1
 
     def set(self, paintable, turn, mirror):
         self.paintable, self.turn, self.mirror = paintable, turn, mirror
@@ -48,7 +48,13 @@ class Picture(Gtk.Widget):
             snapshot.scale(-1 if self.mirror else 1, 1)
             snapshot.rotate(self.turn)
             snapshot.translate(Graphene.Point().init(-pw / 2, -ph / 2))
+            snapshot.push_clip(Graphene.Rect().init(0, 0, pw, ph))
+            if self.times > 1:                                              # the middle part, as large as the whole
+                snapshot.translate(Graphene.Point().init(pw / 2, ph / 2))
+                snapshot.scale(self.times, self.times)
+                snapshot.translate(Graphene.Point().init(-pw / 2, -ph / 2))
             self.paintable.snapshot(snapshot, pw, ph)
+            snapshot.pop()
             snapshot.restore()
         age = time.monotonic() - self.dim
         whole = Graphene.Rect().init(0, 0, w, h)
