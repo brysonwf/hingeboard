@@ -73,6 +73,17 @@ class Parts(unittest.TestCase):
         self.assertIn("matecc.desktop", keys)                # the system's own settings program stays
         self.assertNotIn("gear", keys)                       # our own settings button is gone
 
+    def test_porchlight_has_its_own_icon(self):
+        def tile(there):
+            me = mock.Mock()
+            me.dock.tray.named.return_value, me.dock.tray.items = [], {}
+            me.dock.shows.side_effect = lambda name: name == "Porchlight"
+            with mock.patch.object(tiles.GLib, "find_program_in_path", lambda _p: "/usr/bin/porchlight"), \
+                    mock.patch.object(tiles.Gtk.IconTheme, "get_default", lambda: mock.Mock(has_icon=lambda _n: there)):
+                return tiles.Tiles.tray(me, icons.GLYPHS)[0]
+        self.assertEqual((tile(True).glyph, tile(True).icon.get_names()[0]), (None, "org.altbryson.Porchlight"))
+        self.assertEqual((tile(False).glyph, tile(False).icon), (icons.GLYPHS["porchlight"], None))
+
     def test_the_trash_opens_once(self):
         def window(group, name):
             return mock.Mock(get_class_group_name=lambda: group, get_name=lambda: name)
