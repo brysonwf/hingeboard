@@ -73,6 +73,21 @@ class Parts(unittest.TestCase):
         self.assertIn("matecc.desktop", keys)                # the system's own settings program stays
         self.assertNotIn("gear", keys)                       # our own settings button is gone
 
+    def test_the_trash_opens_once(self):
+        def window(group, name):
+            return mock.Mock(get_class_group_name=lambda: group, get_name=lambda: name)
+        trash, others = window("Caja", "Trash"), [window("Caja", "Documents"), window("Firefox", "Trash"), window(None, None)]
+        me = mock.Mock()
+        with mock.patch.object(tiles, "trash_title", lambda: "Trash"), mock.patch.object(tiles, "start_program") as start:
+            me.dock.apps.screen.get_windows.return_value = others
+            tiles.Tiles.open_trash(me, 5)
+            start.assert_called_once_with("caja trash:///")
+            me.dock.apps.screen.get_windows.return_value = [*others, trash]
+            tiles.Tiles.open_trash(me, 6)
+            start.assert_called_once()                       # no second window
+        trash.activate.assert_called_once_with(6)
+        self.assertFalse(any(w.activate.called for w in others))
+
     def test_phone_numbers(self):
         for number in ("+15551234567", "15551234567", "5551234567"):
             self.assertEqual(status.pretty(number), "(555) 123-4567")
