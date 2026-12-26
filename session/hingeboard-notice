@@ -1,0 +1,127 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""hingeboard-notice OUTPUT: what the owner has to know while the monitor cannot show it, on the keyboard's panel.
+
+Started by hingeboard-panels for the desk. One notice so far: the monitor is plugged in, but no link trains at any
+setting (the display driver's step-down ladder is at its bottom). On a phone whose USB-C port has a worn contact pair
+that is the plug being in the wrong way round, and the monitor is dark, so it cannot say so itself. The X puts the
+notice away until the state has been gone once. Ends when the panels are the phone's again.
+"""
+import os
+import sys
+from ctypes import CDLL
+
+CDLL("libgtk4-layer-shell.so.0")      # before GTK loads the Wayland library, or its windows are ordinary ones
+import gi  # noqa: E402
+
+for part, version in (("Gtk", "4.0"), ("Gdk", "4.0"), ("Graphene", "1.0"), ("Pango", "1.0"), ("Gtk4LayerShell", "1.0")):
+    gi.require_version(part, version)
+from gi.repository import Gdk, GLib, Graphene, Gtk, Pango  # noqa: E402
+from gi.repository import Gtk4LayerShell as Shell  # noqa: E402
+
+NAME = "hingeboard-notice"
+PANELS = "/run/hingeboard-panels"     # there while the phone's screens are Hingeboard's
+LADDER = "/sys/module/msm/parameters/"
+MONITOR = "/sys/class/drm/card0-DP-1/status"
+TEXT = "No picture: turn the USB-C plug over", "One side of this port has a worn contact."
+
+
+def read(path):
+    try:
+        with open(path, encoding="ascii") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def no_link(read=read):
+    """A monitor is there and the ladder stands on its last step: one lane at the lowest rate, and still no link."""
+    return (read(MONITOR) == "connected" and read(LADDER + "dp_step_lanes") == "1"
+            and read(LADDER + "dp_step_rate") == "162000")
+
+
+class Turned(Gtk.Widget):
+    """Lines of text turned like the keys: the panel lies sideways, the hinge at the top."""
+
+    def __init__(self, lines):
+        super().__init__(hexpand=True, vexpand=True)
+        self.lines = lines
+
+    def do_snapshot(self, snapshot):
+        w, h = self.get_height(), self.get_width()                     # as seen by the person at the keyboard
+        snapshot.translate(Graphene.Point().init(h / 2, w / 2))
+        snapshot.rotate(90)
+        white = Gdk.RGBA()
+        white.parse("#ffffff")                    # RGBA(1, 1, 1, 1) is ignored by this PyGObject: transparent text
+        y = -h * 0.34
+        for i, line in enumerate(self.lines):
+            layout = self.create_pango_layout(line)
+            font = Pango.FontDescription.from_string("Sans Bold" if i == 0 else "Sans")
+            font.set_absolute_size(h * (0.30 if i == 0 else 0.20) * Pango.SCALE)
+            layout.set_font_description(font)
+            width = layout.get_pixel_size()[0]
+            snapshot.save()
+            snapshot.translate(Graphene.Point().init(-width / 2, y))
+            snapshot.append_layout(layout, white)
+            snapshot.restore()
+            y += h * 0.40
+
+
+class Notice:
+    def __init__(self, output):
+        self.loop, self.put_away = GLib.MainLoop(), False
+        monitors = Gdk.Display.get_default().get_monitors()
+        self.monitor = next((m for m in monitors if m.get_connector() == output), None)
+        if not self.monitor:
+            sys.exit(f"{NAME}: no screen called {output}")
+        css = Gtk.CssProvider()
+        css.load_from_string("""window { background: #b3261e; }
+            button { min-width: 64px; min-height: 64px; margin: 8px; padding: 0; border: none; border-radius: 99px;
+                     background: rgba(0, 0, 0, .35); color: #fff; -gtk-icon-size: 32px; }""")
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, 600)
+        self.window = Gtk.Window(title="Notice")
+        Shell.init_for_window(self.window)
+        Shell.set_layer(self.window, Shell.Layer.OVERLAY)
+        Shell.set_namespace(self.window, NAME)
+        Shell.set_monitor(self.window, self.monitor)
+        Shell.set_exclusive_zone(self.window, -1)
+        # a strip along the hinge: for the person at the keyboard that is the top edge, across the whole width
+        for edge in (Shell.Edge.TOP, Shell.Edge.BOTTOM, Shell.Edge.RIGHT):
+            Shell.set_anchor(self.window, edge, True)
+        g = self.monitor.get_geometry()
+        self.window.set_default_size(round(g.width * 0.12), g.height)
+        x = Gtk.Button(icon_name="window-close-symbolic", halign=Gtk.Align.CENTER, valign=Gtk.Align.END)
+        x.connect("clicked", lambda _b: self.away())
+        box = Gtk.Overlay(child=Turned(TEXT))
+        box.add_overlay(x)
+        self.window.set_child(box)
+
+    def away(self):
+        self.put_away = True
+        self.window.set_visible(False)
+
+    def look(self):
+        if not os.path.isdir(PANELS):
+            self.loop.quit()
+            return False
+        wanted = no_link()
+        if not wanted:
+            self.put_away = False                 # it has been gone: the next time it is said again
+        if wanted and not self.put_away and not self.window.get_visible():
+            self.window.present()
+        elif not wanted and self.window.get_visible():
+            self.window.set_visible(False)
+        return True
+
+
+def main():
+    if not Gtk.init_check():
+        sys.exit(f"{NAME}: no screen")
+    notice = Notice(sys.argv[1] if len(sys.argv) > 1 else "DSI-2")
+    notice.look()
+    GLib.timeout_add(2000, notice.look)
+    notice.loop.run()
+
+
+if __name__ == "__main__":
+    main()

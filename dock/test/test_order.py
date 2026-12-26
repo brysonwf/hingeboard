@@ -26,9 +26,8 @@ class Order(unittest.TestCase):
 
     def test_two_sets(self):
         keys, hard = ["start", "web", "wifi", "battery", "gear", "trash"], {"wifi", "battery", "gear"}
-        self.assertEqual(order.first(keys, hard, set()), {"start", "web", "gear", "trash"})
-        self.assertEqual(order.first(keys, hard, {"battery"}), {"start", "web", "battery", "gear", "trash"})
-        self.assertEqual(order.second(keys, hard), ["wifi", "battery"])
+        self.assertEqual(order.first(keys, hard, set()), set(keys))           # the settings are in the dock itself
+        self.assertEqual(order.second(keys, hard), [])
 
     def test_launcher_and_drive_move(self):
         self.assertEqual(look(self.drag("start", "line-1", "web")), "web start mail files drive trash wifi clock")

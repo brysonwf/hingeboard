@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Puts the parts together, and answers `hingeboard-dock --menu`."""
 import signal
-import time
 
 from gi.repository import Gio, GLib, Gtk
 
@@ -18,7 +17,7 @@ from .window import DockWindow
 
 class Dock:
     def __init__(self):
-        self.waiting = self.ready = self.deep = False
+        self.waiting = self.ready = False
         panels.style()
         self.status, self.tray = Status(self.changed), Tray(self.changed)
         self.blue, self.notices = Bluetooth(self.changed), notices.Notices(self.changed)
@@ -78,24 +77,8 @@ class Dock:
         self.waiting = False
         tiles = self.tiles.all()
         tiles = self.tiles.all() if self.window.fit(tiles) else tiles
-        self.window.update(tiles, self.tiles.second if self.deep else [])
+        self.window.update(tiles, [])
         return False
-
-    def turn(self, _event=None):
-        """The gear: the settings icons over the programs, and back."""
-        self.deep, self.busy = not self.deep, time.monotonic()
-        self.update()
-        if self.deep:
-            GLib.timeout_add(250, self._back)
-
-    def _back(self):
-        """The programs come back by themselves, 1.5 s after the mouse has left the dock and its pop-ups."""
-        w = self.window
-        if w.pointer is not None or self.card_open() or w.shown and w.shown.get_visible():
-            self.busy = time.monotonic()
-        elif self.deep and time.monotonic() - self.busy > 1.5:
-            self.turn()
-        return self.deep
 
     def above(self, key):
         return self.window.middle(key), self.window.top + self.window.height - self.window.tall - 4

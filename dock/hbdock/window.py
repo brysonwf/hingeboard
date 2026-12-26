@@ -6,7 +6,7 @@ import cairo
 from gi.repository import Gdk, GLib, Gtk
 
 from .apps import STAYS
-from . import glass, layout, menus, strut
+from . import glass, icons, layout, menus, strut
 from .paint import SLIDE, TURN, Paint, name_room
 
 SLIP = 30                                    # px the pointer may move in a click; more is a drag
@@ -27,6 +27,7 @@ class DockWindow(Paint, Gtk.Window):
         self.first, self.under, self.over, self.fog, self.turned = [], [], [], None, 0.0             # paint.Fog
         self.measure()
         self.glass = glass.Glass(self.queue_draw)
+        self.new_icons = icons.watch(self.queue_draw)
         self.set_visual(self.get_screen().get_rgba_visual())
         self.stick()
         self.set_keep_above(True)
@@ -98,9 +99,6 @@ class DockWindow(Paint, Gtk.Window):
         at = self.leaving if self.pointer is None else self.pointer                    # it shrinks back from where it was
         self.places, a, b = layout.place([t.width for t in self.first], self.wide / 2, at,
                                          0 if self.over else layout.ease(self.amount))
-        gear = next((i for i, t in enumerate(self.first) if t.key == "gear"), None)
-        if self.over and gear is not None:
-            a, b = self._second(gear, a, b)
         self.bar = (a - layout.PAD, b + layout.PAD)
         # hidden: a thin strip at the edge; all of it from the moment it starts to come up, or the pointer that goes on to
         # an icon "leaves" the strip and the dock hides under the click
