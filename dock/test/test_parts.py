@@ -85,7 +85,9 @@ class Parts(unittest.TestCase):
                          ["#e20074", "#e0101a", "#1aa3e8", simcard.PLAIN[1]])
         with open(os.path.join(os.path.dirname(__file__), "../../desktop/icons/Hingeboard/scalable/sim-card.svg")) as f:
             drawn = simcard.drawing(f.read(), "T-Mobile", "LTE", 59)
-        self.assertEqual((drawn.count("<polygon"), drawn.count('opacity="1"'), ">LTE<" in drawn), (4, 3, True))
+        self.assertEqual((drawn.count("<polygon"), drawn.count('opacity="1"')), (4, 3))
+        corners = [tuple(round(c) for c in simcard.on_card(*at)) for at in ((0, 0), (200, 0), (0, 190), (200, 190))]
+        self.assertEqual(corners, [(60, 34), (201, 34), (28, 186), (228, 186)], "the edges of the card in the picture")
         self.assertIsNone(simcard.drawing("<svg></svg>", "T-Mobile", "LTE", 59), "another icon theme: the plain card")
 
     def test_what_plays(self):

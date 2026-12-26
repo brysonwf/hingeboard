@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """One icon for a SIM card and its signal: the card in its carrier's color, LTE or 5G and four bars lying on it."""
+import cairo
 import gi
 
 gi.require_version("GdkPixbuf", "2.0")
@@ -22,21 +23,38 @@ def colors(carrier):
     return next((c for name, c in CARRIERS.items() if name in carrier.lower()), PLAIN)
 
 
-def on_card(u, v):
-    """A place on the card's face (u across, v down, 0 to 1) in the picture: the card lies back, so it narrows upward."""
-    left, right = 60 - 32 * v, 201 + 27 * v
-    return left + u * (right - left), 34 + 152 * v
+def on_card(x, y):
+    """Where a point of the card's face is in the picture; the face is 200 wide and 190 deep, (0, 0) its left back corner.
+    A true perspective: its side edges meet at (136.5, -329), and what is farther back is narrower and shorter."""
+    away = 1.418 - .418 * y / 190                                   # how far: 1 at the front edge, 1.418 at the back
+    return 136.5 + (x - 108.5) / away, 515 / away - 329
+
+
+def shape(points, ink, light=1):
+    d = " ".join("%.1f,%.1f" % on_card(*point) for point in points)
+    return f'<polygon points="{d}" fill="{ink}" stroke="{ink}" stroke-width="3" stroke-linejoin="round" opacity="{light}"/>'
 
 
 def bars(percent, ink):
-    """Four bars that follow the card's edges, so they have its vanishing point."""
+    """Four bars that lie on the card."""
     out = []
     for i in range(4):
-        u, top = .12 + .2 * i, .9 - .5 * (.4 + .2 * i)
-        points = " ".join("%.1f,%.1f" % on_card(*at) for at in ((u, .9), (u + .16, .9), (u + .16, top), (u, top)))
-        out.append(f'<polygon points="{points}" fill="{ink}" stroke="{ink}" stroke-width="4" stroke-linejoin="round" '
-                   f'opacity="{1 if percent > 25 * i else .28}"/>')
+        x, far = 24 + 40 * i, 174 - (32 + 20 * i)
+        out.append(shape(((x, 174), (x + 31, 174), (x + 31, far), (x, far)), ink, 1 if percent > 25 * i else .28))
     return "".join(out)
+
+
+def words(text, ink):
+    """LTE or 5G, lying on the card too: the letters' outlines, point by point."""
+    cr = cairo.Context(cairo.ImageSurface(cairo.FORMAT_A8, 1, 1))
+    cr.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    cr.set_font_size(66)
+    cr.set_tolerance(.3)
+    cr.move_to(20, 70)
+    cr.text_path(text)
+    d = "".join({cairo.PATH_MOVE_TO: "M%.1f %.1f", cairo.PATH_LINE_TO: "L%.1f %.1f"}[kind] % on_card(*to) if to else "Z"
+                for kind, to in cr.copy_path_flat())
+    return f'<path d="{d}" fill="{ink}" stroke="{ink}" stroke-width="2"/>'
 
 
 def drawing(card, carrier, kind, percent):
@@ -44,12 +62,14 @@ def drawing(card, carrier, kind, percent):
     if PLASTIC not in card or '<g id="chip">' not in card:
         return None
     top, middle, bottom, ink = colors(carrier)
-    word = GLib.markup_escape_text(kind)
     return card.replace(PLASTIC, f'<stop offset="0" stop-color="{top}"/><stop offset=".6" stop-color="{middle}"/>'
                                  f'<stop offset="1" stop-color="{bottom}"/>').replace(
-        '<g id="chip">', '<g id="chip" display="none">').replace(
-        "</svg>", bars(percent, ink) + f'<text x="66" y="84" font-family="Inter" font-size="50" font-weight="800" '
-                                       f'fill="{ink}">{word}</text></svg>')
+        '<g id="chip">', '<g id="chip" display="none">').replace("</svg>", bars(percent, ink) + words(kind, ink) + "</svg>")
+
+
+def forget():
+    """The icon theme changed."""
+    _last.clear()
 
 
 def icon(theme, carrier, kind, percent):

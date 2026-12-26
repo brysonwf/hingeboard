@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The dock's own icons: a softly shaded tile with a white glyph (programs), or only the glyph (status);
 and other programs' icons from the icon theme."""
-import functools
 import os
 
 import gi
@@ -9,6 +8,8 @@ import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk  # noqa: E402
+
+from . import simcard  # noqa: E402
 
 # (top, bottom) of the tile; None: no tile
 SLATE, INDIGO, GREEN, ORANGE, AMBER, BLUE, DARK, BARE = (
@@ -171,7 +172,6 @@ def battery(percent, charging):
                   f'<g clip-path="url(#empty)" fill="#fff">{inside}</g>')
 
 
-@functools.lru_cache(maxsize=4)
 def cpu(history):
     """The processor's load as a moving graph, newest on the right (the number is in the tile's name)."""
     step = 76 / max(1, len(history) - 1)
@@ -240,7 +240,7 @@ def watch(redraw):
         waiting.clear()
         theme.rescan_if_needed()
         _cache.clear()
-        sim.cache_clear()
+        simcard.forget()
         redraw()
         return False
 
