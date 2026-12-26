@@ -70,6 +70,7 @@ unplug the cable and plug it in again.
 |---|---|
 | `src/` | the keyboard and trackpad (Rust, GTK 4) |
 | `dock/` | the dock (Python, GTK 3) |
+| `device/` | the only place that names a phone's hardware, and what belongs in which layer |
 | `camera/` | the Camera app: all lenses, full-size photos, videos, laid out like a phone camera |
 | `desktop/` | icons, the SIM card, the screensaver, the OpenDuo patches; [notes](desktop/README.md) |
 | `session/`, `packaging/` | what starts it all, and the package |

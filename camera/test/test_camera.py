@@ -8,7 +8,9 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from hbphoto import camera  # noqa: E402
+HERE = os.path.dirname(os.path.abspath(__file__))
+os.environ["HINGEBOARD_DEVICE"] = os.path.join(HERE, "../../device/surface-duo2/device.ini")
+from hbphoto import camera, device  # noqa: E402
 
 
 class Test(unittest.TestCase):
@@ -18,6 +20,12 @@ class Test(unittest.TestCase):
             with open(d + "/turn", "w") as f:
                 f.write("270\n")
             self.assertEqual((camera.turned("main"), camera.turned("front")), (0, 180))       # on the desk
+
+    def test_device_file(self):
+        self.assertEqual(([n for n, x in camera.LENSES.items() if x.back], camera.side(False), camera.FULL),
+                         (["wide", "main", "zoom"], "front", (4000, 3000)))
+        lenses, size, light = device.read(["/nonexistent"])                              # an unknown phone: one lens
+        self.assertEqual((list(lenses), lenses["main"].camera, size, light), (["main"], "", (1920, 1080), None))
 
     def test_names_never_meet(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(camera, "folder", lambda: d), \

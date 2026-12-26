@@ -11,7 +11,7 @@ from . import camera, drawings  # noqa: E402
 from .picture import Picture  # noqa: E402
 
 FLASH, TIMER = ("off", "auto", "on"), (0, 3, 10)
-BACK = ("wide", "main", "zoom")
+BACK = [name for name, lens in camera.LENSES.items() if lens.back]
 
 
 class Window(Gtk.ApplicationWindow):
@@ -66,7 +66,7 @@ class Window(Gtk.ApplicationWindow):
         self.shutter = Gtk.Button(child=Gtk.Box(), halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
         self.shutter.add_css_class("shutter")
         self.shutter.connect("clicked", lambda _b: self.press())
-        self.chips, self.lens = self._choices("chips", [(n, camera.LENSES[n][0]) for n in BACK], self.use)
+        self.chips, self.lens = self._choices("chips", [(n, camera.LENSES[n].text) for n in BACK], self.use)
         self.modes, self.mode = self._choices("modes", (("photo", "Photo"), ("video", "Video")), self.set_mode)
         self.count = Gtk.Label(visible=False, can_target=False)
         self.count.add_css_class("count")
@@ -111,8 +111,9 @@ class Window(Gtk.ApplicationWindow):
         return GLib.SOURCE_CONTINUE
 
     def refresh(self):
-        back = camera.LENSES[self.camera.lens][2]
-        self.chips.set_visible(back)
+        back = camera.LENSES[self.camera.lens].back
+        self.chips.set_visible(back and len(BACK) > 1)
+        self.bolt.set_visible(bool(camera.LIGHT))
         self.bolt.set_sensitive(back)
         self.bolt.set_opacity(1 if back else .3)
         for group, now in ((self.lens, self.camera.lens), (self.mode, self.camera.mode)):
@@ -136,7 +137,7 @@ class Window(Gtk.ApplicationWindow):
     def shown(self, paintable):
         lens = self.camera.lens
         self.note.set_visible(False)
-        self.picture.set(paintable, camera.turned(lens), not camera.LENSES[lens][2])
+        self.picture.set(paintable, camera.turned(lens), not camera.LENSES[lens].back)
         self.refresh()
 
     def failed(self, text):
@@ -151,7 +152,7 @@ class Window(Gtk.ApplicationWindow):
             self.camera.start(lens=lens)
 
     def turn_round(self):
-        self.use("main" if self.camera.lens == "front" else "front")
+        self.use(camera.side(not camera.LENSES[self.camera.lens].back) or self.camera.lens)
 
     def set_mode(self, mode):
         if mode != self.camera.mode and not self.waiting:
@@ -200,7 +201,7 @@ class Window(Gtk.ApplicationWindow):
         return self.waiting > 0
 
     def take(self):
-        back = camera.LENSES[self.camera.lens][2]
+        back = camera.LENSES[self.camera.lens].back
         light = back and (FLASH[self.flash] == "on" or FLASH[self.flash] == "auto" and self.camera.dark())
         if self.camera.mode == "photo":
             self.picture.blink()

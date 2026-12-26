@@ -1,9 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The phone's lenses through libcamera: a live picture, full-size photos, videos with sound, focus and light."""
-import fcntl
-import glob
+import gc
 import os
-import struct
 import time
 
 import gi
@@ -12,19 +10,12 @@ gi.require_version("Gst", "1.0")
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import GdkPixbuf, GLib, Gst  # noqa: E402
 
-BUS = "/base/soc@0/cci@"
-# the button's text, libcamera's name, on the back, how it stands in the phone (degrees), focuses
-LENSES = {
-    "wide": ("0.6", BUS + "ac50000/i2c-bus@0/camera@10", True, 270, False),
-    "main": ("1", BUS + "ac4f000/i2c-bus@1/camera@1a", True, 270, True),
-    "zoom": ("2", BUS + "ac4f000/i2c-bus@0/camera@1a", True, 270, True),
-    "front": ("1", BUS + "ac50000/i2c-bus@1/camera@1a", False, 270, False),
-}
+from . import device  # noqa: E402
+
+LENSES, FULL, LIGHT = device.read()
 LIVE = {"photo": (1920, 1440), "video": (1920, 1080)}
-FULL = 4000, 3000
 SETTLE = 9                                  # frames of a full-size picture before the one that is kept: noise goes down
-TORCH = "/sys/class/leds/white:flash/brightness"
-GAIN = 0x009E0903                           # V4L2_CID_ANALOGUE_GAIN
+DARK = 70                                   # of 255
 TURN = "/run/camera-turn"                   # how the phone lies (hingeboard-panels); not there: upright, in the hand
 
 
@@ -35,8 +26,14 @@ def turned(lens):
             phone = int(f.read())
     except (OSError, ValueError):
         phone = 0
-    _text, _name, back, stands, _focus = LENSES[lens]
+    back, stands = LENSES[lens].back, LENSES[lens].stands
     return (stands - phone if back else stands + phone) % 360
+
+
+def side(back):
+    """The lens a side starts with: "main", or the first one there; None if that side has none."""
+    names = [n for n, lens in LENSES.items() if lens.back == back]
+    return "main" if "main" in names else names[0] if names else None
 
 
 def folder():
@@ -64,7 +61,7 @@ class Camera:
     def __init__(self, show, failed):
         """show(paintable): a new live picture; failed(text): it does not run."""
         self.show, self.failed = show, failed
-        self.lens, self.mode, self.pipe, self.light, self.video = "main", "photo", None, False, None
+        self.lens, self.mode, self.pipe, self.light, self.video = side(True) or side(False), "photo", None, False, None
 
     # live picture
 
@@ -81,14 +78,15 @@ class Camera:
         # the still role offers every size of the sensor, the default one only those of its fastest mode
         pipe = Gst.parse_launch(f"libcamerasrc name=lens src::stream-role=still-capture ! video/x-raw,format=RGBx,"
                                 f"width={width},height={height},framerate=30/1 ! {rest}")
-        pipe.get_by_name("lens").set_property("camera-name", LENSES[self.lens][1])
+        if LENSES[self.lens].camera:
+            pipe.get_by_name("lens").set_property("camera-name", LENSES[self.lens].camera)
         bus = pipe.get_bus()
         bus.add_signal_watch()
-        bus.connect("message::error", self._error, pipe)
+        bus.connect("message::error", self._error)
         return pipe
 
-    def _error(self, _bus, message, pipe):
-        if pipe is self.pipe:
+    def _error(self, bus, message):
+        if self.pipe and bus == self.pipe.get_bus():
             error, about = message.parse_error()
             print("camera:", error.message, about)
             self.stop()
@@ -100,44 +98,46 @@ class Camera:
             self.pipe.send_event(Gst.Event.new_eos())
             self.pipe.get_bus().timed_pop_filtered(4 * Gst.SECOND, Gst.MessageType.EOS)
         if self.pipe:
-            self.pipe.get_bus().remove_signal_watch()
+            bus = self.pipe.get_bus()
+            bus.remove_signal_watch()
+            bus.disconnect_by_func(self._error)
             self.pipe.set_state(Gst.State.NULL)
+            # The old picture has to be gone before a new one starts: libcamera's GStreamer part goes on listening to the
+            # camera until then, and falls over the new one's frames.
             self.pipe = None
+            gc.collect()
 
     # focus and light
 
     def focus(self):
         """Look for the focus anew (continuous focus only looks when the picture changes)."""
-        if self.pipe and LENSES[self.lens][4]:
-            lens = self.pipe.get_by_name("lens")
-            lens.set_property("af-mode", 0)
-            GLib.timeout_add(120, lambda: lens.set_property("af-mode", 2))
+        if self.pipe and LENSES[self.lens].focus:
+            self.pipe.get_by_name("lens").set_property("af-mode", 0)
+            GLib.timeout_add(120, self._focus_again)
+
+    def _focus_again(self):
+        if self.pipe:
+            self.pipe.get_by_name("lens").set_property("af-mode", 2)
+        return False
 
     def torch(self, on):
         self.light = on
+        if not LIGHT:
+            return
         try:
-            with open(TORCH, "w") as f:
-                f.write("255" if on and LENSES[self.lens][2] else "0")
+            with open(LIGHT, "w") as f:
+                f.write("255" if on and LENSES[self.lens].back else "0")
         except OSError as problem:
             print("camera: no light:", problem)
 
     def dark(self):
-        """The sensor is at more than half of its highest gain: the automatic flash is for that."""
-        for name in glob.glob("/sys/class/video4linux/v4l-subdev*"):
-            try:
-                with open(name + "/device/power/runtime_status") as f, open(name + "/name") as who:
-                    if "imx" not in who.read() or f.read().strip() != "active":
-                        continue
-                with open("/dev/" + os.path.basename(name), "rb") as sensor:
-                    now = bytearray(struct.pack("Ii", GAIN, 0))
-                    fcntl.ioctl(sensor, 0xC008561B, now)                             # VIDIOC_G_CTRL
-                    about = bytearray(struct.pack("I", GAIN) + bytes(64))
-                    fcntl.ioctl(sensor, 0xC0445624, about)                           # VIDIOC_QUERYCTRL
-                most = struct.unpack_from("i", about, 44)[0]
-                return struct.unpack("Ii", now)[1] > most * .8                       # the code rises slower than the gain
-            except OSError:
-                continue
-        return False
+        """The live picture is dark although the camera brightens it as far as it can: the automatic flash is for that."""
+        sample = self.pipe and self.pipe.get_by_name("sink").get_property("last-sample")
+        if not sample:
+            return False
+        buffer = sample.get_buffer()
+        some = buffer.extract_dup(0, buffer.get_size())[1::4 * 997]         # green, of every 997th pixel
+        return sum(some) / len(some) < DARK
 
     # photos
 
@@ -159,7 +159,9 @@ class Camera:
             return Gst.FlowReturn.OK
 
         def finish(taken):
-            if self.pipe is not pipe:
+            nonlocal pipe
+            ours, pipe = self.pipe is pipe, None                            # or it would keep itself alive, see stop()
+            if not ours:
                 return
             self.stop()
             if light:
@@ -219,7 +221,8 @@ def save(sample, turn, path):
 def first_frame(path):
     """A video's first frame, upright, as a picture; or None."""
     pipe = Gst.parse_launch("uridecodebin name=file force-sw-decoders=true ! videoflip video-direction=auto "
-                            "! videoconvert ! videoscale ! video/x-raw,format=RGB,width=[1,640],pixel-aspect-ratio=1/1 ! appsink name=out sync=false")
+                            "! videoconvert ! videoscale ! video/x-raw,format=RGB,width=[1,640],pixel-aspect-ratio=1/1 "
+                            "! appsink name=out sync=false")
     pipe.get_by_name("file").set_property("uri", GLib.filename_to_uri(path))
     pipe.set_state(Gst.State.PAUSED)
     sample = pipe.get_by_name("out").emit("try-pull-preroll", 5 * Gst.SECOND)
