@@ -51,6 +51,15 @@ camera_app() {
 	$D set_rotation "$KEYS_OUTPUT" 0 > /dev/null
 	rm -f "$APP" "$WISH"
 	[ -n "$TOLD" ] || keys HINGEBOARD_PAD_DEVICE=touchpad
+	to_monitor
+}
+# New windows open on the monitor: OpenDuo puts them on the screen used last, and these panels hide a window (12-27)
+to_monitor() {
+	for s in /sys/class/drm/card*-DP-*/status; do
+		grep -qx connected "$s" || continue
+		s=${s%/status}
+		$D focus_output "${s#*/card*-}" > /dev/null
+	done
 }
 # a camera runs: the view looks for itself which one, and ends when it is off
 if [ "$1" = camera ]; then
@@ -83,6 +92,7 @@ elif [ "$1" = desk ]; then
 	echo 270 > /run/camera-turn # the phone lies sideways: its cameras tell the programs (libcamera, 0010-sensor-desk-turn)
 	"$0" camera &
 	V=$!
+	to_monitor
 	run hingeboard-notice "$KEYS_OUTPUT" # says what a dark monitor cannot: "turn the plug over"
 	W=$!
 else
