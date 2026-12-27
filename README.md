@@ -57,7 +57,7 @@ unplug the cable and plug it in again.
 | `~/.config/hingeboard/trackpad.conf` | `speed` (0.3 to 3), `phone_speed`, `natural`, `tap_drag`, `three_finger_drag`, `system_accel`, `device` |
 
 With a monitor, and as `hingeboard-trackpad`, the trackpad is a real touchpad: its speed, tapping and scrolling are in Plasma's
-System Settings > Touchpad (set once by Hingeboard, as on a Mac), and those of `trackpad.conf` do nothing there.
+System Settings > Touchpad (Hingeboard only sets natural scrolling, once), and those of `trackpad.conf` do nothing there.
 `device = mouse` in `trackpad.conf` takes Hingeboard's own gestures and Mac-style speed curve instead, without smooth
 pinch; it counts from the next start of the trackpad.
 
