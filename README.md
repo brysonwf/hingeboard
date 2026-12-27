@@ -66,15 +66,13 @@ pinch; it counts from the next start of the trackpad.
 | Folder | What |
 |---|---|
 | `src/` | the keyboard and trackpad (Rust, GTK 4) |
-| `device/` | the only place that names a phone's hardware, and what belongs in which layer |
-| `camera/` | the Camera app: all lenses, full-size photos, videos, laid out like a phone camera |
 | `session/`, `packaging/` | what starts it all, and the package |
 | `tools/` | tests without hands or a computer: `gesture-e2e.py`, `usb-e2e.py` |
 | [`RUST.md`](RUST.md) | development notes |
 | [`docs/first-version.md`](docs/first-version.md) | Hingeboard 0.1 for the first Surface Duo; its files are the ones at the top level |
 
 The desktop parts that Hingeboard had until 0.8.1 (icons, backgrounds, the SIM card's window; before that a MATE desktop) are in
-this repository's history.
+this repository's history. The Camera app of 0.4 to 0.9.0 is on the branch `camera-app`.
 
 ## License
 

@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Builds Hingeboard as ONE package: the keyboard and trackpad (Rust), the Camera app, and the services that start
+# Builds Hingeboard as ONE package: the keyboard and trackpad (Rust) and the services that start
 # them. The desktop is KDE Plasma's own. Everything it needs is a dependency.
 #   sh packaging/build-deb.sh        on the phone (or any arm64 Debian); needs cargo, libgtk-4-dev, libgtk4-layer-shell-dev
 #   HB_BIN=FILE HB_ARCH=arm64 sh packaging/build-deb.sh    with a hingeboard built elsewhere
@@ -18,12 +18,9 @@ trap 'rm -rf "$D"' EXIT
 chmod 755 "$D"
 put() { mode=$1 to=$D/$2; shift 2; install -d "$to"; install -m "$mode" "$@" "$to/"; }
 
-put 755 usr/bin "$HB_BIN" session/hingeboard-panels session/hingeboard-kwin session/hingeboard-warp camera/hingeboard-photo
+put 755 usr/bin "$HB_BIN" session/hingeboard-panels session/hingeboard-kwin session/hingeboard-warp
 put 755 usr/sbin packaging/hingeboard-usb
-put 644 usr/share/wireplumber/wireplumber.conf.d device/surface-duo2/60-hingeboard-cameras.conf
-put 644 usr/share/hingeboard device/surface-duo2/device.ini
 put 644 usr/lib/hingeboard session/hingeboard-user
-put 644 usr/lib/hingeboard/camera/hbphoto camera/hbphoto/*.py
 put 644 usr/lib/systemd/system packaging/systemd/*.service
 put 644 usr/lib/systemd/user packaging/systemd-user/*.service
 put 644 usr/lib/udev/rules.d packaging/udev/*.rules
@@ -38,11 +35,8 @@ Architecture: $A
 Maintainer: brysonwf <10244083+brysonwf@users.noreply.github.com>
 Section: x11
 Priority: optional
-Depends: libgtk-4-1, libgtk4-layer-shell0, libkscreen-bin, procps, python3, python3-evdev, python3-gi,
- python3-gi-cairo, gir1.2-gtk-4.0, gir1.2-gtk4layershell-1.0, gir1.2-adw-1, gir1.2-gstreamer-1.0, pipewire-bin, gstreamer1.0-gtk4, gstreamer1.0-pipewire,
- gstreamer1.0-libcamera, gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad,
- librsvg2-common, fonts-inter
-Recommends: umtp-responder, modemmanager
+Depends: libgtk-4-1, libgtk4-layer-shell0, libkscreen-bin, procps, python3, python3-evdev, python3-gi
+Recommends: alsa-utils, umtp-responder
 Homepage: https://github.com/brysonwf/hingeboard
 Description: keyboard and trackpad for two-screen Linux phones on a monitor
  With a monitor on the phone, its two panels are the keyboard and a multitouch
