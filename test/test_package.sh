@@ -17,8 +17,10 @@ t "the switch comes back with an update" "$(ls "$R/x/DEBIAN/conffiles" 2> /dev/n
 # OpenDuo's taskbar draws with these
 t "the taskbar's icons are there" "$(cd "$R/x/usr/share/icons/Hingeboard" && ls index.theme scalable/sim-card.svg scalable/hingeboard-apps.svg | wc -l)" 3
 t "and its font and drawing library" "$(dpkg-deb -f "$R/src/dist/hingeboard_${V}_arm64.deb" Depends | grep -owE 'fonts-inter|python3-gi-cairo' | wc -l)" 2
+t "the dock, and what puts its lines back" "$(cd "$R/x" && ls usr/lib/hingeboard/taskbar/hbtaskbar/deskdock.css usr/sbin/hingeboard-taskbar \
+	usr/lib/systemd/system/hingeboard-taskbar.path usr/lib/hingeboard/taskbar/hbtaskbar/*.py | wc -l)" 9
 # every program of ours that a service or a script starts is in the package
-for p in $(cd "$R/x" && grep -rhoE '\bhingeboard-(panels|monitor|ring|warp|dark|camera|notice|photo|sim|openduo|usb)\b' usr/bin usr/sbin \
+for p in $(cd "$R/x" && grep -rhoE '\bhingeboard-(panels|monitor|ring|warp|dark|camera|notice|photo|sim|openduo|usb|taskbar)\b' usr/bin usr/sbin \
 	usr/lib/systemd usr/lib/hingeboard usr/lib/udev DEBIAN | sort -u); do
 	[ -e "$R/x/usr/bin/$p" ] || [ -e "$R/x/usr/sbin/$p" ] || t "$p is there" missing ""
 done

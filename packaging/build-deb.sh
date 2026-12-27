@@ -20,15 +20,16 @@ put() { mode=$1 to=$D/$2; shift 2; install -d "$to"; install -m "$mode" "$@" "$t
 
 put 755 usr/bin "$HB_BIN" session/hingeboard-panels session/hingeboard-monitor session/hingeboard-ring session/hingeboard-warp \
 	session/hingeboard-dark session/hingeboard-camera session/hingeboard-notice desktop/hingeboard-sim camera/hingeboard-photo
-put 755 usr/sbin packaging/hingeboard-usb packaging/hingeboard-openduo
+put 755 usr/sbin packaging/hingeboard-usb packaging/hingeboard-openduo packaging/hingeboard-taskbar
 put 644 usr/lib/tmpfiles.d packaging/tmpfiles/hingeboard.conf
 put 644 usr/share/wireplumber/wireplumber.conf.d device/surface-duo2/60-hingeboard-cameras.conf
 put 644 usr/share/hingeboard device/surface-duo2/device.ini
 put 644 usr/lib/hingeboard session/hingeboard-user
 put 755 usr/lib/hingeboard/bin session/bin/snapshot
 put 644 usr/lib/hingeboard/camera/hbphoto camera/hbphoto/*.py
+put 644 usr/lib/hingeboard/taskbar/hbtaskbar taskbar/hbtaskbar/*.py taskbar/hbtaskbar/*.css
 put 644 usr/share/backgrounds/hingeboard desktop/backgrounds/*.jpg
-put 644 usr/lib/systemd/system packaging/systemd/*.service
+put 644 usr/lib/systemd/system packaging/systemd/*.service packaging/systemd/*.path
 put 644 usr/lib/udev/rules.d packaging/udev/*.rules
 put 644 usr/share/icons/Hingeboard desktop/icons/Hingeboard/index.theme
 put 644 usr/share/icons/Hingeboard/scalable desktop/icons/Hingeboard/scalable/*.svg
@@ -53,7 +54,7 @@ Recommends: umtp-responder, modemmanager
 Homepage: https://github.com/brysonwf/hingeboard
 Description: keyboard and trackpad for two-screen Linux phones on a monitor
  Plug a monitor into the phone and OpenDuo's desktop opens on it; the phone's two
- panels become its keyboard and a multitouch trackpad. Plugged into a
+ panels become its keyboard and a multitouch trackpad, its taskbar a dock. Plugged into a
  computer, the phone can be that computer's keyboard, trackpad and drive.
  Made for OpenDuo on the Surface Duo 2.
 CTL
@@ -81,6 +82,7 @@ set -e
 [ -z "$HB_USER" ] || usermod -aG input "$HB_USER" # /dev/uinput: the keyboard and the trackpad are input devices
 find /etc/systemd/system -name "hingeboard-*" -xtype l -delete # links to units that 0.2 had there
 hingeboard-openduo
+hingeboard-taskbar
 if [ -d /run/systemd/system ]; then
 	systemd-tmpfiles --create hingeboard.conf || true
 	systemctl daemon-reload
@@ -88,11 +90,15 @@ if [ -d /run/systemd/system ]; then
 	udevadm trigger --subsystem-match=misc --sysname-match=uinput || true
 fi
 systemctl enable --quiet hingeboard-monitor.service # a monitor plugged in brings the desktop up
+systemctl enable --quiet hingeboard-taskbar.service hingeboard-taskbar.path # the dock's lines in OpenDuo's taskbar
+[ ! -d /run/systemd/system ] || systemctl restart hingeboard-taskbar.path || true
 PI
 cat > "$D/DEBIAN/prerm" <<'PR'
 #!/bin/sh
 [ "$1" = remove ] || exit 0
-systemctl disable --now --quiet hingeboard-monitor.service hingeboard-desk.service hingeboard-trackpad.service 2> /dev/null || true
+systemctl disable --now --quiet hingeboard-monitor.service hingeboard-desk.service hingeboard-trackpad.service \
+	hingeboard-taskbar.path hingeboard-taskbar.service 2> /dev/null || true
+hingeboard-taskbar --remove || true
 PR
 cat > "$D/DEBIAN/postrm" <<'PO'
 #!/bin/sh
