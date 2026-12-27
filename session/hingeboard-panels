@@ -16,11 +16,19 @@ run() {
 	$D exec-trusted --wayland -- $U /bin/sh -c '. /run/duo-wc/session.env; export HOME="$1" USER="$2"; cd ~; shift 2; exec "$@"' \
 		x "$HB_HOME" "$HB_USER" "$@" &
 }
+BUTTONS=:minimize,maximize,close
 # window buttons while a monitor is there (OpenDuo hides them for the phone), the old setting back at the end
 buttons() {
 	$U env "XDG_RUNTIME_DIR=/run/user/$HB_UID" "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$HB_UID/bus" "HOME=$HB_HOME" \
 		gsettings "$1" org.gnome.desktop.wm.preferences button-layout ${2:+"$2"}
 }
+# hingeboard-panels tidy (hingeboard-monitor, at a start without a monitor): the buttons are still there when the phone went off
+# with a monitor, for its user's settings are closed before this program can put them back (12-27: seen on the phone's own windows)
+if [ "$1" = tidy ]; then
+	i=0; while [ $i -lt 60 ] && [ ! -S "/run/user/$HB_UID/bus" ]; do sleep 1; i=$((i + 1)); done
+	[ ! -d /run/hingeboard-panels ] && [ "$(buttons get)" = "'$BUTTONS'" ] && buttons reset
+	exit 0
+fi
 # the two panels together; the arguments go to both windows
 both() {
 	run env "$@" HINGEBOARD_ROLE=trackpad "HINGEBOARD_TOUCH=$PAD_TOUCH" "HINGEBOARD_OUTPUT=$PAD_OUTPUT" \
@@ -95,7 +103,7 @@ if [ "$1" = pad ] && computer && USB_GROUP=$HB_USER USB_FILES=$HB_HOME \
 	C=1
 	both HINGEBOARD_USB=/run/hingeboard-usb
 elif [ "$1" = desk ]; then
-	buttons set ":minimize,maximize,close"
+	buttons set "$BUTTONS"
 	rm -f "$WISH" "$APP"
 	both HINGEBOARD_PAD_DEVICE=touchpad
 	echo 270 > /run/camera-turn # the phone lies sideways: its cameras tell the programs (libcamera, 0010-sensor-desk-turn)
