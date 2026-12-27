@@ -40,6 +40,9 @@ echo connected > $S; (sleep 0.1; echo disconnected > $S; sleep 1; echo connected
 echo 538x757 > $R/window; sh $T; t "a second away: small as the panel, made big again" "activate USR1 "
 echo 1920x1080 > $M; sh $T; t "the link stepped down: the desktop at the new size" "activate USR1 "
 sh $T; t "it fits: left alone" ""
+echo disconnected > $S; rm "$R/state"; sh $T; t "a start without a monitor: the window buttons are looked at" "later "
+sh $T; t "only once" ""
+echo connected > $S; sh $T; : > $R/calls
 echo 1024x768 > $M; sh $T; t "the plug's bad side: left alone" ""
 rm -r "$R"
 exit $f

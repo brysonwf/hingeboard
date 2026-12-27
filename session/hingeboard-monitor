@@ -57,6 +57,8 @@ fit() {
 # OpenDuo's compositor started anew: it ended the keyboard and the trackpad with it, so a monitor counts as just plugged in.
 wc=$(systemctl show -P InvocationID duo-wc.service 2> /dev/null)
 [ "$wc" = "$(cat $S.wc 2> /dev/null)" ] || { rm -f $S; echo "$wc" > $S.wc; }
+# The first look since a start, and no monitor: the phone may have gone off with one.
+[ -e $S ] || there || { echo no > $S; systemd-run --quiet --collect --unit=hingeboard-tidy hingeboard-panels tidy; }
 # Again until nothing changed: udev cannot start this while it runs, so a monitor back within seconds was missed.
 while sleep 1; do
 	now=no; there && now=yes
