@@ -6,7 +6,8 @@ R=$(mktemp -d); f=0; mkdir "$R/bin" "$R/run"; export FAKE="$R" HB_RUN="$R/run" P
 trap 'kill $M 2> /dev/null; rm -rf "$R"' EXIT
 t() { [ "$2" = "$3" ] && echo "ok $1" || { echo "FAIL $1: got '$2' want '$3'"; f=1; }; }
 printf 'HB_USER=me HB_UID=0 HB_HOME=/tmp PAD_OUTPUT=A PAD_TOUCH="T A" KEYS_OUTPUT=B KEYS_TOUCH="T B"\n' > "$R/user"
-sed "s#/usr/lib/hingeboard/hingeboard-user#$R/user#; s#/sys/class/udc#$R/udc#g; s#-le 60#-le 3#; s#/sys/class/video4linux#$R/v4l#g" "$(dirname "$0")/../session/hingeboard-panels" > "$R/p.sh"
+sed "s#/usr/lib/hingeboard/hingeboard-user#$R/user#; s#/sys/class/udc#$R/udc#g; s#-le 60#-le 3#; \
+s#/sys/class/video4linux#$R/v4l#g" "$(dirname "$0")/../session/hingeboard-panels" > "$R/p.sh"
 cat > "$R/bin/hingeboard" <<'END'
 #!/bin/sh
 echo "$HINGEBOARD_ROLE $* [$HINGEBOARD_TOUCH] $WAYLAND_DISPLAY" >> "$FAKE/calls"
