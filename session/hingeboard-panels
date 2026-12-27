@@ -93,6 +93,7 @@ elif [ "$1" = desk ]; then
 	"$0" camera &
 	V=$!
 	to_monitor
+	$D set_edge_swipe off > /dev/null # a finger from the edge is the trackpad's, not the phone's menus
 	run hingeboard-notice "$KEYS_OUTPUT" # says what a dark monitor cannot: "turn the plug over"
 	W=$!
 else
@@ -127,7 +128,7 @@ idle "$IDLE"
 kill $P $K $V $W 2> /dev/null
 wait
 [ -z "$C" ] || hingeboard-usb off # the computer loses the keyboard, the trackpad and the files
-[ "$1" != desk ] || { buttons reset; rm -f /run/camera-turn; }
+[ "$1" != desk ] || { buttons reset; $D set_edge_swipe on > /dev/null; rm -f /run/camera-turn; }
 # closed by hand: the monitor's desktop goes too (told to stop, the monitor is only away: hingeboard-monitor)
 [ "$1" != desk ] || [ -n "$TOLD" ] || systemctl stop --no-block hingeboard-mate
 exit 0
