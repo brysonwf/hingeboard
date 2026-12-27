@@ -6,7 +6,15 @@ g() { gsettings set "$@" 2> /dev/null; }
 desktop() { # Caja's own icons; the home folder is the hard drive, with its picture (icon theme) and its name
 	g org.mate.caja.desktop home-icon-visible true; g org.mate.caja.desktop home-icon-name 'Hard Drive'
 	g org.mate.caja.desktop trash-icon-visible true
-	mkdir -p "$HOME/.config/hingeboard" && : > "$HOME/.config/hingeboard/desktop-set"
+	# as large as in the dock: 48 px, Caja's own size, is tiny on a 4K screen. Caja reads this when it starts
+	meta=$HOME/.config/caja/desktop-metadata
+	mkdir -p "${meta%/*}" "$HOME/.config/hingeboard"
+	[ -e "$meta" ] || printf '[directory]\ncaja-icon-view-keep-aligned=true\ncaja-icon-view-auto-layout=false\n' > "$meta"
+	sed -i '/^\[\(home\|trash\)\]$/,/^$/d' "$meta"
+	for icon in home:64 trash:264; do # without a time Caja takes the place for an old one and lays it out again
+		printf '\n[%s]\ncaja-icon-position=64,%s\nicon-scale=2.33\ncaja-icon-position-timestamp=%s\n' "${icon%:*}" "${icon#*:}" "$(date +%s)" >> "$meta"
+	done
+	: > "$HOME/.config/hingeboard/desktop-set"
 }
 [ "$1" != desktop ] || { desktop; exit; }
 ART=/usr/lib/hingeboard/dock/wallpaper/aurora.jpg
@@ -61,8 +69,4 @@ g org.mate.screensaver idle-activation-enabled false
 g org.mate.screensaver mode single; saver=matrix; [ -d /usr/share/backgrounds/hingeboard ] && saver=photos # desktop/photos.sh fetches those
 g org.mate.screensaver themes "['screensavers-hingeboard-$saver']"
 # the desktop also has every drive that is plugged in (hingeboard-sim --watch adds the SIM card)
-if [ ! -e "$HOME/.config/caja/desktop-metadata" ]; then
-  mkdir -p "$HOME/.config/caja"
-  printf '[directory]\ncaja-icon-view-keep-aligned=true\ncaja-icon-view-auto-layout=false\n' > "$HOME/.config/caja/desktop-metadata"
-fi
 mkdir -p "$HOME/.config/hingeboard" && : > "$HOME/.config/hingeboard/mate-set"
