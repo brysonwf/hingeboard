@@ -39,7 +39,7 @@ def cameras_on():
 
 
 def in_use(objects):
-    """(node name, front or back, program, its process) of the phone's camera that another program shows, else None."""
+    """(node name, front or back, program, its process, its stream) of the phone's camera that another program shows, else None."""
     every = {o["id"]: (o.get("info") or {}).get("props") or {} for o in objects}
     props = {o["id"]: every[o["id"]] for o in objects if o.get("type", "").endswith(":Node")}
     links = [o["info"] for o in objects if o.get("type", "").endswith(":Link") and o.get("info")]
@@ -50,7 +50,7 @@ def in_use(objects):
                 if k["output-node-id"] == n and user.get("node.name") != NAME:
                     user = {**every.get(user.get("client.id"), {}), **user}
                     return (p["node.name"], p["api.libcamera.location"], user.get("application.process.binary", ""),
-                            int(user.get("application.process.id") or 0))
+                            int(user.get("application.process.id") or 0), k["input-node-id"])
     return None
 
 
@@ -113,6 +113,7 @@ class View:
     def show(self, camera):
         self.shown = camera
         node, where = camera[:2]
+        # no size asked for: PipeWire gives a second program no picture at another size than the first one's (Duo, 12-27)
         self.pipe = Gst.parse_launch(
             f'pipewiresrc target-object={node} client-name={NAME} stream-properties="p,node.name={NAME}" ! video/x-raw '
             "! queue leaky=downstream max-size-buffers=1 max-size-bytes=0 max-size-time=0 "
@@ -133,7 +134,7 @@ class View:
 
     def close(self):
         """The X: a camera program ends; for a video call only this picture goes, until the camera is used anew."""
-        program, process = self.shown[2:]
+        program, process = self.shown[2:4]
         self.away = self.shown
         self.hide()
         if program in APPS and process:
@@ -147,7 +148,7 @@ class View:
             camera = in_use(json.loads(subprocess.run(["pw-dump"], capture_output=True, timeout=5).stdout))
         except (ValueError, subprocess.TimeoutExpired):
             return True
-        if self.pipe and camera != self.shown:
+        if self.pipe and camera != self.shown:           # also a new stream of the same program: it may want another size
             self.hide()
         if camera != self.away:
             self.away = None

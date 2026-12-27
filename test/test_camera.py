@@ -37,7 +37,7 @@ class InUse(unittest.TestCase):
         self.assertIsNone(hb.in_use([CAMERA, BROWSER, CLIENT]))
 
     def test_a_video_call(self):
-        self.assertEqual(hb.in_use([CAMERA, BROWSER, OURS, CLIENT, link(40, 10, 30), link(41, 10, 20)]), ("cam", "front", "firefox", 77))
+        self.assertEqual(hb.in_use([CAMERA, BROWSER, OURS, CLIENT, link(40, 10, 30), link(41, 10, 20)]), ("cam", "front", "firefox", 77, 20))
 
     def test_only_our_own_picture(self):
         self.assertIsNone(hb.in_use([CAMERA, OURS, link(40, 10, 30)]))
