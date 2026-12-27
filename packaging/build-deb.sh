@@ -27,7 +27,7 @@ put 644 usr/share/hingeboard device/surface-duo2/device.ini
 put 644 usr/lib/hingeboard session/hingeboard-user
 put 755 usr/lib/hingeboard/bin session/bin/snapshot
 put 644 usr/lib/hingeboard/camera/hbphoto camera/hbphoto/*.py
-put 644 usr/lib/hingeboard/taskbar/hbtaskbar taskbar/hbtaskbar/*.py taskbar/hbtaskbar/*.css
+put 644 usr/lib/hingeboard/taskbar/hbtaskbar taskbar/hbtaskbar/*.py taskbar/hbtaskbar/*.css taskbar/hbtaskbar/*.png
 put 644 usr/share/backgrounds/hingeboard desktop/backgrounds/*.jpg
 put 644 usr/lib/systemd/system packaging/systemd/*.service packaging/systemd/*.path
 put 644 usr/lib/udev/rules.d packaging/udev/*.rules

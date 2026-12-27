@@ -77,7 +77,7 @@ class Status:
         if "fixed" not in self.drawn:
             self.drawn["fixed"] = True
             info = self._info(SETTINGS)
-            self._picture("start", Gio.FileIcon.new(Gio.File.new_for_path(dockart.HERE + "hingeboard-apps.svg")))
+            self.tiles["start"].get_child().get_child().set_from_paintable(dockart.launcher(self._pixels()))
             self._picture("downloads", Gio.ThemedIcon.new("folder-download"))
             if info is not None:
                 self._picture("settings", apps.icon(info))
@@ -113,5 +113,7 @@ class Status:
         tile.set_tooltip_text(name)
 
     def _paint(self, key, text):
-        pixels = max(1, round(self.size * (self.get_scale_factor() or 1)))
-        self.tiles[key].get_child().get_child().set_from_paintable(dockart.texture(text, pixels))
+        self.tiles[key].get_child().get_child().set_from_paintable(dockart.texture(text, self._pixels()))
+
+    def _pixels(self):
+        return max(1, round(self.size * (self.get_scale_factor() or 1)))
