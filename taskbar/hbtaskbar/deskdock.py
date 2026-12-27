@@ -270,6 +270,8 @@ class DeskDock(Status):
             menu.card.set_margin_start(max(8, round(at.get_x() - self.pad)))
             menu.card.set_margin_bottom(8 + (self.tall() if self.hides else 0))
         self.shell.toggle_desk_menu(self.connector())
+        self.come()                                # with the Super key the dock may be away
+        self.leave()
 
     def open_quick(self):
         quick = self.shell.quick_for(self.connector())
