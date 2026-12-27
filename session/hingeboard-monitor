@@ -4,6 +4,8 @@
 # (hingeboard-monitor.service); acts on the change only, so closing Hingeboard with the monitor plugged stays closed.
 S=/run/hingeboard-monitor
 KEEP=10 # seconds a monitor may be away before the phone has its screens back
+# OpenDuo's own desktop: its windows are on the phone at once, so the keyboard only waits out a blink of the link (1 s, 12-27)
+[ ! -e /etc/hingeboard/openduo-desktop ] || KEEP=3
 HOLD=30min # and the desktop with its open windows waits behind the phone's for this long, then it is closed
 ASIDE=10 # seconds in which the X server may open its window anew, on the phone (it did after 5 s on 2026-12-23)
 WINDOW=org.freedesktop.Xwayland # the desktop, to the compositor

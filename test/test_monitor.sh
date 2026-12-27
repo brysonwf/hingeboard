@@ -8,10 +8,9 @@ s#sleep 3; do#sleep 0.3; do#; s#sleep 2; done#sleep 0.1; done#" \
 # writes down what was asked, in order; the desktop runs from its first start on
 cat > $R/bin/systemctl <<'END'
 #!/bin/sh
-[ "$1" != show ] || { echo one-start; exit; }
 case "$*" in
 is-active*) [ -e "$FAKE/up" ]; exit ;;
-"stop hingeboard-close.timer") exit ;;
+"stop hingeboard-close.timer" | "show "*) exit ;;
 "start hingeboard-desk") touch "$FAKE/up"; echo start ;;
 "kill -s "*) echo "$3" ;;
 *) echo "$1" ;;
