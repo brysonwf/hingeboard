@@ -1,6 +1,0 @@
-#!/bin/sh
-# SPDX-License-Identifier: GPL-2.0-or-later
-# The Camera app, opened with a monitor: on the phone, next to its lens, while the phone's screens are Hingeboard's
-# (hingeboard-panels, camera_app); else as ever. For a desktop that has this folder first in its PATH.
-[ -d /run/hingeboard-panels ] && : > "$XDG_RUNTIME_DIR/hingeboard-camera" && exit
-exec hingeboard-photo
