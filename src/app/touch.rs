@@ -28,6 +28,9 @@ pub(crate) fn begin(
         s.dev.button(evdev::Key::BTN_LEFT, true);
         s.dragging = Some(id);
     }
+    if !matches!(hit, Hit::Key(..)) {
+        s.keys.not_alone();
+    }
     match hit {
         Hit::Bar(Bar::LeftClick) => s.dev.button(evdev::Key::BTN_LEFT, true),
         Hit::Bar(Bar::RightClick) => s.dev.button(evdev::Key::BTN_RIGHT, true),
@@ -121,6 +124,12 @@ fn s_radius(t: &Touch) -> f64 {
     t.radius.max(1.0)
 }
 
+/// The compositor took the finger away: no key was meant.
+pub(super) fn cancel(st: &Rc<RefCell<State>>, id: usize) {
+    st.borrow_mut().keys.not_alone();
+    end(st, id)
+}
+
 pub(crate) fn end(st: &Rc<RefCell<State>>, id: usize) {
     let mut s = st.borrow_mut();
     let fingers = s.trackpad_fingers();
@@ -133,7 +142,11 @@ pub(crate) fn end(st: &Rc<RefCell<State>>, id: usize) {
     match t.hit {
         Hit::Bar(Bar::LeftClick) => s.dev.button(evdev::Key::BTN_LEFT, false),
         Hit::Bar(Bar::RightClick) => s.dev.button(evdev::Key::BTN_RIGHT, false),
-        Hit::Key(..) => s.stop_repeat(),
+        Hit::Key(r, c) => {
+            s.stop_repeat();
+            let State { keys, dev, .. } = &mut *s;
+            keys.release(dev, ROWS[r][c].code, t.t0.elapsed().as_millis());
+        }
         Hit::Pad(PadCtl::Arrow(k)) => s.dev.key(k, false),
         Hit::Pad(PadCtl::Button(b)) => s.dev.pad_button(b, false),
         Hit::Stick(side) => s.dev.stick(side, 0.0, 0.0),
