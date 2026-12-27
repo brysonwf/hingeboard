@@ -9,14 +9,14 @@ from gi.repository import Gdk, GdkX11, Gio, GLib, Gtk  # noqa: F401  (GdkX11: th
 from Xlib import X, display
 from Xlib.protocol import event
 
-from . import sizes
+from . import render, sizes
 from .files import Files
 
 DOCK = os.path.join(GLib.get_user_config_dir(), "hingeboard", "dock.json")
 FOOT = (("Settings", "emblem-system-symbolic", "mate-control-center"), ("Lock", "system-lock-screen-symbolic", "duo-lock"),
         ("Restart or shut down", "system-shutdown-symbolic", "mate-session-save --shutdown-dialog"))
 CSS = """
-window.duo-launcher { background: transparent; }
+window.duo-launcher { background: alpha(black,.01); }
 .duo-launcher > box.hb { background: @sd_sheet; border: 1px solid alpha(white,.12); border-radius: 28px; padding: 6px 8px 0; }
 .duo-launcher .hb-foot, .duo-launcher .hb-files { padding: 8px 12px 12px; border-top: 1px solid alpha(white,.08); }
 .duo-launcher .hb-foot button { min-height: 40px; border-radius: 20px; padding: 0 16px; background: @sd_card; border: none;
@@ -49,7 +49,7 @@ class Shell:
     def pinned(self):
         try:
             with open(DOCK, encoding="utf-8") as f:
-                return json.load(f).get("pinned", [])
+                return json.load(f).get("pinned", [])      # with the shared ones: hbdock/pins.py
         except (OSError, ValueError):
             return []
 
@@ -70,9 +70,11 @@ class Start(launcher.AppGrid):
         box = self.get_child()
         box.add_css_class("hb")
         box.set_size_request(*sizes.START)
+        self.flow.set_max_children_per_line(sizes.COLUMNS)   # a window of a fixed size takes what its content would like
         self.files = Files(self.close_grid)
         box.append(self.files)
-        foot = Gtk.Box(spacing=8, halign=Gtk.Align.END, css_classes=["hb-foot"])
+        foot = Gtk.Box(spacing=8, css_classes=["hb-foot"])
+        foot.append(Gtk.Box(hexpand=True))                  # the buttons on the right, the line above them all the way
         for text, icon, command in FOOT:
             if GLib.find_program_in_path(command.split()[0]):
                 row = Gtk.Box(spacing=8)
@@ -98,8 +100,10 @@ class Start(launcher.AppGrid):
         self.open_grid()
 
     def present(self):
-        """Seen only once it is in its place: the window manager puts new windows in the middle first."""
-        self.set_opacity(0)
+        """Seen only once it is in its place: the window manager puts new windows in the middle first. Never fully
+        see-through, nor its background: with nothing to draw GTK 4 forgets that the X server asked for a new picture,
+        later finds nothing changed since the last time it was open, and Start stayed blank."""
+        self.set_opacity(.01)
         self.present_with_time(self.stamp)
         GLib.idle_add(self._place)
         GLib.timeout_add(60, lambda: self._place() or self.set_opacity(1))
@@ -153,6 +157,10 @@ class Start(launcher.AppGrid):
                     click.connect("pressed", lambda g, _n, _x, _y, r=row: self.app_menu(r))
                     row.button.add_controller(click)
                 row = row.get_next_sibling()
+
+    def app_menu(self, tile):
+        with render.ours():
+            super().app_menu(tile)
 
     def _launch_first(self, entry):
         if self._first_visible() is None and self.files.paths:

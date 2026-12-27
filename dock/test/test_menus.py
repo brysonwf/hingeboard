@@ -75,10 +75,6 @@ class Menus(unittest.TestCase):
             apps.Apps.show(mock.Mock(screen=mock.Mock(get_windows_stacked=lambda w=windows: w)), an_app(*windows), 5)
             self.assertEqual(tuple(w.activate.call_count for w in windows), back)
 
-    def test_trash(self):
-        full, empty = (menus.trash_menu(f, mock.Mock()).get_children()[-1] for f in (True, False))
-        self.assertEqual((full.get_sensitive(), empty.get_sensitive()), (True, False))
-
     def test_dock_settings_only_on_the_bar_and_start(self):
         self.assertEqual(labels(menus.dock_menu(Gtk.Menu(), self.dock)), list(DOCK))
         start = menus.start_menu(self.dock, mock.Mock())

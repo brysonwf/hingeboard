@@ -5,8 +5,8 @@ import time
 import cairo
 from gi.repository import Gdk, GLib, Gtk
 
-from .apps import STAYS
 from . import glass, icons, layout, menus, strut
+from .phones import KEYS
 from .paint import SLIDE, TURN, Paint, name_room
 
 SLIP = 30                                    # px the pointer may move in a click; more is a drag
@@ -144,7 +144,7 @@ class DockWindow(Paint, Gtk.Window):
         held = self.pressed and next((t for t in self.tiles if t.key == self.pressed[0]), None)
         if held and (self.dragged or max(abs(event.x - self.pressed[1]), abs(event.y - self.pressed[2])) > SLIP):
             self.dragged = True
-            self.pulled = bool(held.app and held.app.pinned and held.key != STAYS) \
+            self.pulled = bool(held.app and held.app.pinned) \
                 and event.y < self.height - self.tall - layout.SIZE * 1.3
             if over is not None and not self.pulled and not self.over:
                 self.dock.tiles.move(held, self.tiles[over].key)
@@ -196,17 +196,20 @@ class DockWindow(Paint, Gtk.Window):
         if not tile:
             return True
         if event.button == 1 and pressed and pressed[0] == tile.key:
-            if tile.app and tile.app.windows:
+            if tile.click:
+                tile.click(event)
+            elif tile.app and tile.app.windows:
                 self.dock.apps.show(tile.app, event.time)
             elif tile.app:
                 self._launch(tile.app)
-            elif tile.click:
-                tile.click(event)
         elif event.button == 2 and tile.app and tile.app.info:
             self._launch(tile.app)
         return True
 
     def _launch(self, app):
+        if app.key in KEYS:                   # it knows their size and place
+            self.dock.phones.open(app.key, Gtk.get_current_event_time())
+            return
         try:
             app.launch()
         except GLib.Error as err:

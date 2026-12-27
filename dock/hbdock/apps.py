@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The programs in the dock: pinned ones, and running ones by their windows."""
-import json
 import os
 
 import gi
@@ -8,8 +7,10 @@ import gi
 gi.require_version("Wnck", "3.0")
 from gi.repository import Gdk, Gio, GLib, Wnck  # noqa: E402
 
+from . import phones, pins  # noqa: E402
+
 CONFIG = os.path.join(GLib.get_user_config_dir(), "hingeboard", "dock.json")
-PINNED = ["caja-browser.desktop", "firefox-esr.desktop", "firefox.desktop", "mate-terminal.desktop",
+PINNED = [*pins.OLD.values(), "firefox-esr.desktop", "firefox.desktop", "mate-terminal.desktop",
           "mate-system-monitor.desktop"]
 OURS = {"caja-browser.desktop": "files", "mate-terminal.desktop": "terminal", "mate-system-monitor.desktop": "monitor"}
 
@@ -18,9 +19,11 @@ RIGHT = {"org.gnome.Calendar.desktop": "Calendar", "org.gnome.clocks.desktop": "
 SETUPS = ("matecc.desktop", "org.gnome.Settings.desktop", "cinnamon-settings.desktop", "systemsettings.desktop",
           "xfce-settings-manager.desktop")    # the settings program of each desktop
 
-# what the owner may take out of the dock; everything else on the right, and the file manager, always stays
+# a folder's window is the file manager's, whichever of Caja's .desktop files the search finds
+CAJA = ("caja.desktop", "caja-folder-handler.desktop", "caja-home.desktop", "caja-computer.desktop")
+
+# what the owner may take out of the dock; everything else on the right always stays
 OPTIONAL = ("Google Voice", "Doorman's number", "Bluetooth devices", "Calendar", "Downloads")
-STAYS = "caja-browser.desktop"
 
 
 def by_id(app_id):
@@ -56,18 +59,15 @@ class Apps:
         self.apps, self.order, self.classes, self.right = {}, [], {}, {}
         self.settings = {"size": 84, "zoom": 1.7, "color": "Glass", "hidden": ["Doorman's number"], "hide": False,
                          "order": [], "scene": 15}
-        try:
-            with open(CONFIG) as f:
-                saved = json.load(f)
-        except (OSError, ValueError):
-            saved = {}
-        self.pins = saved.pop("pinned", None) or [p for p in PINNED if by_id(p)]
+        saved = pins.read(CONFIG)
+        own, step = saved.pop("pinned", None), saved.pop("step", 1)
         self.settings.update({k: v for k, v in saved.items() if k in self.settings})
         if not isinstance(self.settings["order"], list):
             self.settings["order"] = []
         self.settings["hidden"] = [h for h in self.settings["hidden"] if h in OPTIONAL]
-        if by_id(STAYS) and STAYS not in self.pins:
-            self.pins.insert(0, STAYS)
+        self._load(own, step)
+        self.shared = Gio.File.new_for_path(pins.SHARED).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None)
+        self.shared.connect("changed", lambda *_: self._shared())
         self.scan()
         monitor = Gio.AppInfoMonitor.get()
         monitor.connect("changed", lambda *_: (self.scan(), self.refresh()))
@@ -78,6 +78,22 @@ class Apps:
         for signal in ("window-opened", "window-closed", "active-window-changed"):
             self.screen.connect(signal, lambda *_: self.refresh())
         self.refresh()
+
+    def _load(self, own, step):
+        if own and step < pins.STEP:
+            pins.keep_a_copy(CONFIG)
+            pins.keep_a_copy(pins.SHARED)
+            self.pins, self.settings["order"] = pins.first(own, self.settings["order"], by_id)
+            self.save()
+        else:
+            self.pins = pins.joined(own or [], pins.shared()) or [p for p in PINNED if by_id(p)]
+
+    def _shared(self):
+        """OpenDuo changed its list while this desktop is on."""
+        now = pins.joined(self.pins, pins.shared())
+        if now != self.pins:
+            self.pins = now
+            self.refresh()
 
     def scan(self):
         """Window class -> .desktop file, the way docks do: StartupWMClass, the file's name, the program's name."""
@@ -93,7 +109,8 @@ class Apps:
     def key_of(self, window):
         for name in (window.get_class_group_name(), window.get_class_instance_name()):
             if name and name.lower() in self.classes:
-                return self.classes[name.lower()][1]
+                found = self.classes[name.lower()][1]
+                return "caja-browser.desktop" if found in CAJA else found
         return (window.get_class_group_name() or window.get_name() or "window").lower()
 
     def pinned_twin(self, key, apps):
@@ -112,11 +129,12 @@ class Apps:
                 apps[key] = App(key, info)
                 apps[key].pinned = True
         for window in self.screen.get_windows():
-            if window.is_skip_tasklist() or self.hidden(window):
+            phone = phones.key_of(window)
+            if not phone and (window.is_skip_tasklist() or self.hidden(window)):
                 continue
             if window.get_window_type() not in (Wnck.WindowType.NORMAL, Wnck.WindowType.DIALOG):
                 continue
-            key = self.pinned_twin(self.key_of(window), apps)
+            key = phone or self.pinned_twin(self.key_of(window), apps)
             if key not in apps:
                 apps[key] = App(key, by_id(key) if key.endswith(".desktop") else None)
             apps[key].windows.append(window)
@@ -135,14 +153,10 @@ class Apps:
         return [self.apps[k] for k in self.order]
 
     def save(self):
-        os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
-        with open(CONFIG + ".new", "w") as f:
-            json.dump({"pinned": self.pins, **self.settings}, f, indent=1)
-        os.replace(CONFIG + ".new", CONFIG)       # never half a file
+        pins.write(CONFIG, {"pinned": self.pins, "step": pins.STEP, **self.settings})
+        pins.save(self.pins)
 
     def pin(self, key, on):
-        if key == STAYS and not on:
-            return
         self.pins = [p for p in self.pins if p != key] + ([key] if on else [])
         self.save()
         self.refresh()

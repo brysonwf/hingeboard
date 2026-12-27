@@ -8,21 +8,20 @@ from gi.repository import Gio, GLib, Gtk, Wnck
 
 from . import icons, layout, menus, order, simcard
 from .status import card
-from .apps import STAYS
 from .files import downloads, open_path
-from .phones import installed
+from .phones import KEYS
+from .pins import in_order
 from .quick import settings_page
 
 VOICE = "google-voice-tray"
-DOORMAN, SEEN = "doorman-window", os.path.join(GLib.get_user_config_dir(), "hingeboard", "doorman-seen")
-PORCHLIGHT = "org.altbryson.Porchlight"                     # its icon in the theme
+DOORMAN, SEEN = "doorman.desktop", os.path.join(GLib.get_user_config_dir(), "hingeboard", "doorman-seen")
+PORCHLIGHT = "org.altbryson.Porchlight.desktop"
 MESSAGES = os.path.expanduser("~/Voicemail")
-CLASSES = (DOORMAN, "app.doorman.window", VOICE, "org.altbryson.porchlight", "porchlight", "opensnitch-ui",
-           "hingeboard-start", "org.hingeboard.start")
+CLASSES = (VOICE, "opensnitch-ui", "hingeboard-start", "org.hingeboard.start")
 
 
 def ours(window):
-    """Windows that belong to a tray tile."""
+    """Windows that belong to a tray tile, or to the dock itself."""
     return (window.get_class_group_name() or "").lower() in CLASSES
 
 
@@ -58,22 +57,6 @@ def new_messages():
     return count
 
 
-def trash_full():
-    try:
-        with os.scandir(os.path.join(GLib.get_user_data_dir(), "Trash", "files")) as found:
-            return any(found)
-    except OSError:
-        return False
-
-
-def trash_title():
-    """What the file manager calls the trash, in the owner's language."""
-    try:
-        return Gio.File.new_for_uri("trash:///").query_info("standard::display-name", 0, None).get_display_name()
-    except GLib.Error:
-        return "Trash"
-
-
 def start_program(command):
     def click(_event):
         GLib.spawn_command_line_async(command)
@@ -84,9 +67,6 @@ class Tiles:
     def __init__(self, dock):
         self.dock = dock
         dock.apps.screen.connect("window-opened", lambda _s, w: self.attach(w))
-        self.trash = Gio.File.new_for_path(os.path.join(GLib.get_user_data_dir(), "Trash", "files")).monitor_directory(
-            Gio.FileMonitorFlags.NONE, None)
-        self.trash.connect("changed", lambda *_: dock.apps.changed())
 
     def find(self, name):
         windows = self.dock.apps.screen.get_windows()
@@ -94,7 +74,7 @@ class Tiles:
 
     def windows(self, key):
         """The windows that belong to a tray tile."""
-        words = {"doorman": "doorman", "porchlight": "porchlight", "voice": "google-voice"}.get(key)
+        words = {"voice": "google-voice"}.get(key)
         return [w for w in self.dock.apps.screen.get_windows() if words and ours(w)
                 and words in (w.get_class_group_name() or "").lower()]
 
@@ -108,19 +88,21 @@ class Tiles:
         window.set_geometry(Wnck.WindowGravity.STATIC, Wnck.WindowMoveResizeMask.X | Wnck.WindowMoveResizeMask.Y,
                             int(left), int(bottom - height - 8), width, height)
 
-    def doorman(self, event):
-        GLib.file_set_contents(SEEN, b"")
-        self.dock.phones.click("doorman", event.time)
-
-    def open_trash(self, stamp):
-        """Its window to the front if there is one: Caja opens another at every start."""
-        title = trash_title()
-        window = next((w for w in self.dock.apps.screen.get_windows()
-                       if (w.get_class_group_name() or "").lower() == "caja" and w.get_name() == title), None)
-        if window:
-            window.activate(stamp)
-        else:
-            start_program("caja trash:///")(None)
+    def phone(self, app, g):
+        """An app that sits on the desktop like a widget: a click shows it, and hides it when it is in front."""
+        def click(event):
+            if app.key == DOORMAN:
+                GLib.file_set_contents(SEEN, b"")
+            self.dock.phones.click(app.key, event.time)
+        name, glyph, icon, badge = app.name, None, app.info.get_icon() if app.info else None, 0
+        if app.key == DOORMAN:
+            new = new_messages()                            # the light on its answering machine is on
+            icon = Gio.ThemedIcon.new_from_names(["app.doorman-new", "app.doorman"][not new:])
+            name, badge = f"{name}: {new} new" if new else name, new if self.dock.shows("Doorman's number") else 0
+        elif app.key == PORCHLIGHT:
+            own = Gtk.IconTheme.get_default().has_icon(app.key.removesuffix(".desktop"))    # not there: our drawn shield
+            glyph, icon = (None, Gio.ThemedIcon.new(app.key.removesuffix(".desktop"))) if own else (g["porchlight"], None)
+        return Tile(app.key, name, glyph, icon, app=app, click=click, badge=badge)
 
     def voice(self, items, stamp):
         """Its window: Messages. In front already: away, as Doorman."""
@@ -143,23 +125,25 @@ class Tiles:
         return build
 
     def all(self):
-        """Hard drive and Start | programs | settings | Downloads and Trash, or as the owner dragged them (order.py)."""
+        """Start | programs | settings | Downloads, or as the owner dragged them (order.py)."""
         d, g = self.dock, icons.GLYPHS
         start = Tile("start", "Start", None, Gio.ThemedIcon.new_from_names(["hingeboard-apps", "view-app-grid"]), click=d.open_start,
                      menu=lambda _e: menus.start_menu(d, d.open_start))
-        apps, files, opened = [], [], []
+        apps, opened = [], []
         for app in d.apps.items():
+            line = apps if app.pinned else opened
+            if app.key in KEYS:
+                line.append(self.phone(app, g))
+                continue
             glyph, live = (icons.cpu(d.status.cpu), "cpu") if app.glyph == "monitor" else (g.get(app.glyph), None)
             name = f"Activity: processor {d.status.cpu[-1]}%" if live else app.name
             icon = app.info.get_icon() if app.info else Gio.ThemedIcon.new(app.key)
-            if app.key == STAYS:                # the file manager is the hard drive, as on a Mac
-                name, glyph, icon = "Hard Drive", None, Gio.ThemedIcon.new("drive-harddisk")
-            (files if app.key == STAYS else apps if app.pinned else opened).append(Tile(app.key, name, glyph, icon, app=app, live=live))
+            line.append(Tile(app.key, name, glyph, icon, app=app, live=live))
         hard, s = self.system(g), d.status
         urgent = {"in-use"} | {t.key for t in hard if t.key == "notices" and t.badge or t.app and t.app.windows}
         if s.percent is not None and s.percent <= 20 and not s.charging:
             urgent.add("battery")
-        groups = [*files, start], apps + self.tray(g) + self.calendar(), hard, self.folders()
+        groups = [start], apps + self.tray(g) + self.calendar(), hard, self.folders()
         self.order = order.merged([[t.key for t in group] for group in groups], d.settings["order"])
         tiles, names = {t.key: t for group in (*groups, opened) for t in group}, {t.key for t in hard}
         self.opened = [t.key for t in opened]               # not kept: at the right end, in the order they came
@@ -168,16 +152,17 @@ class Tiles:
 
     def move(self, tile, to):
         """Dragged along the dock, onto the icon or line `to`. A program that only runs is kept in the dock then."""
-        if to in self.opened:                               # behind the trash nothing has a place of its own
+        if to in self.opened:                               # at the right end nothing has a place of its own
             return
         mine = self.order if tile.key in self.order else [*self.order, tile.key]
         new = order.moved(mine, tile.key, to)
         if new != self.order:
-            self.dock.settings["order"] = new
-            if tile.app and tile.app.info and not tile.app.pinned and tile.key not in self.dock.apps.right:
-                self.dock.apps.pin(tile.key, True)
-            else:
-                self.dock.apps.save()
+            self.dock.settings["order"], apps = new, self.dock.apps
+            kept = tile.app and tile.app.info and not tile.app.pinned and tile.key not in apps.right
+            apps.pins = in_order([*apps.pins, tile.key] if kept else apps.pins, new)
+            apps.save()
+            if kept:
+                apps.refresh()
             self.dock.update()                # at once: the next move of the hand needs the new places
 
     def calendar(self):
@@ -194,11 +179,6 @@ class Tiles:
                             click=lambda _e: open_path(path),
                             menu=lambda _e: menus.folder_menu(path, lambda: d.set(
                                 hidden=[*d.settings["hidden"], "Downloads"]))))
-        full = trash_full()
-        name = "user-trash-full" if full else "user-trash"
-        out.append(Tile("trash", "Trash" if full else "Trash is empty", None, Gio.ThemedIcon.new(name),
-                        click=lambda e: self.open_trash(e.time),
-                        menu=lambda _e: menus.trash_menu(full, lambda: self.open_trash(Gtk.get_current_event_time()))))
         return out
 
     def tray(self, g):
@@ -208,18 +188,6 @@ class Tiles:
             new = any(i.colourful() for i in voice)
             out.append(Tile("voice", "Google Voice" + (": something new" if new else ""), g["voice-new" if new else "voice"],
                             click=lambda e: self.voice(voice, e.time), menu=self.voice_menu(voice)))
-        if d.shows("Doorman") and installed(DOORMAN):
-            new = new_messages()                            # the light on its answering machine is on
-            icon = Gio.ThemedIcon.new_from_names(["app.doorman-new", "app.doorman"][not new:])
-            out.append(Tile("doorman", f"Doorman: {new} new" if new else "Doorman", None, icon, click=self.doorman,
-                            menu=lambda e: menus.program("Doorman", lambda: self.doorman(e), self.windows("doorman")),
-                            badge=new if d.shows("Doorman's number") else 0))
-        if d.shows("Porchlight") and installed("porchlight"):
-            own = Gtk.IconTheme.get_default().has_icon(PORCHLIGHT)      # not there: our drawn shield
-            out.append(Tile("porchlight", "Porchlight", None if own else g["porchlight"],
-                            Gio.ThemedIcon.new(PORCHLIGHT) if own else None, click=lambda e: d.phones.click("porchlight", e.time),
-                            menu=lambda e: menus.program("Porchlight", lambda: d.phones.click("porchlight", e.time),
-                                                          self.windows("porchlight"))))
         for key, item in list(d.tray.items.items()):
             if item not in voice and item.props and "opensnitch" not in str(item.props.get("Id")):
                 out.append(Tile(key, item.title, None, item.gicon(), click=lambda e, i=item: i.activate(e, d.window.settle),

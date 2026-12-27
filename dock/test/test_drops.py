@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Files on the dock: which program takes which, the Trash, Downloads, recent files. Needs a display."""
+"""Files on the dock: which program takes which, Downloads, recent files. Needs a display."""
 import os
 import sys
 import tempfile

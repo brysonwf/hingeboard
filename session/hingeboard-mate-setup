@@ -1,7 +1,14 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
 # The look and the keys of the MATE desktop on the monitor, set once per user (delete ~/.config/hingeboard/mate-set for a reset).
+#   hingeboard-mate-setup desktop    only the hard drive and the Trash on the desktop, for those who had them in the dock
 g() { gsettings set "$@" 2> /dev/null; }
+desktop() { # Caja's own icons; the home folder is the hard drive, with its picture (icon theme) and its name
+	g org.mate.caja.desktop home-icon-visible true; g org.mate.caja.desktop home-icon-name 'Hard Drive'
+	g org.mate.caja.desktop trash-icon-visible true
+	mkdir -p "$HOME/.config/hingeboard" && : > "$HOME/.config/hingeboard/desktop-set"
+}
+[ "$1" != desktop ] || { desktop; exit; }
 ART=/usr/lib/hingeboard/dock/wallpaper/aurora.jpg
 g org.mate.session required-components-list "['windowmanager', 'filemanager']"
 [ -e /usr/share/backgrounds/hingeboard/river-rapids.jpg ] && ART=/usr/share/backgrounds/hingeboard/river-rapids.jpg
@@ -45,8 +52,7 @@ g org.mate.Marco.window-keybindings maximize '<Mod4>Up'
 g org.mate.Marco.window-keybindings tile-to-side-w '<Mod4>Left'
 g org.mate.Marco.window-keybindings tile-to-side-e '<Mod4>Right'
 g org.mate.caja.desktop computer-icon-visible false; g org.mate.caja.desktop network-icon-visible false
-g org.mate.caja.desktop home-icon-visible false
-g org.mate.caja.desktop trash-icon-visible false; g org.mate.caja.desktop volumes-visible true
+desktop; g org.mate.caja.desktop volumes-visible true
 g org.mate.caja.icon-view default-zoom-level standard
 g org.mate.session idle-delay 15; g org.mate.screensaver lock-enabled false # the stock screensaver, no password
 # it does not start by itself for now: with it running on a dark monitor the memory filled up in half an hour (12-22),
@@ -54,7 +60,7 @@ g org.mate.session idle-delay 15; g org.mate.screensaver lock-enabled false # th
 g org.mate.screensaver idle-activation-enabled false
 g org.mate.screensaver mode single; saver=matrix; [ -d /usr/share/backgrounds/hingeboard ] && saver=photos # desktop/photos.sh fetches those
 g org.mate.screensaver themes "['screensavers-hingeboard-$saver']"
-# the hard drive and the trash are in the dock; the desktop has every drive that is plugged in (hingeboard-sim --watch adds the SIM card)
+# the desktop also has every drive that is plugged in (hingeboard-sim --watch adds the SIM card)
 if [ ! -e "$HOME/.config/caja/desktop-metadata" ]; then
   mkdir -p "$HOME/.config/caja"
   printf '[directory]\ncaja-icon-view-keep-aligned=true\ncaja-icon-view-auto-layout=false\n' > "$HOME/.config/caja/desktop-metadata"

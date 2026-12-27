@@ -10,8 +10,8 @@ Made for the Surface Duo 2 with [OpenDuo](https://github.com/Andy1210/OpenDuo) (
 
 **On a monitor**
 - A stock MATE desktop, full screen, with its normal windows and settings.
-- A glass dock: the hard drive, Start (it also finds files), programs you pin and programs that run, the calendar, settings,
-  the clock, Downloads and Trash. Drag the icons where you want them; right-click one for its own menu.
+- The hard drive and the Trash on the desktop, and a glass dock: Start (it also finds files), programs you pin and programs
+  that run, the calendar, settings, the clock and Downloads. With OpenDuo, the pins are the same ones as on the phone. Drag the icons where you want them; right-click one for its own menu.
 - Start is OpenDuo's own app menu, run unchanged on the monitor (without OpenDuo: the dock's own), plus file search, settings, lock and
   power. Right-click a program there to keep it in the dock.
 - Phone apps sit on the desktop like widgets: a phone's size (420 x 840, twice that on 4K), no title bar, each in the place where you

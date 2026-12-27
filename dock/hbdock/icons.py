@@ -37,8 +37,6 @@ GLYPHS = {
     "porchlight": (AMBER, '<path d="M50 20l24 9v18c0 16-10 27-24 33-14-6-24-17-24-33V29z" fill="#fff"/>'),
     "settings": (BARE, f'<g fill="#fff">{TEETH}</g><circle cx="50" cy="50" r="21" fill="none" stroke="#fff"'
                  ' stroke-width="15"/>'),
-    "trash": (SLATE, '<path d="M29 34h42l-4 42a5 5 0 0 1-5 4H38a5 5 0 0 1-5-4z" fill="#fff"/>'
-              f'<path d="M25 27h50M42 20h16" {LINE}/>'),
     "app": (SLATE, '<rect x="27" y="27" width="46" height="46" rx="9" fill="#fff"/>'),
 }
 

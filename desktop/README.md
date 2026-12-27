@@ -7,7 +7,7 @@ A stock MATE desktop with our own dock. Stock first: a setting before a program.
 | Starts MATE full screen on the monitor | `session/hingeboard-mate`, `.service` |
 | Look, keys, icon places (once per user) | `session/hingeboard-mate-setup` |
 | Dock, Start, tray | `dock/` |
-| Drives, SIM card and trash icons | `desktop/icons/Hingeboard` (to `/usr/share/icons`) |
+| Hard drive (Caja's home icon), drives, SIM card and trash icons | `desktop/icons/Hingeboard` (to `/usr/share/icons`) |
 | SIM card on the desktop, and its window | `desktop/hingeboard-sim` (to `/usr/local/bin`; needs ModemManager, libadwaita) |
 | Screensaver: the stock Matrix without its pause | `desktop/hingeboard-matrix.desktop` (to `/usr/share/applications/screensavers`) |
 | 4K photos for the desktop and the stock slideshow screensaver | `desktop/photos.sh FOLDER` fetches them (list: `photos.tsv`, all CC0) to `/usr/share/backgrounds/hingeboard`; `hingeboard-photos.xml` to `/usr/share/mate-background-properties`; `hingeboard-photos.desktop` |

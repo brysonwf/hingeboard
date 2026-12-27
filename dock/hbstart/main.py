@@ -6,7 +6,7 @@ import types
 
 import gi
 
-from . import sizes
+from . import render, sizes
 
 DOCK = "org.hingeboard.Dock"
 
@@ -65,6 +65,8 @@ def main():
         os.environ.pop("GDK_SCALE", None)                   # ours alone, not the programs' that start from here
         grid.look()
         one["start"] = start = grid.Start(app, dock, lambda: state.set_state(GLib.Variant("b", one["start"].get_visible())))
+        with render.ours():
+            start.realize()
         grid.launcher.watch_apps(start.populate)
     toggle = Gio.SimpleAction.new("toggle", GLib.VariantType("(iiu)"))
     toggle.connect("activate", lambda _a, at: one["start"].toggle_at(*at.unpack()))

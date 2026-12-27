@@ -45,14 +45,6 @@ class Places(unittest.TestCase):
         self.assertEqual(phones.inside((2950, 268), (420, 700), (1920, 1080), 900), (1500, 200))
         self.assertEqual(phones.inside((-40, -5), (420, 700), (1920, 1080), 900), (0, 0))
 
-    def test_the_wrapper_alone_is_no_app(self):
-        with tempfile.TemporaryDirectory() as ours, tempfile.TemporaryDirectory() as system:
-            program(ours, "some-app", "")
-            with mock.patch.object(phones, "WRAPPERS", ours), mock.patch.dict(os.environ, PATH=f"{ours}:{system}"):
-                self.assertFalse(phones.installed("some-app"))
-                program(system, "some-app", "")
-                self.assertTrue(phones.installed("some-app"))
-
 
 @unittest.skipIf(os.name == "nt", "a shell script")
 class Wrapper(unittest.TestCase):

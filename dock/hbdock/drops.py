@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Files dropped on the dock: on a program it opens them, on the Trash they go there."""
+"""Files dropped on the dock: on a program it opens them."""
 import os
 
 from gi.repository import Gdk, Gio, GLib, Gtk
@@ -39,8 +39,6 @@ class Drops:
         """(tile, what would happen) under the pointer; (tile, None): nothing."""
         i = layout.hit(self.window.places, x)
         tile = None if i is None else self.window.tiles[i]
-        if tile and tile.key == "trash" and all(u.startswith("file:") for u in self.uris or ()):
-            return tile, "Move to Trash"
         if tile and tile.app and opens(tile.app.info, self.uris):
             return tile, f"Open with {tile.app.name}"
         return tile, None
@@ -82,18 +80,7 @@ class Drops:
             self.do(tile, uris)
 
     def do(self, tile, uris):
-        if tile.key == "trash":
-            for uri in uris:
-                Gio.File.new_for_uri(uri).trash_async(GLib.PRIORITY_DEFAULT, None, self._gone)
-            return
         try:
             tile.app.info.launch_uris(uris, self.window.get_display().get_app_launch_context())
         except GLib.Error as err:
             menus.tell(f"{tile.app.name} could not open it.", err.message)
-
-    @staticmethod
-    def _gone(file, result):
-        try:
-            file.trash_finish(result)
-        except GLib.Error as err:
-            menus.tell(f"{file.get_basename()} could not go to the Trash.", err.message)

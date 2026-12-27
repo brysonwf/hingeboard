@@ -39,13 +39,14 @@ class Trust(unittest.TestCase):
         self.assertEqual(first(icons.themed(blue, 32, "a")), first(icons.themed(blue, 32, "b")))
 
     def test_pins_are_never_half_written(self):
-        with tempfile.TemporaryDirectory() as d, mock.patch.object(apps, "CONFIG", d + "/dock.json"):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(apps, "CONFIG", d + "/dock.json"), \
+                mock.patch.object(apps.pins, "SHARED", d + "/shared.json"):
             a = mock.Mock(pins=["a.desktop"], settings={"size": 56})
             apps.Apps.save(a)
             a.settings = {"size": object()}
             self.assertRaises(TypeError, apps.Apps.save, a)
             with open(d + "/dock.json") as f:
-                self.assertEqual(json.load(f), {"pinned": ["a.desktop"], "size": 56})
+                self.assertEqual(json.load(f), {"pinned": ["a.desktop"], "step": 2, "size": 56})
 
     def test_progress_is_one_notice(self):
         n = notices.Notices.__new__(notices.Notices)

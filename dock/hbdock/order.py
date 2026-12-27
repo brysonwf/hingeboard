@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Which icon stands where: hard drive and Start | programs | settings | folders, then what is only open, and what the owner dragged elsewhere.
+"""Which icon stands where: Start | programs | settings | folders, then what is only open, and what the owner dragged elsewhere.
 Only keys, so it can be tested. A saved order also holds the lines, and icons that are away just now: they come back to
 their place."""
 LINES = ("line-1", "line-2", "line-3")
@@ -36,7 +36,7 @@ def merged(groups, saved):
 
 
 def shown(order, here, opened=()):
-    """What is there now; programs that are only open (not kept in the dock) stand at the right end, behind the trash.
+    """What is there now; programs that are only open (not kept in the dock) stand at the right end.
     The lines are only in the order, to keep the groups: nothing is drawn for them."""
     return [k for k in order if k in here and k not in LINES and k not in opened] + list(opened)
 

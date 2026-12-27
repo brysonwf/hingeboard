@@ -4,8 +4,8 @@ import os
 
 from gi.repository import Gdk, GLib, Gtk
 
-from . import glass
-from .apps import OPTIONAL, STAYS
+from . import glass, phones
+from .apps import OPTIONAL
 from .files import open_path
 from .quick import settings_page
 
@@ -21,16 +21,6 @@ def simple(*entries):
     return menu
 
 
-def program(name, start, windows):
-    """One of ours with a place of its own on the right."""
-    if windows:                               # a click on its icon would close it when it is in front
-        start = lambda: windows[0].activate(Gtk.get_current_event_time())  # noqa: E731
-    rows = [(f"Open {name}", start)]
-    if windows:
-        rows += [None, ("Quit", lambda: [w.close(Gtk.get_current_event_time()) for w in windows])]
-    return simple(*rows)
-
-
 def folder_menu(path, remove):
     return simple(("Open in Files", lambda: open_path(path)), None, ("Remove from Dock", remove))
 
@@ -44,31 +34,12 @@ def recent(info, most=8):
     return [(i.get_display_name(), i.get_uri()) for i in sorted(found, key=lambda i: -i.get_modified())[:most]]
 
 
-def trash_menu(full, start):
-    return simple(("Open", start), None, ("Empty Trash...", empty_trash if full else None))
-
-
 def tell(text, more):
     note = Gtk.MessageDialog(message_type=Gtk.MessageType.ERROR, buttons=Gtk.ButtonsType.CLOSE,
                              text=text, secondary_text=more)
     note.set_position(Gtk.WindowPosition.CENTER)
     note.connect("response", lambda *_: note.destroy())
     note.show_all()
-
-
-def empty_trash():
-    ask = Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION, text="Empty the Trash?",
-                            secondary_text="Everything in it is deleted for good.")
-    ask.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Empty Trash", Gtk.ResponseType.OK)
-    ask.set_default_response(Gtk.ResponseType.CANCEL)
-    ask.set_position(Gtk.WindowPosition.CENTER)
-
-    def answer(_d, choice):
-        ask.destroy()
-        if choice == Gtk.ResponseType.OK:
-            GLib.spawn_command_line_async("gio trash --empty")
-    ask.connect("response", answer)
-    ask.show_all()
 
 
 def start_menu(dock, start):
@@ -93,7 +64,7 @@ def app_menu(apps, app, launch, spread=None):
     if app.windows:
         menu.append(Gtk.SeparatorMenuItem())
     if app.info:
-        add("New Window" if app.windows else "Open", lambda: launch(app))
+        add("New Window" if app.windows and app.key not in phones.KEYS else "Open", lambda: launch(app))
         for action in app.info.list_actions():
             if app.info.get_action_name(action).lower() not in ("new window", "open a new window"):
                 add(app.info.get_action_name(action), lambda a=action: app.info.launch_action(
@@ -104,7 +75,7 @@ def app_menu(apps, app, launch, spread=None):
             entry.set_submenu(simple(*((name[:60], lambda u=uri: app.info.launch_uris(
                 [u], Gdk.Display.get_default().get_app_launch_context())) for name, uri in files)))
             menu.append(entry)
-        movable = app.key not in apps.right and app.key != STAYS
+        movable = app.key not in apps.right
         if movable or app.windows:
             menu.append(Gtk.SeparatorMenuItem())
         if movable:

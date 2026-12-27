@@ -73,31 +73,25 @@ class Parts(unittest.TestCase):
         self.assertIn("matecc.desktop", keys)                # the system's own settings program stays
         self.assertNotIn("gear", keys)                       # our own settings button is gone
 
-    def test_porchlight_has_its_own_icon(self):
-        def tile(there):
-            me = mock.Mock()
-            me.dock.tray.named.return_value, me.dock.tray.items = [], {}
-            me.dock.shows.side_effect = lambda name: name == "Porchlight"
-            with mock.patch.object(tiles, "installed", lambda _p: True), \
-                    mock.patch.object(tiles.Gtk.IconTheme, "get_default", lambda: mock.Mock(has_icon=lambda _n: there)):
-                return tiles.Tiles.tray(me, icons.GLYPHS)[0]
-        self.assertEqual((tile(True).glyph, tile(True).icon.get_names()[0]), (None, "org.altbryson.Porchlight"))
-        self.assertEqual((tile(False).glyph, tile(False).icon), (icons.GLYPHS["porchlight"], None))
+    def phone(self, key, there=True, new=0):
+        me = mock.Mock(**{"dock.shows.return_value": True})
+        app = mock.Mock(key=key)
+        app.name = "App"
+        with mock.patch.object(tiles.Gtk.IconTheme, "get_default", lambda: mock.Mock(has_icon=lambda _n: there)), \
+                mock.patch.object(tiles, "new_messages", lambda: new):
+            return tiles.Tiles.phone(me, app, icons.GLYPHS), me
 
-    def test_the_trash_opens_once(self):
-        def window(group, name):
-            return mock.Mock(get_class_group_name=lambda: group, get_name=lambda: name)
-        trash, others = window("Caja", "Trash"), [window("Caja", "Documents"), window("Firefox", "Trash"), window(None, None)]
-        me = mock.Mock()
-        with mock.patch.object(tiles, "trash_title", lambda: "Trash"), mock.patch.object(tiles, "start_program") as start:
-            me.dock.apps.screen.get_windows.return_value = others
-            tiles.Tiles.open_trash(me, 5)
-            start.assert_called_once_with("caja trash:///")
-            me.dock.apps.screen.get_windows.return_value = [*others, trash]
-            tiles.Tiles.open_trash(me, 6)
-            start.assert_called_once()                       # no second window
-        trash.activate.assert_called_once_with(6)
-        self.assertFalse(any(w.activate.called for w in others))
+    def test_porchlight_has_its_own_icon(self):
+        own, drawn = (self.phone(tiles.PORCHLIGHT, there)[0] for there in (True, False))
+        self.assertEqual((own.glyph, own.icon.get_names()[0]), (None, "org.altbryson.Porchlight"))
+        self.assertEqual((drawn.glyph, drawn.icon), (icons.GLYPHS["porchlight"], None))
+
+    def test_doormans_light_is_on_its_pin(self):
+        tile, me = self.phone(tiles.DOORMAN, new=2)
+        self.assertEqual((tile.name, tile.badge, tile.icon.get_names()[0]), ("App: 2 new", 2, "app.doorman-new"))
+        with mock.patch.object(tiles.GLib, "file_set_contents"):
+            tile.click(mock.Mock(time=7))
+        me.dock.phones.click.assert_called_once_with(tiles.DOORMAN, 7)
 
     def test_phone_numbers(self):
         for number in ("+15551234567", "15551234567", "5551234567"):

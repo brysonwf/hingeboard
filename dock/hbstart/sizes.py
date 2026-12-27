@@ -3,7 +3,7 @@
 import os
 
 WIDE, TALL = 420, 840               # a phone app, as on a phone
-START = (1000, 780)
+START, COLUMNS = (538, 757), 4        # as OpenDuo's own menu on one of the Duo's panels: 1344 x 1892 at its scale of 2.5
 GAP = 50                            # between windows, and above the dock; pixels. A window's shadow is as wide, and stays on the screen
 OPENDUO = os.environ.get("DUO_SHELL", "/usr/local/lib/duo-shell")
 

@@ -14,18 +14,17 @@ from Xlib import display, error  # noqa: E402
 from hbstart import sizes  # noqa: E402
 
 PLACES = os.path.join(GLib.get_user_config_dir(), "hingeboard", "places.json")
-# window class -> (its tile in the dock, its program, its .desktop file)
-PHONES = {"doorman-window": ("doorman", "doorman-window", "doorman.desktop"),
-          "org.altbryson.porchlight": ("porchlight", "porchlight", "org.altbryson.Porchlight.desktop")}
-WRAPPERS = "/usr/lib/hingeboard/phone"      # start them at the monitor's scale (session/phone/phone-app)
+# window class -> (its .desktop file, which is its key in the dock; its program)
+PHONES = {"doorman-window": ("doorman.desktop", "doorman-window"),
+          "org.altbryson.porchlight": ("org.altbryson.Porchlight.desktop", "porchlight")}
+KEYS = [key for key, _program in PHONES.values()]
 FUNCTIONS, DECORATIONS, MOVE, MINIMIZE, CLOSE = 1, 2, 4, 8, 32         # _MOTIF_WM_HINTS
 TRIES, QUIET = 5, 3 * GLib.USEC_PER_SEC     # after the screen changed its size, windows jump: that is not the owner
 
 
-def installed(program):
-    """The app itself, not only our wrapper of the same name."""
-    return any(os.access(os.path.join(d, program), os.X_OK) for d in os.environ.get("PATH", "").split(":")
-               if d and os.path.realpath(d) != os.path.realpath(WRAPPERS))
+def key_of(window):
+    """Which phone app this window belongs to, or None."""
+    return PHONES.get((window.get_class_group_name() or "").lower(), (None,))[0]
 
 
 def scale_of(pid):
@@ -64,11 +63,8 @@ class Phones:
         self.wnck.connect("window-closed", lambda _s, w: self.held.pop(w.get_xid(), None))
         Gdk.Screen.get_default().connect("size-changed", lambda *_: self._screen_changed())
 
-    def key(self, window):
-        return PHONES.get((window.get_class_group_name() or "").lower(), (None,))[0]
-
     def find(self, key):
-        return next((w for w in self.wnck.get_windows() if self.key(w) == key
+        return next((w for w in self.wnck.get_windows() if key_of(w) == key
                      and w.get_window_type() == Wnck.WindowType.NORMAL), None)
 
     def start(self):
@@ -82,7 +78,7 @@ class Phones:
         """Not there: start it. In front: away. Behind others or hidden: back, where it was."""
         window = self.find(key)
         if window is None:
-            program = next(p for k, p, _d in PHONES.values() if k == key)
+            program = next(p for k, p in PHONES.values() if k == key)
             GLib.spawn_command_line_async(program)
         elif window.is_active() and not window.is_minimized():
             window.minimize()
@@ -91,18 +87,19 @@ class Phones:
 
     def open(self, app_id, stamp):
         """From Start: always shown. False: not a phone app."""
-        key = next((k for k, _p, d in PHONES.values() if d == app_id), None)
-        window = key and self.find(key)
+        if app_id not in KEYS:
+            return False
+        window = self.find(app_id)
         if window:
             window.activate(stamp)
-        elif key:
-            self.click(key, stamp)
-        return bool(key)
+        else:
+            self.click(app_id, stamp)
+        return True
 
     # -- its size and place -----------------------------------------------------------------------------------------------
 
     def hold(self, window):
-        key = self.key(window)
+        key = key_of(window)
         if not key or window.get_window_type() != Wnck.WindowType.NORMAL or window.get_transient():
             return
         xid = window.get_xid()
@@ -126,7 +123,7 @@ class Phones:
         screen, bottom = (self.wnck.get_width(), self.wnck.get_height()), self.dock.above(key)[1]
         scale = scale_of(window.get_pid())
         size = (sizes.WIDE * scale, min(sizes.TALL * scale, bottom - sizes.GAP))
-        index = [k for k, _p, _d in PHONES.values()].index(key)
+        index = KEYS.index(key)
         place = self.places.get(key) or home(index, size, screen, bottom)
         return (*inside(place, size, screen, bottom), *size)
 
@@ -163,7 +160,7 @@ class Phones:
         self.saving.pop(xid, None)
         if not self.held.get(xid) or window.is_minimized() or GLib.get_monotonic_time() - self.changed < QUIET:
             return False
-        key, (x, y, wide, tall) = self.key(window), window.get_geometry()
+        key, (x, y, wide, tall) = key_of(window), window.get_geometry()
         size = self.wanted(window, key)[2:]
         if window.is_maximized() or (wide, tall) != size:
             self.hold(window)
