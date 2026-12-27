@@ -10,6 +10,7 @@ cat > $R/bin/systemctl <<'END'
 #!/bin/sh
 case "$*" in
 is-active*) [ -e "$FAKE/up" ]; exit ;;
+"show "*) echo one-start; exit ;;
 "stop hingeboard-close.timer") exit ;;
 "start hingeboard-desk") touch "$FAKE/up"; echo start ;;
 "kill -s "*) echo "$3" ;;
