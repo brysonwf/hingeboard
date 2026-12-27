@@ -9,7 +9,7 @@ hingeboard-panels as the phone's user, once per Plasma session:
   Left alone when it is so already (Plasma remembers a set of screens). The scale is never touched.
 - The pointer starts on the monitor.
 - Each touchscreen belongs to its own panel, if Plasma has not been told yet.
-- The first time only: the touchpad taps, scrolls and right-clicks as on a Mac. From then on System Settings > Touchpad counts.
+- The first time only: the touchpad scrolls as on a Mac. Everything else, and this from then on, is System Settings > Touchpad.
 """
 import os
 import re
@@ -19,7 +19,7 @@ import time
 
 GAP = 1000                                    # between the monitor and the panels: the pointer does not jump over it
 PAD_NAME = "Hingeboard touchpad"
-FIRST = {"tapToClick": True, "tapAndDrag": True, "naturalScroll": True, "clickMethodClickfinger": True}
+FIRST = {"naturalScroll": True}
 DEVICE = "org.kde.KWin.InputDevice"
 
 
