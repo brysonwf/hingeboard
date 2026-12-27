@@ -39,9 +39,10 @@ class Screens(unittest.TestCase):
     def test_already_so(self):
         now = {"DP-1": (0, 0, 3840, 2160, 1, 1), "DSI-1": (4840, 0, 672, 892, 1, 2), "DSI-2": (5512, 0, 672, 892, 1, 3)}
         self.assertEqual(hb.wanted(now, PANELS), [])
-        x, y = hb.middle(now, PANELS)
+        x, level, again, y = hb.way(now, PANELS)
         self.assertAlmostEqual(x * 6184, 1920)
-        self.assertAlmostEqual(y, 0.5)
+        self.assertAlmostEqual(level * 2160, 446)                                 # level with the panels: not across a corner
+        self.assertEqual((again, y), (x, 0.5))
 
     def test_no_monitor(self):
         self.assertEqual(hb.wanted({"DSI-1": (0, 0, 672, 892, 1, 1)}, PANELS), [])
