@@ -41,6 +41,8 @@ put 644 usr/share/mate-background-properties dock/hingeboard-backgrounds.xml
 put 644 usr/share/applications/screensavers desktop/hingeboard-matrix.desktop desktop/hingeboard-photos.desktop
 put 644 usr/share/applications desktop/settings/*.desktop
 put 644 usr/share/doc/hingeboard README.md
+install -d "$D/etc/hingeboard"
+: > "$D/etc/hingeboard/openduo-desktop" # the monitor's desktop is OpenDuo's own; delete it for MATE
 install -m 644 LICENSE "$D/usr/share/doc/hingeboard/copyright"
 
 mkdir "$D/DEBIAN"
@@ -65,6 +67,7 @@ Description: desktop on the monitor for two-screen Linux phones
  computer, the phone can be that computer's keyboard, trackpad and drive.
  Made for OpenDuo on the Surface Duo 2.
 CTL
+echo /etc/hingeboard/openduo-desktop > "$D/DEBIAN/conffiles" # deleted by the owner = stays deleted
 cat > "$D/DEBIAN/preinst" <<'PRE'
 #!/bin/sh
 set -e
