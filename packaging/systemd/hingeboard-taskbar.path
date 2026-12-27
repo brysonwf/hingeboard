@@ -1,0 +1,8 @@
+[Unit]
+Description=Hingeboard: an OpenDuo update replaced its taskbar
+
+[Path]
+PathChanged=/usr/local/lib/duo-shell/duoshell/taskbar.py
+
+[Install]
+WantedBy=multi-user.target
