@@ -53,13 +53,16 @@ def wanted(now, panels):
     return say
 
 
-def middle(now, panels):
-    """The middle of the monitor as parts of all screens together, for hingeboard-warp."""
+def way(now, panels):
+    """Where hingeboard-warp puts the pointer, as parts of all screens together: the middle of the monitor, in two steps.
+    KWin (6.3) stops a pointer that leaves a screen across its corner, so first straight across, level with the panels."""
     monitor = next(n for n in now if n not in panels)
     left, top = min(s[0] for s in now.values()), min(s[1] for s in now.values())
     right, low = max(s[0] + s[2] for s in now.values()), max(s[1] + s[3] for s in now.values())
     x, y, w, h = now[monitor][:4]
-    return (x + w / 2 - left) / (right - left), (y + h / 2 - top) / (low - top)
+    panel = next((now[p] for p in panels if p in now), now[monitor])
+    level = min(max(panel[1] + panel[3] / 2, y + 1), y + h - 1)
+    return [part for at in (level, y + h / 2) for part in ((x + w / 2 - left) / (right - left), (at - top) / (low - top))]
 
 
 def doctor(*args):
@@ -86,7 +89,7 @@ def place(panels):
         doctor(*say)
         time.sleep(1)
         now = screens(doctor("-o")) or now
-    subprocess.run(["hingeboard-warp", *("%.4f" % p for p in middle(now, panels))], check=False)
+    subprocess.run(["hingeboard-warp", *("%.4f" % p for p in way(now, panels))], check=False)
 
 
 class KWin:
