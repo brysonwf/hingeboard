@@ -1,7 +1,7 @@
 [Icon Theme]
 Name=Hingeboard
 Comment=Drives, SIM card and trash for the desktop
-Inherits=Mint-Y,mate,gnome,hicolor
+Inherits=Adwaita,hicolor
 Directories=scalable
 
 [scalable]

@@ -146,8 +146,8 @@ fn send(dev: &mut Devices, out: &[Out], frac: &mut (f64, f64)) {
                 dev.scroll_smooth(wh as i32, wv as i32);
             }
             Out::Zoom(n) => dev.zoom(n),
-            // the keys most Linux desktops have for their desktops; hingeboard-mate-setup gives up and down to the dock's
-            // view of all windows. The fingers push the desktops, so left goes to the one on the right.
+            // the keys most Linux desktops have for their desktops. The fingers push the desktops, so left goes to the one
+            // on the right.
             Out::Swipe(way) => {
                 let code = match way {
                     Way::Up => Key::KEY_UP,
