@@ -14,13 +14,11 @@ t "no MATE or X11 desktop asked for" "$(dpkg-deb -f "$R/src/dist/hingeboard_${V}
 t "none of it inside" "$(cd "$R/x" && find . | grep -E 'mate|hbdock|hbstart|hingeboard-(dock|start|env)$|screensaver')" ""
 t "OpenDuo's shell finds the switch" "$(cd "$R/x" && ls etc/hingeboard/openduo-desktop)" etc/hingeboard/openduo-desktop
 t "the switch comes back with an update" "$(ls "$R/x/DEBIAN/conffiles" 2> /dev/null)" ""
-# OpenDuo's taskbar draws with these
-t "the taskbar's icons are there" "$(cd "$R/x/usr/share/icons/Hingeboard" && ls index.theme scalable/sim-card.svg | wc -l)" 2
-t "and its font and drawing library" "$(dpkg-deb -f "$R/src/dist/hingeboard_${V}_arm64.deb" Depends | grep -owE 'fonts-inter|python3-gi-cairo' | wc -l)" 2
-t "the dock, and what puts its lines back" "$(cd "$R/x" && ls usr/lib/hingeboard/taskbar/hbtaskbar/*.css usr/lib/hingeboard/taskbar/hbtaskbar/*.png \
-	usr/sbin/hingeboard-taskbar usr/lib/systemd/system/hingeboard-taskbar.path usr/lib/hingeboard/taskbar/hbtaskbar/*.py | wc -l)" 10
+t "the camera's font and drawing library" "$(dpkg-deb -f "$R/src/dist/hingeboard_${V}_arm64.deb" Depends | grep -owE 'fonts-inter|python3-gi-cairo' | wc -l)" 2
+t "the taskbar is OpenDuo's own" "$(cd "$R/x" && find . | grep -i taskbar)" ""
+t "an update from 0.7 takes the dock's lines out" "$(grep -c 'hingeboard-taskbar --remove' "$R/x/DEBIAN/preinst")" 1
 # every program of ours that a service or a script starts is in the package
-for p in $(cd "$R/x" && grep -rhoE '\bhingeboard-(panels|monitor|ring|warp|dark|camera|notice|photo|sim|openduo|usb|taskbar)\b' usr/bin usr/sbin \
+for p in $(cd "$R/x" && grep -rhoE '\bhingeboard-(panels|monitor|ring|warp|dark|camera|notice|photo|sim|openduo|usb)\b' usr/bin usr/sbin \
 	usr/lib/systemd usr/lib/hingeboard usr/lib/udev DEBIAN | sort -u); do
 	[ -e "$R/x/usr/bin/$p" ] || [ -e "$R/x/usr/sbin/$p" ] || t "$p is there" missing ""
 done
