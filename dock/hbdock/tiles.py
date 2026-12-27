@@ -10,13 +10,15 @@ from . import icons, layout, menus, order, simcard
 from .status import card
 from .apps import STAYS
 from .files import downloads, open_path
+from .phones import installed
 from .quick import settings_page
 
 VOICE = "google-voice-tray"
 DOORMAN, SEEN = "doorman-window", os.path.join(GLib.get_user_config_dir(), "hingeboard", "doorman-seen")
 PORCHLIGHT = "org.altbryson.Porchlight"                     # its icon in the theme
 MESSAGES = os.path.expanduser("~/Voicemail")
-CLASSES = (DOORMAN, "app.doorman.window", VOICE, "org.altbryson.porchlight", "porchlight", "opensnitch-ui")
+CLASSES = (DOORMAN, "app.doorman.window", VOICE, "org.altbryson.porchlight", "porchlight", "opensnitch-ui",
+           "hingeboard-start", "org.hingeboard.start")
 
 
 def ours(window):
@@ -97,29 +99,18 @@ class Tiles:
                 and words in (w.get_class_group_name() or "").lower()]
 
     def attach(self, window):
-        """Doorman and Google Voice open on their tile."""
-        key = {DOORMAN: "doorman", VOICE: "voice"}.get((window.get_class_group_name() or "").lower())
-        if not key:
+        """Google Voice opens on its tile."""
+        if (window.get_class_group_name() or "").lower() != VOICE:
             return
-        x, bottom = self.dock.above(key)
-        _x, _y, width, height = window.get_geometry()
+        (x, bottom), (_x, _y, width, height) = self.dock.above("voice"), window.get_geometry()
         left = max(0, min(x - width // 2, self.dock.screen_width - width))
         window.set_skip_tasklist(True)
         window.set_geometry(Wnck.WindowGravity.STATIC, Wnck.WindowMoveResizeMask.X | Wnck.WindowMoveResizeMask.Y,
                             int(left), int(bottom - height - 8), width, height)
 
     def doorman(self, event):
-        os.makedirs(os.path.dirname(SEEN), exist_ok=True)
-        with open(SEEN, "w"):
-            pass
-        window = self.find(DOORMAN)
-        if window is None:
-            GLib.spawn_command_line_async(DOORMAN)
-        elif window.is_active() or not window.is_minimized() and window.get_workspace() is None:
-            window.close(event.time)
-        else:
-            self.attach(window)
-            window.activate(event.time)
+        GLib.file_set_contents(SEEN, b"")
+        self.dock.phones.click("doorman", event.time)
 
     def open_trash(self, stamp):
         """Its window to the front if there is one: Caja opens another at every start."""
@@ -217,17 +208,17 @@ class Tiles:
             new = any(i.colourful() for i in voice)
             out.append(Tile("voice", "Google Voice" + (": something new" if new else ""), g["voice-new" if new else "voice"],
                             click=lambda e: self.voice(voice, e.time), menu=self.voice_menu(voice)))
-        if d.shows("Doorman") and GLib.find_program_in_path(DOORMAN):
+        if d.shows("Doorman") and installed(DOORMAN):
             new = new_messages()                            # the light on its answering machine is on
             icon = Gio.ThemedIcon.new_from_names(["app.doorman-new", "app.doorman"][not new:])
             out.append(Tile("doorman", f"Doorman: {new} new" if new else "Doorman", None, icon, click=self.doorman,
                             menu=lambda e: menus.program("Doorman", lambda: self.doorman(e), self.windows("doorman")),
                             badge=new if d.shows("Doorman's number") else 0))
-        if d.shows("Porchlight") and GLib.find_program_in_path("porchlight"):
+        if d.shows("Porchlight") and installed("porchlight"):
             own = Gtk.IconTheme.get_default().has_icon(PORCHLIGHT)      # not there: our drawn shield
             out.append(Tile("porchlight", "Porchlight", None if own else g["porchlight"],
-                            Gio.ThemedIcon.new(PORCHLIGHT) if own else None, click=start_program("porchlight"),
-                            menu=lambda _e: menus.program("Porchlight", lambda: start_program("porchlight")(None),
+                            Gio.ThemedIcon.new(PORCHLIGHT) if own else None, click=lambda e: d.phones.click("porchlight", e.time),
+                            menu=lambda e: menus.program("Porchlight", lambda: d.phones.click("porchlight", e.time),
                                                           self.windows("porchlight"))))
         for key, item in list(d.tray.items.items()):
             if item not in voice and item.props and "opensnitch" not in str(item.props.get("Id")):

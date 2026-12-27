@@ -1,0 +1,10 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""hingeboard-start: OpenDuo's app menu as the dock's Start; the dock runs it."""
+import os
+import sys
+
+sys.path.insert(0, os.environ.get("HINGEBOARD_DOCK_LIB", "/usr/lib/hingeboard/dock"))
+from hbstart.main import main  # noqa: E402
+
+sys.exit(main())

@@ -78,7 +78,7 @@ class Parts(unittest.TestCase):
             me = mock.Mock()
             me.dock.tray.named.return_value, me.dock.tray.items = [], {}
             me.dock.shows.side_effect = lambda name: name == "Porchlight"
-            with mock.patch.object(tiles.GLib, "find_program_in_path", lambda _p: "/usr/bin/porchlight"), \
+            with mock.patch.object(tiles, "installed", lambda _p: True), \
                     mock.patch.object(tiles.Gtk.IconTheme, "get_default", lambda: mock.Mock(has_icon=lambda _n: there)):
                 return tiles.Tiles.tray(me, icons.GLYPHS)[0]
         self.assertEqual((tile(True).glyph, tile(True).icon.get_names()[0]), (None, "org.altbryson.Porchlight"))

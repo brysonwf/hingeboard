@@ -1,19 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Files by name for the Start menu: `find` in the home folder, hidden ones left out. No index to keep, always up to date."""
+"""Files for the Start menu, and opening them."""
 import os
 
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango
 
+from hbstart.find import MOST, command
+
 from .status import run
-
-MOST = 8
-
-
-def command(text, home):
-    """The find command for a part of a name; what find would take as a pattern is meant literally."""
-    literal = "".join("\\" + c if c in "*?[]\\" else c for c in text)
-    return ["timeout", "3", "find", home, "-maxdepth", "8", "-mindepth", "1", "-name", ".*", "-prune", "-o",
-            "-iname", f"*{literal}*", "-print"]
 
 
 def open_path(path):
