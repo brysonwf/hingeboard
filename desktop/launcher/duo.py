@@ -22,13 +22,13 @@ def at(p):
     return p[0] * UNIT, -p[2] * UNIT, p[1] * UNIT
 
 
-def material(name, color, rough, metal=0, coat=0):
+def material(name, color, rough, metal=0, coat=0, shine=.5):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     b = m.node_tree.nodes["Principled BSDF"]
     b.inputs["Base Color"].default_value = (*color, 1)
     b.inputs["Roughness"].default_value, b.inputs["Metallic"].default_value = rough, metal
-    b.inputs["Coat Weight"].default_value = coat
+    b.inputs["Coat Weight"].default_value, b.inputs["Specular IOR Level"].default_value = coat, shine
     return m
 
 
@@ -59,7 +59,7 @@ def slab(name, x0, x1, z0, z1, h0, h1, r, mat, bevel=0):
 
 
 def picture(path):
-    m = material("keys", (0, 0, 0), .12)
+    m = material("keys", (0, 0, 0), .12, shine=0)
     n, links = m.node_tree.nodes, m.node_tree.links
     t = n.new("ShaderNodeTexImage")
     t.image = bpy.data.images.load(path)
@@ -70,14 +70,15 @@ def picture(path):
 
 
 SHELL = material("shell", (.90, .91, .93), .35, 0, .3)
-GLASS = material("glass", (.004, .004, .006), .10)
+GLASS = material("glass", (0, 0, 0), .10, shine=.12)              # OLED: black, only a hint of a sheen
+OFF = material("off", (0, 0, 0), .10, shine=0)                   # none around the keyboard
 STEEL = material("steel", (.75, .77, .80), .25, 1)
 DARK = material("dark", (.03, .03, .035), .5)
 HALF = WIDE / 2
 near, far = (-PANEL, 0), (-2 * PANEL - GAP, -PANEL - GAP)
 for name, (back, front) in (("near", near), ("far", far)):
     slab(name, -HALF, HALF, back, front, 0, THICK, 7, SHELL, 1.1)
-    slab(name + " glass", -HALF + 2.3, HALF - 2.3, back + 2.3, front - 2.3, THICK - .5, THICK + .12, 5.6, GLASS, .1)
+    slab(name + " glass", -HALF + 2.3, HALF - 2.3, back + 2.3, front - 2.3, THICK - .5, THICK + .12, 5.6, GLASS if name == "near" else OFF, .1)
 for x in (-1, 1):                                               # the two hinges
     a, b = sorted((x * (HALF - 5), x * (HALF - 25)))
     slab("hinge", a, b, -PANEL - GAP - 1.2, -PANEL + 1.2, 1, THICK + .5, 1.2, STEEL, .6)
