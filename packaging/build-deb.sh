@@ -18,7 +18,7 @@ trap 'rm -rf "$D"' EXIT
 chmod 755 "$D"
 put() { mode=$1 to=$D/$2; shift 2; install -d "$to"; install -m "$mode" "$@" "$to/"; }
 
-put 755 usr/bin "$HB_BIN" session/hingeboard-panels session/hingeboard-kwin session/hingeboard-warp camera/hingeboard-photo
+put 755 usr/bin "$HB_BIN" session/hingeboard-panels session/hingeboard-kwin session/hingeboard-warp session/hingeboard-camera camera/hingeboard-photo
 put 755 usr/sbin packaging/hingeboard-usb
 put 644 usr/share/wireplumber/wireplumber.conf.d device/surface-duo2/60-hingeboard-cameras.conf
 put 644 usr/share/hingeboard device/surface-duo2/device.ini

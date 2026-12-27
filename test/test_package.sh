@@ -20,7 +20,7 @@ t "the camera's font and drawing library" "$(dpkg-deb -f "$R/src/dist/hingeboard
 t "the taskbar is OpenDuo's own" "$(cd "$R/x" && find . | grep -i taskbar)" ""
 t "an update from 0.7 takes the dock's lines out" "$(grep -c 'hingeboard-taskbar --remove' "$R/x/DEBIAN/preinst")" 1
 # every program of ours that a service or a script starts is in the package
-for p in $(cd "$R/x" && grep -rhoE '\bhingeboard-(panels|kwin|warp|photo|usb)\b' usr/bin usr/sbin \
+for p in $(cd "$R/x" && grep -rhoE '\bhingeboard-(panels|kwin|warp|camera|photo|usb)\b' usr/bin usr/sbin \
 	usr/lib/systemd usr/lib/hingeboard usr/lib/udev | sort -u); do
 	[ -e "$R/x/usr/bin/$p" ] || [ -e "$R/x/usr/sbin/$p" ] || t "$p is there" missing ""
 done

@@ -11,6 +11,8 @@ the last one for OpenDuo's own interface.
 
 **On a monitor**
 - `systemctl --user start hingeboard-desk` turns the panels into the keyboard and the trackpad; `stop` gives them back.
+- While a program on the monitor uses the phone's camera, its picture is on the keyboard's panel too, beside the lens: tap it
+  to make it small. The program has to use the camera through PipeWire, as browsers and GNOME's camera app do.
 - The pointer starts on the monitor and cannot get lost on the panels.
 
 **On the phone's panels**
