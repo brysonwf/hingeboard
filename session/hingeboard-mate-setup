@@ -66,7 +66,7 @@ g org.mate.session idle-delay 15; g org.mate.screensaver lock-enabled false # th
 # it does not start by itself for now: with it running on a dark monitor the memory filled up in half an hour (12-22),
 # until duo-wc frees the textures of gone buffers while every output is dark; with that fix: true, idle-delay 5
 g org.mate.screensaver idle-activation-enabled false
-g org.mate.screensaver mode single; saver=matrix; [ -d /usr/share/backgrounds/hingeboard ] && saver=photos # desktop/photos.sh fetches those
-g org.mate.screensaver themes "['screensavers-hingeboard-$saver']"
+g org.mate.screensaver mode single # an effect, not the background photos again
+g org.mate.screensaver themes "['screensavers-hingeboard-matrix']"
 # the desktop also has every drive that is plugged in (hingeboard-sim --watch adds the SIM card)
 mkdir -p "$HOME/.config/hingeboard" && : > "$HOME/.config/hingeboard/mate-set"
