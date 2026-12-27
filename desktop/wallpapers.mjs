@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Draws the desktop backgrounds, 3840 x 2160, our own designs: node dock/tools/wallpapers.mjs [names...]  (Chrome, Node 22+)
+// Draws the desktop backgrounds, 3840 x 2160, our own designs: node desktop/wallpapers.mjs [names...]  (Chrome, Node 22+)
 // Every one has other colours along its lower edge (LOW), where the glass dock stands.
 import { spawn } from "node:child_process"; import fs from "node:fs"; import path from "node:path"; import os from "node:os";
 const HEAD = `#version 300 es
@@ -108,7 +108,7 @@ const ART = {
         5)-.5)-.02*sin(p.x*5.+z*2.); float l=fbm(p*34.+z*5.,6); float th=.05-.007*z; float fo=smoothstep(th,0.,abs(o-.008))*smoothstep(.36+.045*z,.6,
         l+.32*exp(-abs(o)*70.)); c=mix(c,vec3(.96,.99,1.),fo*(.95-.14*z)); c*=1.-.12*smoothstep(.02,0.,abs(o+.025)); } return c; }`],
 };
-const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(ART), out = path.join(import.meta.dirname, "../wallpaper");
+const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(ART), out = path.join(import.meta.dirname, "backgrounds");
 const chrome = process.env.CHROME || "C:/Program Files/Google/Chrome/Application/chrome.exe", wait = (ms) => new Promise((r) => setTimeout(r, ms)),
   port = 9300 + (process.pid % 600);
 const c = spawn(chrome, ["--headless=new", "--remote-debugging-port=" + port, "--user-data-dir=" + fs.mkdtempSync(path.join(os.tmpdir(), "wall-")),
