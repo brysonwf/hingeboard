@@ -10,8 +10,8 @@ What it does and how to install it: [README.md](README.md). These notes are what
 **Design = Hingeboard 0.1's** (Bryson 2026-12-17: "I preferred my layout", "move the hinge board design back to the way
 it used to be with the icons"): true-black outline keys, the hinge dead strip with the icon row (mouse L / R, mic,
 keys<->pad, exit), the fingertip gamepad with the middle column; the trackpad is the OTHER screen (not on the keyboard
-panel). The mic: tap, talk, tap - whisper.cpp on the phone types the words (src/dictate.rs). The monitor's desktop is MATE
-(`session/hingeboard-mate`); the labwc + LXQt session before it (`session/hingeboard-session`: swap, flip, TV only) is not
+panel). The mic: tap, talk, tap - whisper.cpp on the phone types the words (src/dictate.rs). The monitor's desktop is OpenDuo's
+(MATE until 0.5.1); the labwc + LXQt session before it (`session/hingeboard-session`: swap, flip, TV only) is not
 in the package.
 
 Built natively on the Surface Duo 2 (OpenDuo, Debian 13, rustc 1.85: `cargo build --release`, ~2 min) and in WSL

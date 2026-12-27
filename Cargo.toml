@@ -1,9 +1,9 @@
 [package]
 name = "hingeboard"
-version = "0.5.1"
+version = "0.6.0"
 edition = "2021"
 rust-version = "1.85"
-description = "A desktop on the monitor for two-screen Linux phones, with the phone as its keyboard and trackpad"
+description = "The keyboard and trackpad of a two-screen Linux phone, for a monitor or a computer"
 license = "GPL-2.0-or-later"
 repository = "https://github.com/brysonwf/hingeboard"
 
