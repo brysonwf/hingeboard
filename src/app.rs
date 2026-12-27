@@ -13,6 +13,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Instant;
 mod touch;
+use touch::cancel;
 pub(crate) use touch::{begin, end, update};
 
 // pointer, like a Mac trackpad (Bryson 2026-12-18: 3x-9x was "a bit fast"): slow moves about 1:1 for precise
@@ -271,7 +272,8 @@ fn on_event(
     match ev.event_type() {
         T::TouchBegin | T::ButtonPress => begin(st, area, win, id, x, y),
         T::TouchUpdate | T::MotionNotify => update(st, id, x, y),
-        T::TouchEnd | T::TouchCancel | T::ButtonRelease => end(st, id),
+        T::TouchEnd | T::ButtonRelease => end(st, id),
+        T::TouchCancel => cancel(st, id),
         _ => return glib::Propagation::Proceed,
     }
     area.queue_draw();
