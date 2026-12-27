@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""The keyboard panel for the launcher's icon (duo.py): Hingeboard's layout (src/layout.rs) with bolder lines, for it is seen small.
+"""The keyboard panel for the launcher's icon (duo.py): Hingeboard's layout (src/layout.rs), true black with outlined keys as on the phone,
+with bolder lines, for it is seen small.
   python3 screen.py keys.png          the panel, 1892 x 1344
   python3 screen.py --finish render.png icon.png     the render on the shadow the drive icons have, 512 x 512"""
 import math
@@ -71,8 +72,6 @@ def keys(path):
         x, unit = 8, (W - 16) / sum(w for _k, w in row)
         for name, wide in row:
             rounded(cr, x + 11, top + r * step + 11, wide * unit - 22, step - 22, 26)
-            cr.set_source_rgb(.27, .285, .355)
-            cr.fill_preserve()
             cr.set_source_rgb(.56, .59, .70)
             cr.set_line_width(7)
             cr.stroke()
