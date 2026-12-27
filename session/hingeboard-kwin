@@ -1,0 +1,144 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""What a keyboard and a trackpad on the phone's panels need from KDE Plasma while a monitor is plugged in. Run by
+hingeboard-panels as the phone's user, once per Plasma session:
+
+  hingeboard-kwin PAD-OUTPUT PAD-TOUCH KEYS-OUTPUT KEYS-TOUCH
+
+- The monitor is the main screen, and the panels lie apart from it: the pointer cannot get under the keyboard.
+  Left alone when it is so already (Plasma remembers a set of screens). The scale is never touched.
+- The pointer starts on the monitor.
+- Each touchscreen belongs to its own panel, if Plasma has not been told yet.
+- The first time only: the touchpad taps, scrolls and right-clicks as on a Mac. From then on System Settings > Touchpad counts.
+"""
+import os
+import re
+import subprocess
+import sys
+import time
+
+GAP = 1000                                    # between the monitor and the panels: the pointer does not jump over it
+PAD_NAME = "Hingeboard touchpad"
+FIRST = {"tapToClick": True, "tapAndDrag": True, "naturalScroll": True, "clickMethodClickfinger": True}
+DEVICE = "org.kde.KWin.InputDevice"
+
+
+def screens(text):
+    """{name: (x, y, width, height, rotation, priority)} of the screens that are on, from `kscreen-doctor -o`."""
+    found = {}
+    for part in re.split(r"^Output: ", re.sub(r"\x1b\[[0-9;]*m", "", text), flags=re.M)[1:]:
+        name = part.split("\n", 1)[0].split()[1]
+        place = re.search(r"Geometry: (-?\d+),(-?\d+) (\d+)x(\d+)", part)
+        if place and re.search(r"^\s*enabled", part, re.M):
+            turn, first = re.search(r"Rotation: (\d+)", part), re.search(r"priority (\d+)", part)
+            found[name] = (*map(int, place.groups()), int(turn[1]) if turn else 1, int(first[1]) if first else 0)
+    return found
+
+
+def wanted(now, panels):
+    """What to tell kscreen-doctor; nothing when the pointer already cannot reach the panels."""
+    monitor = next((n for n in now if n not in panels), None)
+    if monitor is None:
+        return []
+    x, _y, wide, _h, _turn, first = now[monitor]
+    say = [] if first == 1 else [f"output.{monitor}.priority.1"]
+    ours = [p for p in panels if p in now]
+    if any(now[p][0] < x + wide + GAP for p in ours):
+        say.append(f"output.{monitor}.position.0,0")
+        at = wide + GAP
+        for p in ours:
+            say.append(f"output.{p}.position.{at},0")
+            at += now[p][2]
+    say += [f"output.{p}.rotation.none" for p in ours if now[p][4] != 1]      # Hingeboard turns its own picture
+    return say
+
+
+def middle(now, panels):
+    """The middle of the monitor as parts of all screens together, for hingeboard-warp."""
+    monitor = next(n for n in now if n not in panels)
+    left, top = min(s[0] for s in now.values()), min(s[1] for s in now.values())
+    right, low = max(s[0] + s[2] for s in now.values()), max(s[1] + s[3] for s in now.values())
+    x, y, w, h = now[monitor][:4]
+    return (x + w / 2 - left) / (right - left), (y + h / 2 - top) / (low - top)
+
+
+def doctor(*args):
+    try:
+        done = subprocess.run(["kscreen-doctor", *args], capture_output=True, text=True, timeout=15, check=False)
+        return done.stdout
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print("hingeboard-kwin: kscreen-doctor:", e, flush=True)
+        return ""
+
+
+def place(panels):
+    for _ in range(20):                       # the monitor may still be coming up
+        now = screens(doctor("-o"))
+        if any(n not in panels for n in now):
+            break
+        time.sleep(1)
+    else:
+        print("hingeboard-kwin: Plasma shows no monitor", flush=True)
+        return
+    say = wanted(now, panels)
+    if say:
+        print("hingeboard-kwin:", *say, flush=True)
+        doctor(*say)
+        time.sleep(1)
+        now = screens(doctor("-o")) or now
+    subprocess.run(["hingeboard-warp", *("%.4f" % p for p in middle(now, panels))], check=False)
+
+
+class KWin:
+    """KWin's input devices on the session bus: the values System Settings shows and keeps."""
+
+    def __init__(self):
+        from gi.repository import Gio, GLib
+        self.glib, self.bus = GLib, Gio.bus_get_sync(Gio.BusType.SESSION, None)
+
+    def _ask(self, path, method, kind, *args):
+        said = self.bus.call_sync("org.kde.KWin", path, "org.freedesktop.DBus.Properties", method, self.glib.Variant(kind, args), None, 0, 5000, None)
+        return said.unpack()
+
+    def devices(self):
+        """{name: path}"""
+        base = "/org/kde/KWin/InputDevice"
+        names = self._ask(base, "Get", "(ss)", "org.kde.KWin.InputDeviceManager", "devicesSysNames")[0]
+        return {self.get(f"{base}/{n}", "name"): f"{base}/{n}" for n in names}
+
+    def get(self, path, key):
+        return self._ask(path, "Get", "(ss)", DEVICE, key)[0]
+
+    def set(self, path, key, value):
+        self._ask(path, "Set", "(ssv)", DEVICE, key, self.glib.Variant("s" if isinstance(value, str) else "b", value))
+
+
+def inputs(kwin, touches, mark, tries=20, wait=time.sleep):
+    """touches: {touchscreen: panel}; mark: the file that says the touchpad was set up once."""
+    for _ in range(tries):
+        there = kwin.devices()
+        if PAD_NAME in there:
+            break
+        wait(1)
+    else:
+        print(f"hingeboard-kwin: KWin has no {PAD_NAME}", flush=True)
+    for name, panel in touches.items():
+        if name in there and not kwin.get(there[name], "outputName"):
+            kwin.set(there[name], "outputName", panel)
+    if PAD_NAME in there and not os.path.exists(mark):
+        for key, value in FIRST.items():
+            kwin.set(there[PAD_NAME], key, value)
+        os.makedirs(os.path.dirname(mark), exist_ok=True)
+        with open(mark, "w", encoding="utf-8"):
+            pass
+
+
+def main():
+    pad, pad_touch, keys, keys_touch = sys.argv[1:5]
+    place((pad, keys))
+    config = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    inputs(KWin(), {pad_touch: pad, keys_touch: keys}, os.path.join(config, "hingeboard", "plasma-touchpad-set"))
+
+
+if __name__ == "__main__":
+    main()

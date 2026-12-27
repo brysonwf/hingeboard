@@ -1,0 +1,11 @@
+[Unit]
+Description=Hingeboard: keyboard on the right panel, trackpad on the left one, for a monitor
+# systemctl --user start|stop hingeboard-desk, as the phone's user, inside a KDE Plasma (Wayland) session
+PartOf=graphical-session.target
+
+[Service]
+Type=exec
+# hingeboard-trackpad (one panel) leaves while this directory is there
+RuntimeDirectory=hingeboard-desk
+ExecStart=/usr/bin/hingeboard-panels desk
+TimeoutStopSec=5

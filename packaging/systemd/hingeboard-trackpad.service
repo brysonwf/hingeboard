@@ -1,7 +1,6 @@
 [Unit]
 Description=Hingeboard: the right panel is a trackpad (black, its touchscreen Hingeboard's alone)
-Conflicts=hingeboard-desk.service
-# On and off: the quick menu's Trackpad tile. Stopping it gives the screen back.
+# Stopping it gives the screen back. It leaves by itself when the user's hingeboard-desk starts.
 
 [Service]
 # exec: "started" only once it runs (the tile looks for the runtime folder right after)

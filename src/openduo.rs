@@ -7,6 +7,11 @@ use std::process::Command;
 const POSED_CONF: &str = "/etc/duo-posed.conf";
 const HELPER: &str = "/usr/local/lib/duo-shell/duo-shell-helper";
 
+/// OpenDuo's compositor has the screens. It may be installed beside another desktop: its switches are left alone then.
+fn running() -> bool {
+    std::path::Path::new("/run/duo-wc/admin.sock").exists()
+}
+
 fn auto_rotate_on() -> Option<bool> {
     let conf = std::fs::read_to_string(POSED_CONF).ok()?;
     conf.lines()
@@ -35,7 +40,7 @@ pub struct RotationLock {
 
 impl RotationLock {
     pub fn take() -> Self {
-        let was_on = std::path::Path::new(HELPER).exists() && auto_rotate_on() == Some(true);
+        let was_on = running() && auto_rotate_on() == Some(true);
         if was_on {
             set_auto_rotate(false);
         }
@@ -93,7 +98,7 @@ impl Desktop {
         if in_desktop_session() {
             return Desktop { on: false, trackpad: false }; // our own labwc + LXQt desktop
         }
-        if Command::new("duoctl").arg("get_state").stdout(std::process::Stdio::null()).status().is_err() {
+        if !running() {
             return Desktop { on: false, trackpad: false }; // not OpenDuo
         }
         if crate::usbhid::dir().is_some() {
