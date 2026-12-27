@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The dock's own pictures (deskdock.py), as SVG on a field of 100 by 100."""
+import os
+
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib
 
 from . import dockcard
@@ -110,6 +112,12 @@ def svg(glyph):
 def texture(text, size):
     stream = Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(text.encode()))
     return Gdk.Texture.new_for_pixbuf(GdkPixbuf.Pixbuf.new_from_stream_at_scale(stream, size, size, True, None))
+
+
+def launcher(size):
+    """Start: a Surface Duo lying open with Hingeboard on it (desktop/launcher draws it), made as small as it is shown."""
+    path = os.path.join(os.path.dirname(__file__), "launcher.png")
+    return Gdk.Texture.new_for_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(path, size, size, True))
 
 
 def sim(carrier, kind, percent):
