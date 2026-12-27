@@ -1,7 +1,7 @@
 # The Camera app
 
 `hingeboard-photo` (GTK 4, libcamera through GStreamer), laid out like a phone's camera: upright with the shutter at the
-bottom, sideways on the desk with it at the right. Opens from the dock, on the phone's own panel next to its lens.
+bottom, sideways on the desk with it at the right. Opens from the app menu, on the phone's own panel next to its lens.
 
 - 0.6 / 1 / 2: the wide, normal and zoom lens on the back; one button turns to the front one and back.
 - Photos are full size (4000 x 3000), upright, in `Pictures/Camera`; videos 1080p at 30 with sound, encoded by the chip.
