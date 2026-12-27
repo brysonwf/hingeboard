@@ -58,8 +58,17 @@ to_monitor() {
 	for s in /sys/class/drm/card*-DP-*/status; do
 		grep -qx connected "$s" || continue
 		s=${s%/status}
+		[ -z "$1" ] || bring "$s"
 		$D focus_output "${s#*/card*-}" > /dev/null
 	done
+}
+# What was open on the phone comes along to the monitor, and goes back to its panel when the monitor leaves (OpenDuo)
+bring() {
+	$D get_state | python3 -c 'import json, sys
+for w in json.load(sys.stdin)["ok"]["windows"]:
+    p = w.get("placement")
+    if p == "span" or isinstance(p, dict) and str(p.get("output")).startswith("DSI-"): print(w["id"])' |
+		while read -r w; do $D place_window "${1#*/card*-}" "$w" < /dev/null > /dev/null; done
 }
 # a camera runs: the view looks for itself which one, and ends when it is off
 if [ "$1" = camera ]; then
@@ -92,7 +101,7 @@ elif [ "$1" = desk ]; then
 	echo 270 > /run/camera-turn # the phone lies sideways: its cameras tell the programs (libcamera, 0010-sensor-desk-turn)
 	"$0" camera &
 	V=$!
-	to_monitor
+	to_monitor all
 	$D set_edge_swipe off > /dev/null # a finger from the edge is the trackpad's, not the phone's menus
 	run hingeboard-notice "$KEYS_OUTPUT" # says what a dark monitor cannot: "turn the plug over"
 	W=$!
