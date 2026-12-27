@@ -25,13 +25,28 @@ both() {
 		hingeboard --output "$KEYS_OUTPUT" --rotate 90
 	K=$!
 }
+# a camera runs: its picture on the keyboard's panel, whatever program on the monitor uses it; the view ends when it is off
+camera() {
+	V='' CAM=''
+	trap '[ -z "$V" ] || kill $V 2> /dev/null; exit 0' INT TERM
+	for d in /sys/class/video4linux/video*/device; do
+		case $(readlink "$d/driver") in *camss*) CAM=$d/power/runtime_status; break ;; esac
+	done
+	while [ -n "$CAM" ] && sleep 1; do
+		grep -qx active "$CAM" || continue
+		run hingeboard-camera "$KEYS_OUTPUT"
+		V=$!
+		wait $V || { echo "hingeboard: the camera's picture failed"; exit 1; }
+		V=''
+	done
+}
 computer() { grep -qsx configured /sys/class/udc/*/state; }
 finish() {
-	kill $P $K $X 2> /dev/null
+	kill $P $K $X $V 2> /dev/null
 	wait
 	[ -z "$C" ] || hingeboard-usb off # the computer loses the keyboard, the trackpad and the files
 }
-P='' K='' X='' C=''
+P='' K='' X='' V='' C=''
 trap 'finish; exit 0' INT TERM
 while :; do
 	# Plasma may still be starting, or start anew (its phone and desktop sessions are two programs): these windows go with it
@@ -44,6 +59,8 @@ while :; do
 		both HINGEBOARD_PAD_DEVICE=touchpad
 		run hingeboard-kwin "$PAD_OUTPUT" "$PAD_TOUCH" "$KEYS_OUTPUT" "$KEYS_TOUCH"
 		X=$!
+		camera &
+		V=$!
 	elif computer && USB_GROUP=$HB_USER USB_FILES=$HB_HOME \
 		USB_NAME=$(tr -d '\0' < /sys/firmware/devicetree/base/model) hingeboard-usb on; then
 		C=1

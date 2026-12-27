@@ -18,7 +18,7 @@ trap 'rm -rf "$D"' EXIT
 chmod 755 "$D"
 put() { mode=$1 to=$D/$2; shift 2; install -d "$to"; install -m "$mode" "$@" "$to/"; }
 
-put 755 usr/bin "$HB_BIN" session/hingeboard-panels session/hingeboard-kwin session/hingeboard-warp
+put 755 usr/bin "$HB_BIN" session/hingeboard-panels session/hingeboard-kwin session/hingeboard-warp session/hingeboard-camera
 put 755 usr/sbin packaging/hingeboard-usb
 put 644 usr/lib/hingeboard session/hingeboard-user
 put 644 usr/lib/systemd/system packaging/systemd/*.service
@@ -35,7 +35,8 @@ Architecture: $A
 Maintainer: brysonwf <10244083+brysonwf@users.noreply.github.com>
 Section: x11
 Priority: optional
-Depends: libgtk-4-1, libgtk4-layer-shell0, libkscreen-bin, procps, python3, python3-evdev, python3-gi
+Depends: libgtk-4-1, libgtk4-layer-shell0, libkscreen-bin, procps, python3, python3-evdev, python3-gi,
+ gir1.2-gtk-4.0, gir1.2-gtk4layershell-1.0, gir1.2-gstreamer-1.0, gstreamer1.0-gtk4, gstreamer1.0-pipewire, pipewire-bin
 Recommends: alsa-utils, umtp-responder
 Homepage: https://github.com/brysonwf/hingeboard
 Description: keyboard and trackpad for two-screen Linux phones on a monitor

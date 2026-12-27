@@ -16,11 +16,11 @@ t "no desktop parts" "$(cd "$R/x" && find . | grep -E 'backgrounds|icons|autosta
 t "the user's own service" "$(cd "$R/x" && ls usr/lib/systemd/user)" hingeboard-desk.service
 t "nothing starts by itself" "$(cd "$R/x" && grep -rl 'WantedBy' usr/lib; grep -c 'enable' DEBIAN/postinst)" 0
 t "nothing touches the USB-C port" "$(cd "$R/x" && grep -rliE 'ucsi|0x10003' usr DEBIAN)" ""
-t "no camera" "$(cd "$R/x" && find . | grep -iE 'photo|camera|hbphoto'; dpkg-deb -f "$R/src/dist/hingeboard_${V}_arm64.deb" Depends | grep -o gstreamer)" ""
+t "no Camera app" "$(cd "$R/x" && find . | grep -iE 'photo')" ""
 t "the taskbar is OpenDuo's own" "$(cd "$R/x" && find . | grep -i taskbar)" ""
 t "an update from 0.7 takes the dock's lines out" "$(grep -c 'hingeboard-taskbar --remove' "$R/x/DEBIAN/preinst")" 1
 # every program of ours that a service or a script starts is in the package
-for p in $(cd "$R/x" && grep -rhoE '\bhingeboard-(panels|kwin|warp|usb)\b' usr/bin usr/sbin \
+for p in $(cd "$R/x" && grep -rhoE '\bhingeboard-(panels|kwin|warp|camera|usb)\b' usr/bin usr/sbin \
 	usr/lib/systemd usr/lib/hingeboard usr/lib/udev | sort -u); do
 	[ -e "$R/x/usr/bin/$p" ] || [ -e "$R/x/usr/sbin/$p" ] || t "$p is there" missing ""
 done
