@@ -125,7 +125,7 @@ fn s_radius(t: &Touch) -> f64 {
 }
 
 /// The compositor took the finger away: no key was meant.
-pub(super) fn cancel(st: &Rc<RefCell<State>>, id: usize) {
+pub(crate) fn cancel(st: &Rc<RefCell<State>>, id: usize) {
     st.borrow_mut().keys.not_alone();
     end(st, id)
 }

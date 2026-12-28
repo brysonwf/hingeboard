@@ -16,13 +16,13 @@ run() {
 		"WAYLAND_DISPLAY=$WAY" "DBUS_SESSION_BUS_ADDRESS=unix:path=$RUN/bus" "$@" &
 }
 kwin() { pgrep -o -u "$HB_USER" -x kwin_wayland; }
-# the two panels together; the arguments go to both windows
+# the two panels together; the arguments go to both windows. HINGEBOARD_KEYS_TOUCH: the keyboard takes its touchscreen for itself
 both() {
 	run env "$@" HINGEBOARD_ROLE=trackpad "HINGEBOARD_TOUCH=$PAD_TOUCH" "HINGEBOARD_OUTPUT=$PAD_OUTPUT" \
 		HINGEBOARD_ROTATE=90 HINGEBOARD_FLIP=1 hingeboard --trackpad --output "$PAD_OUTPUT" --rotate 90
 	P=$!
 	run env "$@" "HINGEBOARD_OUTPUT=$KEYS_OUTPUT" HINGEBOARD_ROTATE=90 HINGEBOARD_FLIP=0 \
-		hingeboard --output "$KEYS_OUTPUT" --rotate 90
+		"HINGEBOARD_KEYS_TOUCH=$OWN" hingeboard --output "$KEYS_OUTPUT" --rotate 90
 	K=$!
 }
 # a camera runs: its picture on the keyboard's panel, whatever program on the monitor uses it; the view ends when it is off
@@ -46,7 +46,7 @@ finish() {
 	wait
 	[ -z "$C" ] || hingeboard-usb off # the computer loses the keyboard, the trackpad and the files
 }
-P='' K='' X='' V='' C=''
+OWN='' P='' K='' X='' V='' C=''
 trap 'finish; exit 0' INT TERM
 while :; do
 	# Plasma may still be starting, or start anew (its phone and desktop sessions are two programs): these windows go with it
@@ -56,6 +56,7 @@ while :; do
 		sleep 1
 	done
 	if [ "$1" = desk ]; then
+		OWN=$KEYS_TOUCH # Plasma opens new windows where the last touch was: not behind the keyboard
 		both HINGEBOARD_PAD_DEVICE=touchpad
 		run hingeboard-kwin "$PAD_OUTPUT" "$PAD_TOUCH" "$KEYS_OUTPUT" "$KEYS_TOUCH"
 		X=$!

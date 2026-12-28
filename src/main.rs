@@ -9,6 +9,7 @@ mod gestures_cfg;
 mod icons;
 mod input;
 mod keys;
+mod keystouch;
 mod layout;
 mod openduo;
 mod padtouch;
