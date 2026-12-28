@@ -21,10 +21,11 @@ import gi  # noqa: E402
 
 for part, version in (("Gst", "1.0"), ("Gtk", "4.0"), ("Gdk", "4.0"), ("Graphene", "1.0"), ("Gtk4LayerShell", "1.0")):
     gi.require_version(part, version)
-from gi.repository import Gdk, GLib, Graphene, Gst, Gtk  # noqa: E402
+from gi.repository import Gdk, Gio, GLib, Graphene, Gst, Gtk  # noqa: E402
 from gi.repository import Gtk4LayerShell as Shell  # noqa: E402
 
 NAME = "hingeboard-camera"
+COVERED = "io.github.brysonwf.Hingeboard.Covered"  # the keyboard leaves its touchscreen to Plasma while this name is on the bus
 APPS = ("snapshot",)                    # only a camera: the X closes them; a video call loses just this picture
 EDGES = Shell.Edge.TOP, Shell.Edge.BOTTOM, Shell.Edge.LEFT, Shell.Edge.RIGHT
 
@@ -77,6 +78,7 @@ class Mirror(Gtk.Widget):
 class View:
     def __init__(self, output):
         self.loop, self.pipe, self.small, self.shown, self.away = GLib.MainLoop(), None, False, None, None
+        self.name = 0
         monitors = Gdk.Display.get_default().get_monitors()
         self.monitor = next((m for m in monitors if m.get_connector() == output), None)
         if not self.monitor:
@@ -112,6 +114,7 @@ class View:
 
     def show(self, camera):
         self.shown = camera
+        self.name = self.name or Gio.bus_own_name(Gio.BusType.SESSION, COVERED, Gio.BusNameOwnerFlags.NONE, None, None, None)
         node, where = camera[:2]
         # no size asked for: PipeWire gives a second program no picture at another size than the first one's (Duo, 12-27)
         self.pipe = Gst.parse_launch(
@@ -131,6 +134,8 @@ class View:
         self.pipe.set_state(Gst.State.NULL)
         self.pipe = self.shown = None
         self.window.set_visible(False)
+        Gio.bus_unown_name(self.name)
+        self.name = 0
 
     def close(self):
         """The X: a camera program ends; for a video call only this picture goes, until the camera is used anew."""

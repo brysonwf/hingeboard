@@ -10,7 +10,7 @@ sed "s#/usr/lib/hingeboard/hingeboard-user#$R/user#; s#/sys/class/udc#$R/udc#g; 
 s#/sys/class/video4linux#$R/v4l#g" "$(dirname "$0")/../session/hingeboard-panels" > "$R/p.sh"
 cat > "$R/bin/hingeboard" <<'END'
 #!/bin/sh
-echo "$HINGEBOARD_ROLE $* [$HINGEBOARD_TOUCH] $WAYLAND_DISPLAY" >> "$FAKE/calls"
+echo "$HINGEBOARD_ROLE $* [$HINGEBOARD_TOUCH$HINGEBOARD_KEYS_TOUCH] $WAYLAND_DISPLAY" >> "$FAKE/calls"
 echo $$ >> "$FAKE/pids"
 exec sleep 60
 END
@@ -22,7 +22,7 @@ printf '#!/bin/sh\ncat "$FAKE/kwin" 2> /dev/null\n' > "$R/bin/pgrep"
 chmod +x "$R"/bin/*
 calls() { sort "$R/calls" 2> /dev/null | tr '\n' ';'; : > "$R/calls"; }
 alive() { n=0; while read -r p; do kill -0 "$p" 2> /dev/null && n=$((n + 1)); done < "$R/pids"; echo $n; }
-BOTH=" --output B --rotate 90 [] wayland-0;kwin A T A B T B;trackpad --trackpad --output A --rotate 90 [T A] wayland-0;"
+BOTH=" --output B --rotate 90 [T B] wayland-0;kwin A T A B T B;trackpad --trackpad --output A --rotate 90 [T A] wayland-0;"
 
 sh "$R/p.sh" desk > "$R/log"; t "no Plasma: an end, not a wait for ever" "$? $(calls)" "1 "
 python3 -c 'import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$R/run/wayland-0"; echo 11 > "$R/kwin"

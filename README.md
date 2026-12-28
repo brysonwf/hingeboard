@@ -14,6 +14,8 @@ the last one for OpenDuo's own interface.
 - While a program on the monitor uses the phone's camera, its picture is on the keyboard's panel too, beside the lens: tap it
   to make it small. The program has to use the camera through PipeWire, as browsers and GNOME's camera app do.
 - The pointer starts on the monitor and cannot get lost on the panels.
+- New windows open on the monitor, not behind the keyboard. While the camera's picture is on that panel, a touch there can still
+  bring one to it.
 
 **On the phone's panels**
 - Keyboard: a full laptop layout, with a gamepad mode, and a microphone key that types what you say (whisper.cpp, on the phone).

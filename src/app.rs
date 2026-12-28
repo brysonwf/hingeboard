@@ -13,8 +13,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Instant;
 mod touch;
-use touch::cancel;
-pub(crate) use touch::{begin, end, update};
+pub(crate) use touch::{begin, cancel, end, update};
 
 // pointer, like a Mac trackpad (Bryson 2026-12-18: 3x-9x was "a bit fast"): slow moves about 1:1 for precise
 // aiming, ramping smoothly to 4x on quick flicks to cross the 2560-wide monitor; back to 1x base: 1.25x and 1.5x
@@ -200,6 +199,7 @@ pub fn build(app: &gtk::Application, opts: Rc<Options>) {
             eprintln!("hingeboard: no trackpad on touchscreen {touch:?}");
         }
     }
+    crate::keystouch::attach(&st, &area, &win, &opts.output);
     win.present();
 }
 
