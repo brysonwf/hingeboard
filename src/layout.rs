@@ -1,5 +1,6 @@
 //! The keyboard layout: rows of keys as (label, key code, width in key units), drawn for laptop posture.
 //! Every row is 14.6 units wide; the letters are the widest single keys, the ones around them give the space.
+//! No key under 0.85 units: that is 7 mm on a Surface Duo 2, what a finger needs.
 use evdev::Key;
 
 pub struct KeyDef {
@@ -30,20 +31,20 @@ pub const ROWS: &[&[KeyDef]] = &[
         k("Bksp", Key::KEY_BACKSPACE, 1.6),
     ],
     &[
-        k("Tab", Key::KEY_TAB, 1.0),
-        k("q", Key::KEY_Q, 1.12),
-        k("w", Key::KEY_W, 1.12),
-        k("e", Key::KEY_E, 1.12),
-        k("r", Key::KEY_R, 1.12),
-        k("t", Key::KEY_T, 1.12),
-        k("y", Key::KEY_Y, 1.12),
-        k("u", Key::KEY_U, 1.12),
-        k("i", Key::KEY_I, 1.12),
-        k("o", Key::KEY_O, 1.12),
-        k("p", Key::KEY_P, 1.12),
-        k("[", Key::KEY_LEFTBRACE, 0.8),
-        k("]", Key::KEY_RIGHTBRACE, 0.8),
-        k(r"\", Key::KEY_BACKSLASH, 0.8),
+        k("Tab", Key::KEY_TAB, 0.985),
+        k("q", Key::KEY_Q, 1.105),
+        k("w", Key::KEY_W, 1.105),
+        k("e", Key::KEY_E, 1.105),
+        k("r", Key::KEY_R, 1.105),
+        k("t", Key::KEY_T, 1.105),
+        k("y", Key::KEY_Y, 1.105),
+        k("u", Key::KEY_U, 1.105),
+        k("i", Key::KEY_I, 1.105),
+        k("o", Key::KEY_O, 1.105),
+        k("p", Key::KEY_P, 1.105),
+        k("[", Key::KEY_LEFTBRACE, 0.855),
+        k("]", Key::KEY_RIGHTBRACE, 0.855),
+        k(r"\", Key::KEY_BACKSLASH, 0.855),
     ],
     &[
         k("Caps", Key::KEY_CAPSLOCK, 1.3),
