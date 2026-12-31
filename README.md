@@ -1,87 +1,89 @@
 # Hingeboard
 
-The keyboard and trackpad for a two-screen Linux phone. With a monitor plugged in, KDE Plasma is on the monitor and the
-phone's two panels are its keyboard and trackpad. The desktop is Plasma's own; Hingeboard adds nothing to it. Plug the phone
-into a computer instead, and it can be that computer's keyboard, trackpad and drive.
+Turns the two screens of a Linux phone into a keyboard and a trackpad for the monitor you plug in. The desktop on the monitor is
+KDE Plasma's own; Hingeboard adds nothing to it.
 
-Made for the Surface Duo 2 (Debian 13 from [OpenDuo](https://github.com/Andy1210/OpenDuo), with Debian's KDE Plasma). Version 0.8.1 is
-the last one for OpenDuo's own interface.
+![The keyboard as it is on the phone's right screen](docs/keyboard.png)
 
-## What you get
+Made for one phone, the Surface Duo 2 with [OpenDuo](https://github.com/Andy1210/OpenDuo) (Debian 13) and Debian's KDE Plasma 6.
+This page describes version 0.9.2, the one in this repository. **There is no ready package of it yet:** the
+[newest release](https://github.com/brysonwf/hingeboard/releases) is 0.4.0, a much older program with a desktop of its own. Build 0.9.2 as shown below.
 
-**On a monitor**
-- `systemctl --user start hingeboard-desk` turns the panels into the keyboard and the trackpad; `stop` gives them back.
-- While a program on the monitor uses the phone's camera, its picture is on the keyboard's panel too, beside the lens: tap it
-  to make it small. The program has to use the camera through PipeWire, as browsers and GNOME's camera app do.
-- The pointer starts on the monitor and cannot get lost on the panels.
-- New windows open on the monitor, not behind the keyboard. While the camera's picture is on that panel, a touch there can still
-  bring one to it.
+## What it does
 
-**On the phone's panels**
-- Keyboard: a full laptop layout, with a gamepad mode, and a microphone key that types what you say (whisper.cpp, on the phone).
-- Trackpad: tap, drag, two-finger scroll with a glide, pinch to zoom, two- and three-finger taps for right and middle click.
+- **Keyboard** on the right screen, held sideways. Tap Shift, Ctrl or Alt and it holds for the next key, or hold it as usual. Keys repeat.
+- **Trackpad** on the whole left screen. Plasma sees a real touchpad: tap to click, two fingers to scroll or right-click, three to
+  middle-click, pinch, three-finger swipe. Speed and the rest are in System Settings > Touchpad.
+- **Pointer and new windows** are on the monitor, not under the keyboard.
+- **Camera picture on the phone:** while GNOME's camera app (Snapshot) runs on the monitor, its picture is also on the keyboard's screen,
+  beside the lens. Tap it to make it small. While it is there, a touch can still bring a new window to that screen.
+- The phone icon on the keyboard closes both, and the screens are the phone's again.
 
-**On a computer, by USB**
-- The laptop button on the keyboard makes both panels the computer's keyboard and touchpad. Nothing to install there.
-- Windows 10 or later and Linux see a real multitouch touchpad. A Mac gets a mouse with Hingeboard's own gestures.
-- With `USB_FILES=/home/NAME` the computer also sees that folder, as it sees an Android phone's files (a Mac needs an app
-  for that). Hidden files are not shown.
-- Tap the button again, or unplug, and the phone has its screens back.
+**Built, but not tried with Plasma yet**
+- The gamepad (the controller icon).
+- The microphone key: tap, talk, tap, and the words are typed. It needs `arecord` and `whisper-cli` from
+  [whisper.cpp](https://github.com/ggml-org/whisper.cpp) with a model; the package does not bring them.
+- The camera picture during a video call in a browser.
+- The phone as a computer's keyboard and touchpad, by USB. This worked with Windows 11 before the move to Plasma.
+
+**Not there**
+- It does not start by itself when a monitor is plugged in.
+- Other phones: the names of the screens can be set, but nobody has tried one.
+
+## What it needs
+
+- KDE Plasma 6 on Wayland.
+- A kernel with video over USB-C. OpenDuo's does not have it yet; our patches wait there as a [draft](https://github.com/Andy1210/OpenDuo/pull/34).
+- For use on a computer: a kernel with USB HID gadget support.
 
 ## Install
 
-Download `hingeboard_*_arm64.deb` from the [latest release](https://github.com/brysonwf/hingeboard/releases/latest), then on the
-phone:
+On the phone:
 
-    sudo apt install ./hingeboard_*_arm64.deb
+    sudo apt install git cargo libgtk-4-dev libgtk4-layer-shell-dev pkg-config
+    git clone https://github.com/brysonwf/hingeboard
+    cd hingeboard
+    sh packaging/build-deb.sh
+    sudo apt install ./dist/hingeboard_0.9.2_arm64.deb
 
-Or build it on the phone: `sudo apt install cargo libgtk-4-dev libgtk4-layer-shell-dev pkg-config`, then
-`sh packaging/build-deb.sh`; the package is in `dist/`.
+Then restart the phone once: the package adds you to the group `input`, which may read the touchscreens.
 
-With a monitor plugged in: `systemctl --user start hingeboard-desk` in the Plasma session. Nothing
-starts by itself. To remove it:
-`sudo apt remove hingeboard`.
+With a monitor plugged in, in the Plasma session:
 
-**What the phone needs**
-- *A monitor:* video over USB-C is not in OpenDuo's own kernel yet. The patches are in
-  [Doorman's repository](https://github.com/brysonwf/doorman/tree/main/tools/kernel/patches/wip/dp).
-- *KDE Plasma 6* on Wayland, from Debian.
-- *A computer's keyboard and trackpad:* the kernel's USB HID gadget (`usb_f_hid`).
+    systemctl --user start hingeboard-desk
+    systemctl --user stop hingeboard-desk
 
-**Known problem:** if the phone does a full restart while a USB-C monitor is plugged in, the monitor can stay dark until you
-unplug the cable and plug it in again.
+**Update:** `git pull`, then build and install again, and restart `hingeboard-desk`.
+
+**Go back:** keep the old package from `dist/` and install it with `sudo apt install --allow-downgrades ./OLD.deb`. The last version for
+OpenDuo's own interface is 0.8.1: `git checkout 5f42204`, then build and install.
+
+**Remove:** `sudo apt remove hingeboard`
+
+## On a computer, by USB
+
+Not tried with Plasma yet, see above. `sudo systemctl start hingeboard-trackpad` with the computer on the cable makes both screens its keyboard and touchpad; `stop` or unplugging
+ends it. Without a computer, the right screen alone becomes a trackpad for the phone.
+
+**The computer can then also read and change the files in your home folder** (hidden ones are not shown). `sudo apt remove umtp-responder` turns that off.
 
 ## Settings
 
-| File | What it sets |
-|---|---|
-| `/etc/hingeboard.conf` | the user (`HB_USER`) and which panel is which; the defaults are the Duo 2's, see `session/hingeboard-user` |
-| `~/.config/hingeboard/trackpad.conf` | `speed` (0.3 to 3), `phone_speed`, `natural`, `tap_drag`, `three_finger_drag`, `system_accel`, `device` |
+- `/etc/hingeboard.conf`: whose phone it is and which screen is which. The defaults are in [`session/hingeboard-user`](session/hingeboard-user).
+- `~/.config/hingeboard/trackpad.conf`: only if you want Hingeboard's own gestures instead of Plasma's touchpad. Start with
+  `device = mouse`; the rest is explained in [`src/gestures_cfg.rs`](src/gestures_cfg.rs).
 
-With a monitor, and as `hingeboard-trackpad`, the trackpad is a real touchpad: its speed, tapping and scrolling are in Plasma's
-System Settings > Touchpad (Hingeboard only sets natural scrolling, once), and those of `trackpad.conf` do nothing there.
-`device = mouse` in `trackpad.conf` takes Hingeboard's own gestures and Mac-style speed curve instead, without smooth
-pinch; it counts from the next start of the trackpad.
-
-`sudo systemctl start hingeboard-trackpad` turns the right panel into a trackpad without a monitor; `stop` gives it back.
-
-## What is where
+## In this repository
 
 | Folder | What |
 |---|---|
-| `src/` | the keyboard and trackpad (Rust, GTK 4) |
-| `device/` | the only place that names a phone's hardware, and what belongs in which layer |
-| `camera/` | the Camera app: all lenses, full-size photos, videos, laid out like a phone camera |
-| `session/`, `packaging/` | what starts it all, and the package |
-| `tools/` | tests without hands or a computer: `gesture-e2e.py`, `usb-e2e.py` |
-| [`RUST.md`](RUST.md) | development notes |
-| [`docs/first-version.md`](docs/first-version.md) | Hingeboard 0.1 for the first Surface Duo; its files are the ones at the top level |
+| `src/` | the keyboard and the trackpad: Rust, GTK 4, kernel input devices |
+| `session/`, `packaging/` | what starts them, and the package |
+| `camera/`, `device/` | a camera app for this phone, still in the package; it goes once a standard one works there |
+| `test/`, `tools/` | tests, most of them without a phone |
 
-The desktop parts that Hingeboard had until 0.8.1 (icons, backgrounds, the SIM card's window; before that a MATE desktop) are in
-this repository's history.
+More: [development notes](RUST.md) and [version 0.1 for the first Surface Duo](docs/first-version.md), whose files are the ones at the top level.
 
 ## License
 
-GPL-2.0-or-later (see [LICENSE](LICENSE); each file has an SPDX line).
-
-Written by Claude (Anthropic's AI) working on the phone end to end, with Bryson directing and testing.
+GPL-2.0-or-later, see [LICENSE](LICENSE). Written by Claude (Anthropic's AI), with Bryson directing and testing.
