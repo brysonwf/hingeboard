@@ -6,8 +6,8 @@ KDE Plasma's own; Hingeboard adds nothing to it.
 ![The keyboard as it is on the phone's right screen](docs/keyboard.png)
 
 Made for one phone, the Surface Duo 2 with [OpenDuo](https://github.com/Andy1210/OpenDuo) (Debian 13) and Debian's KDE Plasma 6.
-This page describes version 0.9.2, the one in this repository. **There is no ready package of it yet:** the
-[newest release](https://github.com/brysonwf/hingeboard/releases) is 0.4.0, a much older program with a desktop of its own. Build 0.9.2 as shown below.
+This page describes version 0.9.2, the [newest release](https://github.com/brysonwf/hingeboard/releases/latest). Release 0.4.0 is a much older
+program with a desktop of its own.
 
 ## What it does
 
@@ -40,11 +40,8 @@ This page describes version 0.9.2, the one in this repository. **There is no rea
 
 On the phone:
 
-    sudo apt install git cargo libgtk-4-dev libgtk4-layer-shell-dev pkg-config
-    git clone https://github.com/brysonwf/hingeboard
-    cd hingeboard
-    sh packaging/build-deb.sh
-    sudo apt install ./dist/hingeboard_0.9.2_arm64.deb
+    wget https://github.com/brysonwf/hingeboard/releases/download/v0.9.2/hingeboard_0.9.2_arm64.deb
+    sudo apt install ./hingeboard_0.9.2_arm64.deb
 
 Then restart the phone once: the package adds you to the group `input`, which may read the touchscreens.
 
@@ -53,17 +50,24 @@ With a monitor plugged in, in the Plasma session:
     systemctl --user start hingeboard-desk
     systemctl --user stop hingeboard-desk
 
-**Update:** `git pull`, then build and install again, and restart `hingeboard-desk`.
+**Update:** install the newer package the same way, then restart `hingeboard-desk`.
 
-**Go back:** keep the old package from `dist/` and install it with `sudo apt install --allow-downgrades ./OLD.deb`. The last version for
-OpenDuo's own interface is 0.8.1: `git checkout 5f42204`, then build and install.
+**Go back:** keep the old package and install it with `sudo apt install --allow-downgrades ./OLD.deb`. The last version for OpenDuo's own
+interface is 0.8.1; it has no release: build it as below, after `git checkout 5f42204`.
 
 **Remove:** `sudo apt remove hingeboard`
 
+**Build it yourself,** on the phone; the package is then in `dist/`:
+
+    sudo apt install git cargo libgtk-4-dev libgtk4-layer-shell-dev pkg-config
+    git clone https://github.com/brysonwf/hingeboard
+    cd hingeboard
+    sh packaging/build-deb.sh
+
 ## On a computer, by USB
 
-Not tried with Plasma yet, see above. `sudo systemctl start hingeboard-trackpad` with the computer on the cable makes both screens its keyboard and touchpad; `stop` or unplugging
-ends it. Without a computer, the right screen alone becomes a trackpad for the phone.
+Not tried with Plasma yet, see above. `sudo systemctl start hingeboard-trackpad` with the computer on the cable makes both screens its
+keyboard and touchpad; `stop` or unplugging ends it. Without a computer, the right screen alone becomes a trackpad for the phone.
 
 **The computer can then also read and change the files in your home folder** (hidden ones are not shown). `sudo apt remove umtp-responder` turns that off.
 
