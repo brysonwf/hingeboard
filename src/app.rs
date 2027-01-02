@@ -79,6 +79,19 @@ impl State {
     }
 }
 
+/// GTK's own window colour is a dark gray: at a scale like 2.65 the drawing ends a fraction of a pixel short, and a thin
+/// gray line stood at the edge (Bryson 2027-01-01: the trackpad should look like hardware, "not a screen").
+fn black(win: &gtk::ApplicationWindow) {
+    let css = gtk::CssProvider::new();
+    css.load_from_string("window.hb-panel { background: black; }");
+    win.add_css_class("hb-panel");
+    gtk::style_context_add_provider_for_display(
+        &gtk::prelude::WidgetExt::display(win),
+        &css,
+        gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+    );
+}
+
 /// Puts the window on its panel; returns that panel's logical pixels per millimetre when known.
 fn place(win: &gtk::ApplicationWindow, opts: &Options) -> Option<f64> {
     if opts.windowed || !gtk4_layer_shell::is_supported() {
@@ -142,6 +155,7 @@ pub fn build(app: &gtk::Application, opts: Rc<Options>) {
         Rc::new(RefCell::new((crate::openduo::RotationLock::take(), crate::openduo::Desktop::open(&opts.output))));
     let win = gtk::ApplicationWindow::new(app);
     win.set_title(Some("Hingeboard"));
+    black(&win);
     if let Some(p) = place(&win, &opts) {
         st.borrow_mut().px_per_mm = p;
     }
